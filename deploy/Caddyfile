@@ -46,10 +46,14 @@
 	@www host www.{$E24_DOMINIO}
 	redir @www https://{$E24_DOMINIO}{uri} permanent
 
+	# La vista previa ya va con contraseña y X-Robots-Tag noindex; robots.txt no bloquea la
+	# raíz para que la comprobación de salud de las pasadas nocturnas (WebFetch) pueda leer /api/v1/salud.
 	handle /robots.txt {
 		respond "User-agent: *
-Disallow: /
-Allow: /api/v1/salud
+Disallow: /app
+Disallow: /prototipo
+Disallow: /diagnostico
+Disallow: /api/v1/docs
 " 200
 	}
 
