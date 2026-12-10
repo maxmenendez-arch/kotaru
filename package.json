@@ -1,0 +1,20 @@
+{
+  "name": "enfermera24",
+  "private": true,
+  "description": "enfermera24: marketplace gestionado de enfermería básica y cuidado de personas en Cuba (LEHA, S.U.R.L.)",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm -r --workspace-concurrency=1 build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "cola": "node scripts/cola.mjs",
+    "empaquetar": "node scripts/empaquetar.mjs",
+    "pg:local": "sh scripts/pg-local.sh"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

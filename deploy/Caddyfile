@@ -1,0 +1,72 @@
+# Caddy propio de enfermera24 (contenedor "web"). Va dentro del paquete: cambiarlo no toca vigía.
+# El Caddy de vigía termina TLS y nos reenvía enfermera24.com, www y panel por la red vigia-demo_default.
+# Se recarga solo (--watch) cuando cambia el enlace /opt/e24/actual.
+{
+	admin localhost:2019
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+(cabeceras) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(self), camera=(self), microphone=(), payment=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		X-Frame-Options "DENY"
+		# Vista previa privada: fuera de buscadores hasta que el abogado revise los textos (D-06).
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+}
+
+(estatico) {
+	header Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	@inmutable path /assets/*
+	header @inmutable Cache-Control "public, max-age=31536000, immutable"
+	@documento not path /assets/*
+	header @documento Cache-Control "no-cache"
+	try_files {path} /index.html
+	file_server
+}
+
+(vista_privada) {
+	basic_auth {
+		{$E24_VISTA_USUARIO} {$E24_VISTA_HASH}
+	}
+}
+
+:80 {
+	encode zstd gzip
+	import cabeceras
+
+	@www host www.{$E24_DOMINIO}
+	redir @www https://{$E24_DOMINIO}{uri} permanent
+
+	handle /robots.txt {
+		respond "User-agent: *
+Disallow: /
+Allow: /api/v1/salud
+" 200
+	}
+
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	@panel host panel.{$E24_DOMINIO}
+	handle @panel {
+		import vista_privada
+		root * /opt/e24/actual/panel
+		import estatico
+	}
+
+	handle {
+		import vista_privada
+		root * /opt/e24/actual/web
+		import estatico
+	}
+}

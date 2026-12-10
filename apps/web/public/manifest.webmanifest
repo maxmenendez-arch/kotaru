@@ -1,0 +1,9 @@
+{
+  "name": "enfermera24",
+  "short_name": "enfermera24",
+  "lang": "es-CU",
+  "start_url": "/app",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0B6E6E"
+}

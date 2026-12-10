@@ -1,0 +1,48 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { z } from 'zod';
+
+/**
+ * Variables de entorno de la API y el worker. Se validan al arrancar: si falta algo
+ * obligatorio, el proceso no arranca (mejor caer al inicio que fallar con un cliente).
+ * Los secretos llegan solo por entorno; nunca se escriben en el código ni en el repo.
+ */
+const esquema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  E24_ENTORNO: z.enum(['desarrollo', 'pruebas', 'piloto', 'produccion']).default('desarrollo'),
+  PUERTO: z.coerce.number().int().positive().default(3000),
+  DATABASE_URL: z.string().url(),
+  REDIS_URL: z.string().url().optional(),
+  /** Clave (hex, 32 bytes) del cifrado por campo de datos de salud. Obligatoria fuera de desarrollo. */
+  E24_CLAVE_DATOS: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/i, 'E24_CLAVE_DATOS debe ser hex de 64 caracteres')
+    .optional(),
+  /** Secreto para firmar tokens de acceso. Obligatorio fuera de desarrollo. */
+  E24_SECRETO_JWT: z.string().min(32).optional(),
+  E24_MIGRACIONES_DIR: z.string().optional(),
+});
+
+export type Entorno = z.infer<typeof esquema> & { version: string };
+
+export function leerEntorno(fuente: NodeJS.ProcessEnv = process.env): Entorno {
+  const resultado = esquema.safeParse(fuente);
+  if (!resultado.success) {
+    const detalle = resultado.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+    throw new Error(`Entorno inválido: ${detalle}`);
+  }
+  const datos = resultado.data;
+  if (datos.E24_ENTORNO === 'piloto' || datos.E24_ENTORNO === 'produccion') {
+    const faltan = (['E24_CLAVE_DATOS', 'E24_SECRETO_JWT', 'REDIS_URL'] as const).filter((k) => !datos[k]);
+    if (faltan.length) throw new Error(`Entorno inválido: faltan ${faltan.join(', ')} en ${datos.E24_ENTORNO}`);
+  }
+  return { ...datos, version: leerVersion() };
+}
+
+/** La versión la escribe el empaquetador en VERSION, junto al código desplegado. */
+export function leerVersion(): string {
+  for (const ruta of [join(__dirname, 'VERSION'), join(__dirname, '..', 'VERSION'), join(__dirname, '..', '..', 'VERSION')]) {
+    if (existsSync(ruta)) return readFileSync(ruta, 'utf8').trim();
+  }
+  return 'desarrollo';
+}

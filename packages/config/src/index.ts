@@ -1,0 +1,83 @@
+/**
+ * Configuración por defecto de enfermera24.
+ *
+ * Todo lo que aquí aparece es el valor INICIAL: en producción cada regla vive en la
+ * tabla `configuracion` y se cambia desde el panel, con auditoría. Ver docs/DECISIONES.md.
+ */
+
+export const marca = {
+  nombre: 'enfermera24',
+  dominio: 'enfermera24.com',
+  empresa: 'LEHA, S.U.R.L.',
+  colores: {
+    primario: '#0B6E6E',
+    primarioOscuro: '#084F4F',
+    acento: '#F2A541',
+    fondo: '#FFFFFF',
+    texto: '#1A1A1A',
+    peligro: '#B3261E',
+  },
+  tipografia: {
+    familia: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    tamanoBase: '18px',
+  },
+} as const;
+
+export const idiomas = ['es-CU', 'en'] as const;
+export type Idioma = (typeof idiomas)[number];
+
+export const moneda = {
+  base: 'USD',
+  referencia: 'CUP',
+  /** La tasa USD→CUP la fija el administrador; nunca se toma de fuentes informales. */
+  tasaCupInicial: null as number | null,
+} as const;
+
+export const reglasPorDefecto = {
+  comision: {
+    general: 0.2,
+    desdeCuartoServicioMismoCliente: 0.15,
+    planes: 0.12,
+  },
+  efectivo: {
+    duracionMaximaHoras: 24,
+    importeMaximoUsd: 60,
+    exigeTarjeta: ['plan_7', 'plan_15', 'plan_30', 'membresia'],
+    clienteNuevoRequiereLlamada: true,
+    limiteDeudaPrestadorUsd: 50,
+  },
+  asignacion: {
+    modoEquidad: 'igualdad_horas' as 'igualdad_horas' | 'proporcional_disponibilidad',
+    ventanaDias: 30,
+    maxOfertas: 5,
+    tiempoLimiteUrgenteMin: 10,
+    tiempoLimiteProgramadoMin: 60,
+    escalarSiFaltanHoras: 2,
+    rechazosSinMotivoParaRevision: 3,
+    calificacionMinima: 4.0,
+    serviciosAntesDeExigirCalificacion: 5,
+    descansoMinimoHorasTrasTurnoLargo: 8,
+    umbralTurnoLargoHoras: 12,
+  },
+  operacion: {
+    confirmacionPreviaHoras: 3,
+    recordatoriosHoras: [24, 3],
+    alertaRetrasoCheckInMin: 15,
+    sustitucionGarantizadaHoras: 3,
+    retencionSaldoHoras: 48,
+    publicarCalificacionTrasDias: 7,
+    direccionVisibleHorasTrasServicio: 24,
+  },
+  cancelacion: [
+    { masDeHoras: 24, cargo: 0 },
+    { masDeHoras: 3, cargo: 0.5 },
+    { masDeHoras: 0, cargo: 1 },
+  ],
+} as const;
+
+export const emergencias = {
+  /** Verificar antes del lanzamiento (pendiente). */
+  ambulancia: '104',
+  bomberos: '105',
+  policia: '106',
+} as const;

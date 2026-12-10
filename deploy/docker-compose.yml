@@ -1,0 +1,132 @@
+# enfermera24 en el VPS de vigía (Docker Manager de Hostinger, proyecto "enfermera24").
+# Plantilla SIN secretos: los ${...} llegan del entorno del proyecto en Hostinger.
+# Solo "web" se une a la red de vigía; db y redis viven en una red interna sin salida.
+# Ver docs/DESPLIEGUE.md antes de cambiar este archivo.
+x-app: &app
+  NODE_ENV: production
+  E24_ENTORNO: piloto
+  E24_CANAL_URL: ${E24_CANAL_URL}
+  E24_PAQUETE_CLAVE: ${E24_PAQUETE_CLAVE}
+  DATABASE_URL: postgres://e24:${E24_DB_CLAVE}@db:5432/e24
+  REDIS_URL: redis://:${E24_REDIS_CLAVE}@redis:6379
+  E24_CLAVE_DATOS: ${E24_CLAVE_DATOS}
+  E24_SECRETO_JWT: ${E24_SECRETO_JWT}
+  NPM_CONFIG_UPDATE_NOTIFIER: "false"
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: e24
+      POSTGRES_USER: e24
+      POSTGRES_PASSWORD: ${E24_DB_CLAVE}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U e24 -d e24"], interval: 10s, timeout: 5s, retries: 12}
+    mem_limit: 512m
+    networks: [interna]
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 96mb --maxmemory-policy noeviction --requirepass \"$$RC\""]
+    environment: {RC: "${E24_REDIS_CLAVE}"}
+    volumes: [redis:/data]
+    healthcheck: {test: ["CMD-SHELL", "redis-cli -a \"$$RC\" --no-auth-warning ping | grep -q PONG"], interval: 10s, timeout: 5s, retries: 12}
+    mem_limit: 160m
+    networks: [interna]
+    restart: unless-stopped
+  api:
+    image: node:22-slim
+    command: ["sh", "/iniciar.sh", "api"]
+    environment: *app
+    configs: [{source: iniciar, target: /iniciar.sh}, {source: descargar, target: /descargar.mjs}]
+    volumes: [codigo:/opt/e24]
+    depends_on: {db: {condition: service_healthy}, redis: {condition: service_healthy}}
+    healthcheck: {test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/salud').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 30s, timeout: 5s, retries: 3, start_period: 300s}
+    mem_limit: 448m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [interna, salida]
+    restart: unless-stopped
+  worker:
+    image: node:22-slim
+    command: ["sh", "/iniciar.sh", "worker"]
+    environment: *app
+    configs: [{source: iniciar, target: /iniciar.sh}]
+    volumes: [codigo:/opt/e24]
+    depends_on: {api: {condition: service_healthy}}
+    mem_limit: 256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [interna, salida]
+    restart: unless-stopped
+  web:
+    image: caddy:2
+    command: ["sh", "-c", "export E24_VISTA_HASH=\"$$(printf %s \"$$E24_VISTA_HASH_B64\" | base64 -d)\"; while [ ! -f /opt/e24/actual/deploy/Caddyfile ]; do sleep 3; done; exec caddy run --config /opt/e24/actual/deploy/Caddyfile --adapter caddyfile --watch"]
+    environment:
+      E24_DOMINIO: ${E24_DOMINIO}
+      E24_VISTA_USUARIO: ${E24_VISTA_USUARIO}
+      E24_VISTA_HASH_B64: ${E24_VISTA_HASH_B64}
+    volumes: [codigo:/opt/e24:ro, caddy_datos:/data]
+    depends_on: {api: {condition: service_healthy}}
+    mem_limit: 128m
+    networks:
+      interna: {}
+      demo: {aliases: [enfermera24-web]}
+    restart: unless-stopped
+networks:
+  interna: {internal: true}
+  salida: {}
+  demo: {external: true, name: vigia-demo_default}
+volumes: {db: {}, redis: {}, codigo: {}, caddy_datos: {}}
+configs:
+  iniciar:
+    content: |
+      #!/bin/sh
+      set -eu
+      mkdir -p /opt/e24/versiones
+      if [ "$$1" = "api" ]; then node /descargar.mjs; fi
+      while [ ! -f /opt/e24/actual/VERSION ]; do echo "esperando el codigo"; sleep 5; done
+      exec sh /opt/e24/actual/deploy/arranque.sh "$$1"
+  descargar:
+    content: |
+      // Descarga, verifica (AES-256-GCM) e instala el paquete si hay version nueva.
+      import { createDecipheriv } from 'node:crypto';
+      import { execFileSync } from 'node:child_process';
+      import fs from 'node:fs';
+      const R = '/opt/e24', canal = process.env.E24_CANAL_URL;
+      const clave = Buffer.from(process.env.E24_PAQUETE_CLAVE || '', 'hex');
+      const actual = () => { try { return fs.readFileSync(R + '/actual/VERSION', 'utf8').trim(); } catch { return null; } };
+      async function bajar(u) {
+        for (let i = 1; i <= 5; i++) {
+          try {
+            const r = await fetch(u + '?t=' + Date.now(), { signal: AbortSignal.timeout(120000) });
+            if (r.ok) return Buffer.from(await r.arrayBuffer());
+            throw new Error('HTTP ' + r.status);
+          } catch (e) { console.log('reintento', i, u, e.message); await new Promise((s) => setTimeout(s, 5000 * i)); }
+        }
+        throw new Error('no pude descargar ' + u);
+      }
+      try {
+        if (clave.length !== 32) throw new Error('E24_PAQUETE_CLAVE invalida');
+        const v = (await bajar(canal + '/version.txt')).toString().trim();
+        if (!/^[A-Za-z0-9._-]{1,64}$$/.test(v)) throw new Error('version.txt invalido');
+        if (v === actual()) { console.log('version al dia', v); process.exit(0); }
+        const b = await bajar(canal + '/paquete.bin');
+        if (b.subarray(0, 4).toString('latin1') !== 'E24\x01') throw new Error('formato de paquete desconocido');
+        const d = createDecipheriv('aes-256-gcm', clave, b.subarray(4, 16));
+        d.setAuthTag(b.subarray(16, 32));
+        const tgz = Buffer.concat([d.update(b.subarray(32)), d.final()]);
+        const dir = R + '/versiones/' + v;
+        fs.rmSync(dir, { recursive: true, force: true });
+        fs.mkdirSync(dir, { recursive: true });
+        execFileSync('tar', ['--no-same-owner', '-xzf', '-', '-C', dir], { input: tgz, maxBuffer: 1 << 30 });
+        if (fs.readFileSync(dir + '/VERSION', 'utf8').trim() !== v) throw new Error('el paquete no es la version anunciada');
+        execFileSync('npm', ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: dir + '/api', stdio: 'inherit' });
+        fs.rmSync(R + '/nuevo', { force: true });
+        fs.symlinkSync(dir, R + '/nuevo');
+        fs.renameSync(R + '/nuevo', R + '/actual');
+        for (const x of fs.readdirSync(R + '/versiones').sort().slice(0, -3)) if (R + '/versiones/' + x !== dir) fs.rmSync(R + '/versiones/' + x, { recursive: true, force: true });
+        console.log('instalada la version', v);
+      } catch (e) {
+        if (actual()) console.log('AVISO: sigo con la version', actual(), '-', e.message);
+        else { console.error('sin version instalada:', e.message); process.exit(1); }
+      }
