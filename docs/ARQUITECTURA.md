@@ -37,6 +37,7 @@ flowchart TB
 - **Red de vigía** (`vigia-demo_default`): solo el contenedor `web` se une, con el alias `enfermera24-web`.
 - **Red de salida**: `api` y `worker` la usan para descargar el paquete, instalar dependencias y hablar con proveedores.
 - **Volumen `codigo`** (`/opt/e24`): versiones instaladas en `versiones/<versión>` y el enlace `actual`. Caddy lo monta en solo lectura.
+- **Volumen `secretos`**: lo llena el servicio `secretos` la primera vez (D-13); nada secreto sale del VPS.
 
 ## Despliegue de una versión
 
@@ -46,12 +47,12 @@ sequenceDiagram
   participant G as kotaru (enfermera24-paquetes)
   participant H as Hostinger API
   participant A as Contenedor api
-  P->>P: pruebas en verde, build, empaquetar (AES-256-GCM)
-  P->>G: publica paquete.bin y version.txt
+  P->>P: pruebas en verde, build, empaquetar
+  P->>G: publica paquete.tgz y version.txt (con sha256)
   P->>H: reiniciar proyecto enfermera24
   A->>G: version.txt ¿nueva?
-  A->>G: paquete.bin
-  A->>A: verifica, descomprime, npm ci, cambia enlace actual
+  A->>G: paquete.tgz
+  A->>A: comprueba sha256, descomprime, npm ci, cambia enlace actual
   A->>A: migraciones con candado, arranca
   P->>H: contenedores sanos
   P->>A: /api/v1/salud muestra la versión nueva

@@ -39,7 +39,7 @@ Respuesta al apartado «Antes de escribir código» de la especificación (`docs
 | Marco legal y textos públicos | Alto | Sitio privado, catálogo con base legal obligatoria, textos editables desde el panel |
 | Desintermediación | Alto | Pago desde el exterior, sustitución, bitácora, comisión decreciente y filtro de chat desde la fase 1 |
 | Falta de prestadores al arrancar | Alto | Alta de prestadores y verificación en la fase 1; garantía de horas configurable |
-| Código público | Medio | Sin secretos en el repo; secretos solo en el entorno del VPS; claves de cifrado propias |
+| Código público | Medio | Sin secretos en el repo; los secretos los genera y guarda el propio VPS (D-13) |
 | VPS pequeño y compartido con vigía | Medio | Límites de memoria por contenedor, sitio estático, un solo proceso de API; subir de plan antes del piloto real |
 | Pasarela no disponible o claves pendientes | Alto | Interfaz `PaymentProvider` con simulador; sandbox en cuanto Max tenga cuenta |
 | Avisos que no llegan a Cuba | Medio | Push + SMS para eventos críticos, consulta de estado al abrir la app |

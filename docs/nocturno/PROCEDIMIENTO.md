@@ -6,7 +6,7 @@ Cada hora, de 23:07 a 7:07 (hora de La Habana), una tarea programada abre una se
 
 1. **Repositorio:** solo las ramas `enfermera24` (código) y `enfermera24-paquetes` (paquetes) de `maxmenendez-arch/kotaru`. Nunca `main` ni las ramas `tmp-*`: son de vigía.
 2. **Hostinger:** solo la VM `2241473` y solo el proyecto Docker `enfermera24`. Nunca tocar los proyectos `vigia-demo`, `vigia-vivo` ni `vigia-red`, ni otras VM, ni el cortafuegos, ni las claves SSH, ni recrear la VM. DNS: solo los registros `@`, `www` y `panel` de `enfermera24.com`, y solo si `docs/DESPLIEGUE.md` lo pide.
-3. **Secretos:** nunca escribas un secreto (claves, contraseñas, tokens) en el repositorio, un commit, la bitácora ni un mensaje. El repositorio es público. Los secretos viven solo en el entorno del proyecto en Hostinger.
+3. **Secretos:** las pasadas no necesitan ninguno y no deben buscarlos: los genera y guarda el VPS (D-13). Nunca escribas un secreto en el repositorio (es público), un commit, la bitácora ni un mensaje, ni leas los volúmenes `secretos` o `caddy_datos`.
 4. **Legal:** no publiques textos que ofrezcan servicios fuera del catálogo autorizado. El sitio sigue privado (contraseña y `noindex`, decisión D-06) hasta que Max diga lo contrario. Nunca inventes requisitos legales: márcalos «pendiente de validación legal».
 5. **Datos y dinero:** solo datos sintéticos; pagos simulados o de sandbox; nunca un cobro real ni un SMS o email real a una persona.
 6. **La rama siempre queda en verde:** no hagas push de código que rompa `pnpm build` o `pnpm test`.

@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 /**
- * Construye el paquete de despliegue de enfermera24 y lo cifra con AES-256-GCM.
+ * Construye el paquete de despliegue de enfermera24.
  *
- *   E24_PAQUETE_CLAVE=<hex de 64> node scripts/empaquetar.mjs [--sin-build]
+ *   node scripts/empaquetar.mjs [--sin-build]
  *
- * Salida en paquete-salida/: paquete.bin (cifrado), version.txt y resumen.json.
- * La clave NUNCA se escribe en disco ni en el repositorio: la pasada nocturna la lee del
- * entorno del proyecto "enfermera24" en Hostinger (ver docs/DESPLIEGUE.md).
+ * Salida en paquete-salida/: paquete.tgz, version.txt ("<versión> <sha256 del tgz>") y
+ * resumen.json. No lleva secretos: los genera el propio VPS (ver docs/DESPLIEGUE.md).
+ * El contenedor comprueba el sha256 antes de instalar, así una copia vieja de la caché de
+ * GitHub nunca se instala a medias.
  *
- * Formato de paquete.bin: "E24\x01" (4 bytes) + IV (12) + etiqueta GCM (16) + cifrado.
  * Dentro: VERSION, api/{main.js, worker.js, package.json, package-lock.json, migraciones/},
  * web/, panel/, deploy/{Caddyfile, arranque.sh}.
  */
-import { createCipheriv, createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -24,12 +24,6 @@ const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const salida = join(raiz, 'paquete-salida');
 const trabajo = join(salida, 'contenido');
 const sh = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: raiz, stdio: 'inherit', ...opts });
-
-const clave = Buffer.from(process.env.E24_PAQUETE_CLAVE ?? '', 'hex');
-if (clave.length !== 32) {
-  console.error('Falta E24_PAQUETE_CLAVE (64 caracteres hex). Ver docs/DESPLIEGUE.md.');
-  process.exit(1);
-}
 
 if (!process.argv.includes('--sin-build')) sh('pnpm', ['build']);
 
@@ -85,20 +79,17 @@ for (const f of ['Caddyfile', 'arranque.sh']) cpSync(join(raiz, 'deploy', f), jo
 writeFileSync(join(trabajo, 'VERSION'), version + '\n');
 writeFileSync(join(trabajo, 'api/VERSION'), version + '\n');
 
-// 3. Comprimir y cifrar.
-const tgz = execFileSync('tar', ['-czf', '-', '--owner=0', '--group=0', '-C', trabajo, '.'], { maxBuffer: 1 << 30 });
-const iv = randomBytes(12);
-const cifrador = createCipheriv('aes-256-gcm', clave, iv);
-const cifrado = Buffer.concat([cifrador.update(tgz), cifrador.final()]);
-const paquete = Buffer.concat([Buffer.from('E24\x01', 'latin1'), iv, cifrador.getAuthTag(), cifrado]);
-writeFileSync(join(salida, 'paquete.bin'), paquete);
-writeFileSync(join(salida, 'version.txt'), version + '\n');
+// 3. Comprimir y anotar la huella.
+const paquete = execFileSync('tar', ['-czf', '-', '--owner=0', '--group=0', '-C', trabajo, '.'], { maxBuffer: 1 << 30 });
+const huella = createHash('sha256').update(paquete).digest('hex');
+writeFileSync(join(salida, 'paquete.tgz'), paquete);
+writeFileSync(join(salida, 'version.txt'), `${version} ${huella}\n`);
 const resumen = {
   version,
   commit: sha,
   sucio,
   bytes: paquete.length,
-  sha256: createHash('sha256').update(paquete).digest('hex'),
+  sha256: huella,
   dependencias: runtimePkg.dependencies,
 };
 writeFileSync(join(salida, 'resumen.json'), JSON.stringify(resumen, null, 2) + '\n');

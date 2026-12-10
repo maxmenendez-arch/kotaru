@@ -7,33 +7,34 @@ El piloto corre en el VPS de vigía (Hostinger, VM `2241473`, `179.67.231.155`) 
 | Pieza | Dónde | Notas |
 | --- | --- | --- |
 | Compose | `deploy/docker-compose.yml` | Plantilla sin secretos; es el contenido exacto del proyecto en Hostinger |
-| Entorno | Proyecto `enfermera24` en Hostinger (campo `environment`) | Único lugar con los secretos |
-| Paquete | Rama `enfermera24-paquetes` de kotaru (`paquete.bin`, `version.txt`) | Cifrado y autenticado con AES-256-GCM |
+| Secretos | Volumen `secretos` del proyecto (y `caddy_datos` para la vista previa) | Los genera el VPS la primera vez; nunca salen de allí (D-13) |
+| Paquete | Rama `enfermera24-paquetes` de kotaru (`paquete.tgz`, `version.txt`) | `version.txt` = versión y sha256; el contenedor lo comprueba |
 | Caddy propio | `deploy/Caddyfile`, dentro del paquete | Rutas, cabeceras, contraseña de la vista previa |
 | Caddy de vigía | Proyecto `vigia-demo` | Solo reenvía `enfermera24.com`, `www` y `panel` a `enfermera24-web:80`. No se vuelve a tocar |
 | DNS | Zona `enfermera24.com` en Hostinger | `@` y `panel` → A `179.67.231.155`; `www` → CNAME a la raíz |
 
-## Variables del entorno (nombres; los valores solo en Hostinger)
+## Secretos y contraseña de la vista previa
 
-`E24_DOMINIO`, `E24_CANAL_URL`, `E24_PAQUETE_CLAVE`, `E24_DB_CLAVE`, `E24_REDIS_CLAVE`, `E24_CLAVE_DATOS`, `E24_SECRETO_JWT`, `E24_VISTA_USUARIO`, `E24_VISTA_HASH_B64` (hash bcrypt de la contraseña de la vista previa, en base64).
+Nadie fuera del VPS conoce los secretos (D-13). El servicio `secretos` crea, si faltan, `db_clave`, `redis_clave`, `clave_datos`, `secreto_jwt` y `app.env` en el volumen `secretos`; `api` y `worker` cargan `app.env` al arrancar.
 
-Pendientes de que Max las consiga: claves de TropiPay (sandbox y luego producción) y proveedor de SMS.
+La contraseña de la vista previa (usuario `vista`) la genera el contenedor `web` la primera vez y la escribe una sola vez en su registro: hPanel → VPS → Docker Manager → `enfermera24` → contenedor `web` → registros. Para cambiarla, borra `/data/vista.txt` del volumen `caddy_datos` y reinicia (sale una nueva en el registro).
+
+Pendientes de que Max las consiga: claves de TropiPay (sandbox y luego producción) y proveedor de SMS. Cuando existan, se añadirán como archivos del volumen `secretos` con un procedimiento que no los haga pasar por el chat (trabajo F1-18).
 
 ## Desplegar una versión (lo hace cada pasada nocturna)
 
 1. Commit y push de la rama `enfermera24` con todo en verde.
-2. Lee la clave del paquete: operación `vps_docker_get` (VM `2241473`, proyecto `enfermera24`), campo `environment`, variable `E24_PAQUETE_CLAVE`. Guárdala solo en `~/.e24-clave` (`chmod 600`), fuera del repositorio, y no la imprimas.
-3. Empaqueta y publica:
+2. Empaqueta y publica (no hace falta ningún secreto):
    ```sh
-   E24_PAQUETE_CLAVE="$(cat ~/.e24-clave)" node scripts/empaquetar.mjs
+   node scripts/empaquetar.mjs
    sh scripts/publicar-paquete.sh
    ```
-4. Espera 5 minutos (GitHub guarda en caché `raw.githubusercontent.com`).
-5. Reinicia el proyecto: `vps_docker_restart` (VM `2241473`, proyecto `enfermera24`). El contenedor `api` descarga, verifica, instala y migra; el `worker` y Caddy se actualizan solos.
-6. Comprueba con `vps_docker_containers` que `api` está `healthy` (hasta 10 minutos) y con WebFetch que `https://enfermera24.com/api/v1/salud` devuelve la versión nueva y `estado: ok`.
-7. Añade la línea a `docs/nocturno/despliegues.md`.
+3. Espera 5 minutos (GitHub guarda en caché `raw.githubusercontent.com`).
+4. Reinicia el proyecto: `vps_docker_restart` (VM `2241473`, proyecto `enfermera24`). El contenedor `api` descarga, verifica, instala y migra; el `worker` y Caddy se actualizan solos.
+5. Comprueba con `vps_docker_containers` que `api` está `healthy` (hasta 10 minutos) y con WebFetch que `https://enfermera24.com/api/v1/salud` devuelve la versión nueva y `estado: ok`.
+6. Añade la línea a `docs/nocturno/despliegues.md`.
 
-Si GitHub sirvió una copia vieja, el contenedor sigue con la versión anterior y lo dice en su registro: espera 5 minutos más y reinicia otra vez.
+Si GitHub sirvió una copia vieja, el sha256 no coincide, el contenedor sigue con la versión anterior y lo dice en su registro: espera 5 minutos más y reinicia otra vez.
 
 ## Volver a una versión anterior
 
@@ -41,11 +42,11 @@ En `docs/nocturno/despliegues.md` está el commit de cada versión que quedó sa
 
 ## Cambiar el compose (raro)
 
-Solo si un trabajo necesita un servicio o una variable nueva:
+Solo si un trabajo necesita un servicio nuevo o un cambio de arranque:
 
-1. `vps_docker_get` → guarda el `environment` actual (no lo imprimas).
-2. `vps_docker_create` con `project_name: enfermera24`, `content` = `deploy/docker-compose.yml` del commit y `environment` = el actual más las variables nuevas (secretos nuevos con `openssl rand -hex 32`). Nunca quites ni cambies una variable existente: la base de datos depende de `E24_DB_CLAVE`.
-3. Comprueba los contenedores como en el paso 6.
+1. Edita `deploy/docker-compose.yml`, valida con `docker compose -f deploy/docker-compose.yml config -q` y comprueba que sigue por debajo de 8.192 caracteres (límite de Hostinger). Si no cabe, mueve lógica al paquete (`deploy/`), nunca `descargar`.
+2. `vps_docker_create` con `project_name: enfermera24` y `content` = el archivo del commit. Los volúmenes (base de datos, secretos) se conservan.
+3. Comprueba los contenedores como en el paso 5.
 
 ## Abrir el sitio al público (solo cuando Max lo pida)
 
