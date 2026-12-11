@@ -4,7 +4,7 @@
  *
  *   node scripts/cola.mjs estado
  *   node scripts/cola.mjs vigente            → sale con 4 si ya no queda nada por hacer
- *   node scripts/cola.mjs tomar-bloqueo ID   → sale con 3 si otra pasada sigue (bloqueo < 55 min)
+ *   node scripts/cola.mjs tomar-bloqueo ID   → sale con 3 si otra pasada sigue (bloqueo < 55 min); con el mismo ID lo renueva
  *   node scripts/cola.mjs siguiente          → muestra el próximo trabajo (sale con 5 si todo lo que queda espera algo)
  *   node scripts/cola.mjs tomar F1-01
  *   node scripts/cola.mjs cerrar F1-01 hecho|parcial|bloqueado "nota"
@@ -99,7 +99,8 @@ switch (orden) {
   }
   case 'tomar-bloqueo': {
     const b = leer(rutaBloqueo);
-    if (b.estado === 'ocupado' && b.desde && Date.now() - Date.parse(b.desde) < MINUTOS_BLOQUEO * 60_000) {
+    const propio = b.sesion && args[0] && b.sesion === args[0];
+    if (!propio && b.estado === 'ocupado' && b.desde && Date.now() - Date.parse(b.desde) < MINUTOS_BLOQUEO * 60_000) {
       console.log(`Ocupado por ${b.sesion ?? '?'} desde ${b.desde}`);
       process.exit(3);
     }
