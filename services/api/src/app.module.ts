@@ -32,6 +32,8 @@ import {
 import { DisponibilidadServicio } from './prestadores/disponibilidad.servicio';
 import { PrestadoresServicio } from './prestadores/prestadores.servicio';
 import { SaludController } from './salud/salud.controller';
+import { DiagnosticoController } from './diagnostico/diagnostico.controller';
+import { DiagnosticoServicio } from './diagnostico/diagnostico.servicio';
 import { SolicitudesController } from './solicitudes/solicitudes.controller';
 import { SolicitudesServicio } from './solicitudes/solicitudes.servicio';
 
@@ -93,6 +95,7 @@ export class AppModule {
       DisponibilidadServicio,
       SolicitudesServicio,
       AsignacionServicio,
+      DiagnosticoServicio,
     ];
     return {
       module: AppModule,
@@ -108,6 +111,7 @@ export class AppModule {
         VerificacionController,
         DocumentosController,
         SolicitudesController,
+        DiagnosticoController,
         OfertasController,
         AsignacionController,
         ...(opciones.controladoresExtra ?? []),

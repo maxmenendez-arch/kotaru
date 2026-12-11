@@ -65,10 +65,10 @@
         "Los resultados quedan guardados y se ven en el panel o en un JSON"
       ],
       "depende": ["F0-02"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null,
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Página privada /diagnostico (HTML + 5 KB de JS sin dependencias, funciona en 3G): prueba API propia, velocidad (64 KB), GitHub raw, TropiPay sandbox y real, teselas OSM, push (FCM y Expo) y un SMS candidato, una a una y con tiempo límite de 20 s; CSP propia solo para esa ruta. Envía a POST /api/v1/diagnostico (migración 0012; sin IP en claro, 20 envíos/hora por conexión); GET /api/v1/diagnostico (personal) da informes y resumen por servicio y red. Plantilla docs/CONECTIVIDAD-CUBA.md. Falta que Max la abra desde Cuba (datos móviles y Wi-Fi).",
+      "actualizado": "2026-12-11T03:30:31.508Z",
       "requiere_max": "Abrir enfermera24.com/diagnostico desde una conexión cubana (datos móviles y Wi-Fi)"
     },
     {

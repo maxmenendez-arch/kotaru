@@ -1,0 +1,99 @@
+html {
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: 18px;
+  line-height: 1.5;
+  color: #1a1a1a;
+  background: #fff;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.25rem;
+}
+h1 {
+  color: #084f4f;
+}
+fieldset {
+  border: 2px solid #6b7a7d;
+  border-radius: 0.5rem;
+  margin: 0 0 1rem;
+}
+fieldset label {
+  display: block;
+  min-height: 48px;
+  padding: 0.5rem 0;
+}
+label {
+  display: block;
+  font-weight: 600;
+}
+input[type='radio'] {
+  width: 1.4rem;
+  height: 1.4rem;
+  vertical-align: middle;
+}
+input:not([type='radio']),
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  margin: 0.25rem 0 1rem;
+  padding: 0.5rem;
+  border: 2px solid #6b7a7d;
+  border-radius: 0.5rem;
+  font: inherit;
+}
+button {
+  min-height: 56px;
+  width: 100%;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #0b6e6e;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+}
+button:disabled {
+  background: #e3e8e9;
+  color: #4a5558;
+}
+:focus-visible {
+  outline: 3px solid #084f4f;
+  outline-offset: 2px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  text-align: left;
+  padding: 0.4rem 0.25rem;
+  border-bottom: 1px solid #d5ddde;
+}
+.bien {
+  color: #1b5e20;
+  font-weight: 700;
+}
+.mal {
+  color: #b3261e;
+  font-weight: 700;
+}
+.aviso {
+  background: #fff4e0;
+  border-left: 6px solid #a65c00;
+  padding: 0.5rem 0.75rem;
+}
+.pie {
+  margin-top: 2rem;
+  font-size: 0.9rem;
+  color: #4a5558;
+}

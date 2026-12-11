@@ -24,12 +24,16 @@
 }
 
 (estatico) {
-	header Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	@csp_general not path /diagnostico /diagnostico/*
+	header @csp_general Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	# Diagnóstico de conectividad (F0-05): además de lo propio, solo los servicios que se prueban.
+	@csp_diagnostico path /diagnostico /diagnostico/*
+	header @csp_diagnostico Content-Security-Policy "default-src 'self'; img-src 'self' https://tile.openstreetmap.org; style-src 'self'; script-src 'self'; connect-src 'self' https://raw.githubusercontent.com https://tropipay-dev.herokuapp.com https://www.tropipay.com https://fcm.googleapis.com https://exp.host https://api.twilio.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 	@inmutable path /assets/*
 	header @inmutable Cache-Control "public, max-age=31536000, immutable"
 	@documento not path /assets/*
 	header @documento Cache-Control "no-cache"
-	try_files {path} /index.html
+	try_files {path} {path}/index.html /index.html
 	file_server
 }
 

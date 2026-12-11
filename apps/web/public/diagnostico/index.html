@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Diagnóstico de conexión · enfermera24</title>
+    <link rel="stylesheet" href="/diagnostico/diagnostico.css" />
+    <script src="/diagnostico/diagnostico.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Diagnóstico de conexión</h1>
+      <p>
+        Esta página comprueba si desde esta conexión se llega a cada servicio que enfermera24 necesita. Tarda menos de
+        un minuto y gasta unos 70 KB de datos. Repítala con datos móviles y con Wi-Fi.
+      </p>
+      <noscript>
+        <p class="aviso">Hace falta JavaScript para hacer las pruebas. Actívelo y recargue la página.</p>
+      </noscript>
+      <form id="formulario">
+        <fieldset>
+          <legend>¿Cómo está conectado ahora?</legend>
+          <label><input type="radio" name="red" value="datos_moviles" required /> Datos móviles</label>
+          <label><input type="radio" name="red" value="wifi" /> Wi-Fi</label>
+          <label><input type="radio" name="red" value="otra" /> Otra</label>
+        </fieldset>
+        <label for="operador">Operador o lugar (opcional)</label>
+        <input id="operador" name="operador" maxlength="60" placeholder="Ej.: Cubacel 4G, Wi-Fi de casa" />
+        <label for="nota">Nota (opcional)</label>
+        <textarea id="nota" name="nota" maxlength="500" rows="2"></textarea>
+        <button type="submit" id="empezar">Empezar las pruebas</button>
+      </form>
+      <section aria-live="polite">
+        <h2>Resultados</h2>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Servicio</th>
+              <th scope="col">Resultado</th>
+              <th scope="col">Tiempo</th>
+            </tr>
+          </thead>
+          <tbody id="resultados">
+            <tr>
+              <td colspan="3">Aún sin pruebas.</td>
+            </tr>
+          </tbody>
+        </table>
+        <p id="estado" role="status"></p>
+      </section>
+      <p class="pie">Página privada de prueba. No pide ni guarda datos personales.</p>
+    </main>
+  </body>
+</html>

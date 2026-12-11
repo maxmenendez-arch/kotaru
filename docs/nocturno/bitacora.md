@@ -136,3 +136,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Pruebas: plan de 15 días asignado completo sin superar el máximo semanal; plan de 24 h/día cubierto en rotación sin bloques seguidos; favorito no válido rechazado.
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: D-27.
+
+## 2026-12-10 23:30 (La Habana) · F0-05 · hecho (sesión de la tarde)
+
+- Qué se hizo: página privada `/diagnostico` que prueba desde el teléfono cada dependencia (API, velocidad, GitHub, TropiPay, mapas, push, SMS) y guarda el resultado; resumen en `GET /api/v1/diagnostico`; plantilla `docs/CONECTIVIDAD-CUBA.md`.
+- Pruebas: 4 de API (guardado sin IP en claro, validación, límite por hora, acceso del panel).
+- Desplegado: ver despliegues.md.
+- Necesita a Max: abrir enfermera24.com/diagnostico desde Cuba con datos móviles y con Wi-Fi.
