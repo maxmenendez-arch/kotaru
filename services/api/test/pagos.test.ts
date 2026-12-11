@@ -121,7 +121,13 @@ describe.skipIf(!url)('pagos con tarjeta (con Postgres)', () => {
 
   it('la redirección del navegador sola no marca nada como pagado', async () => {
     const r = await pedir('GET', `/pagos/${id.p1}?estado=pagado&ok=1&status=APPROVED`, 'ana');
-    expect(r.json()).toEqual({ pagoId: id.p1, estado: 'pendiente' });
+    expect(r.json()).toEqual({
+      pagoId: id.p1,
+      estado: 'pendiente',
+      tipo: 'servicio',
+      turnoId: null,
+      solicitudId: id.s1,
+    });
     expect(await estadoSolicitud(id.s1!)).toBe('pendiente_pago');
   });
 

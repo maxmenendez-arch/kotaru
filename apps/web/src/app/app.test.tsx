@@ -5,7 +5,7 @@ import { comprobarPresupuesto, type Pieza, primeraCarga } from '../../presupuest
 import { Api, ErrorApi } from './api';
 import { App, DOMINIO_DEMO, Entrar, FormularioPaciente, preferenciasIniciales } from './App';
 import { t as traducir } from '@e24/textos';
-import { MisSolicitudes, PagoVuelta, Pedir } from './Pedir';
+import { MisSolicitudes, PagoVuelta, Pedir, textoPago } from './Pedir';
 import { pedidoNuevo } from './pedido';
 import {
   ConfirmarSalida,
@@ -42,9 +42,11 @@ import {
   Calificar,
   ETIQUETAS_CLIENTE,
   plazoRespuestaHoras,
+  Propina,
   puedeReportar,
   ReportarIncidencia,
   TIPOS_INCIDENCIA,
+  vistaPropina,
 } from './TrasElTurno';
 
 /** Texto casi incompresible: gzip apenas lo reduce, así se puede pasar del presupuesto a propósito. */
@@ -525,6 +527,40 @@ describe('seguimiento (F1-31)', () => {
     expect(
       renderToStaticMarkup(<ReportarIncidencia api={sinRed} t={en} turnoId="t1" error={() => 'error'} />),
     ).toContain('Report a problem');
+  });
+
+  it('propina (D-57): solo con el turno completado, qué se ve al abrirla y la vuelta del pago', () => {
+    expect(tarjeta('completado')).toContain('Dejar una propina a Mayra');
+    for (const e of ['asignado', 'confirmado', 'en_curso']) expect(tarjeta(e)).not.toContain('propina');
+    expect(tarjeta('completado', null)).not.toContain('propina');
+    const base = { hasta: '2026-12-18T12:00:00Z', sugeridosCentavos: [200, 500, 1000] };
+    expect(vistaPropina({ ...base, propina: null, sePuede: true })).toBe('formulario');
+    expect(vistaPropina({ ...base, propina: { importeCentavos: 500 }, sePuede: false })).toBe('dada');
+    expect(vistaPropina({ ...base, propina: null, sePuede: false })).toBe('no_disponible');
+    expect(textoPago('cobrado', 'propina')).toBe('pedir.pagoPropina');
+    expect(textoPago('cobrado', 'servicio')).toBe('pedir.pagoCobrado');
+    expect(textoPago('fallido', 'propina')).toBe('pedir.pagoFallido');
+    expect(textoPago('raro', 'servicio')).toBe('pedir.pagoPendiente');
+    const en = (c: Parameters<typeof traducir>[1], v?: Record<string, string | number>) => traducir('en', c, v);
+    expect(
+      renderToStaticMarkup(
+        <Propina api={sinRed} t={en} idioma="en" turnoId="t1" nombre="Mayra" error={() => 'error'} />,
+      ),
+    ).toContain('Leave a tip for Mayra');
+    expect(traducir('es-CU', 'propina.dada', { nombre: 'Mayra', importe: '5,00' })).toBe(
+      'Le dejaste a Mayra una propina de 5,00 USD. ¡Gracias!',
+    );
+    for (const idioma of ['es-CU', 'en'] as const) {
+      for (const k of [
+        'propina_importe_invalido',
+        'propina_ya_dada',
+        'propina_fuera_de_plazo',
+        'turno_no_completado',
+      ]) {
+        const clave = `errores.${k}` as Parameters<typeof traducir>[1];
+        expect(traducir(idioma, clave)).not.toBe(clave);
+      }
+    }
   });
 
   it('reglas de incidencias y calificaciones: plazos de D-50 y textos para cada tipo y etiqueta', () => {

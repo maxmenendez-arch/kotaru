@@ -29,7 +29,12 @@ interface Pago {
   clave_idempotencia: string;
   url_pago: string | null;
   expira_en: Date | null;
+  tipo: 'servicio' | 'propina';
+  turno_id: string | null;
 }
+
+/** Propina (D-57): importes en centavos de USD, plazo tras el check-out e importes que ofrece la web. */
+export const PROPINA = { minimo: 100, maximo: 5000, dias: 7, sugeridos: [200, 500, 1000] } as const;
 
 export type ResultadoAplicar =
   'cobrado' | 'fallido' | 'sin_cambios' | 'importe_no_coincide' | 'duplicado' | 'desconocido';
@@ -74,11 +79,15 @@ export class PagosServicio {
       ).rows[0];
       if (!s) throw new NotFoundException({ error: 'solicitud_no_encontrada' });
       if (s.forma_pago !== 'tarjeta') throw new UnprocessableEntityException({ error: 'no_es_pago_con_tarjeta' });
-      const cobrado = await c.query(`SELECT 1 FROM pago WHERE solicitud_id = $1 AND estado = 'cobrado'`, [solicitudId]);
+      const cobrado = await c.query(
+        `SELECT 1 FROM pago WHERE solicitud_id = $1 AND tipo = 'servicio' AND estado = 'cobrado'`,
+        [solicitudId],
+      );
       if (cobrado.rows[0]) throw new ConflictException({ error: 'ya_pagado' });
       if (s.estado !== 'pendiente_pago') throw new ConflictException({ error: 'solicitud_no_pendiente_de_pago' });
       const vigente = await c.query<Pago>(
-        `SELECT * FROM pago WHERE solicitud_id = $1 AND estado = 'pendiente' AND (expira_en IS NULL OR expira_en > now())
+        `SELECT * FROM pago WHERE solicitud_id = $1 AND tipo = 'servicio' AND estado = 'pendiente'
+            AND (expira_en IS NULL OR expira_en > now())
           ORDER BY creado_en DESC LIMIT 1`,
         [solicitudId],
       );
@@ -86,11 +95,15 @@ export class PagosServicio {
       else {
         // Los pendientes caducados se cierran; el intento nuevo lleva su propia clave.
         await c.query(
-          `UPDATE pago SET estado = 'expirado', actualizado_en = now() WHERE solicitud_id = $1 AND estado = 'pendiente'`,
+          `UPDATE pago SET estado = 'expirado', actualizado_en = now()
+            WHERE solicitud_id = $1 AND tipo = 'servicio' AND estado = 'pendiente'`,
           [solicitudId],
         );
         const n = (
-          await c.query<{ n: number }>('SELECT count(*)::int AS n FROM pago WHERE solicitud_id = $1', [solicitudId])
+          await c.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM pago WHERE solicitud_id = $1 AND tipo = 'servicio'`,
+            [solicitudId],
+          )
         ).rows[0]!.n;
         pago = (
           await c.query<Pago>(
@@ -107,30 +120,140 @@ export class PagosServicio {
     } finally {
       c.release();
     }
-    if (!pago.url_pago) {
-      // Fuera de la transacción: si la pasarela falla, el reintento usa la MISMA clave.
-      const enlace = await this.proveedor.crearEnlace({
-        referencia: pago.id,
-        importeCentavos: pago.importe_centavos,
-        moneda: 'USD',
-        descripcion: `enfermera24 · solicitud ${solicitudId.slice(0, 8)}`,
-        urlRetorno: `${this.urlPublica}/app/pago/${pago.id}`,
-        urlNotificacion: `${this.urlPublica}/api/v1/pagos/notificacion/${this.proveedor.nombre}`,
-        claveIdempotencia: pago.clave_idempotencia,
-      });
-      pago = (
-        await this.pool.query<Pago>(
-          `UPDATE pago SET id_externo = $2, url_pago = $3, expira_en = $4, actualizado_en = now() WHERE id = $1 RETURNING *`,
-          [pago.id, enlace.idExterno, enlace.url, enlace.expiraEn],
-        )
-      ).rows[0]!;
-    }
+    pago = await this.enlazar(pago, `enfermera24 · solicitud ${solicitudId.slice(0, 8)}`);
     return {
       pagoId: pago.id,
       estado: pago.estado,
       url: pago.url_pago,
       expiraEn: pago.expira_en,
       importeCentavos: pago.importe_centavos,
+    };
+  }
+
+  /** Pide el enlace a la pasarela si aún no lo tiene. Fuera de la transacción: si falla, el reintento usa la MISMA clave. */
+  private async enlazar(pago: Pago, descripcion: string): Promise<Pago> {
+    if (pago.url_pago) return pago;
+    const enlace = await this.proveedor.crearEnlace({
+      referencia: pago.id,
+      importeCentavos: pago.importe_centavos,
+      moneda: 'USD',
+      descripcion,
+      urlRetorno: `${this.urlPublica}/app/pago/${pago.id}`,
+      urlNotificacion: `${this.urlPublica}/api/v1/pagos/notificacion/${this.proveedor.nombre}`,
+      claveIdempotencia: pago.clave_idempotencia,
+    });
+    return (
+      await this.pool.query<Pago>(
+        `UPDATE pago SET id_externo = $2, url_pago = $3, expira_en = $4, actualizado_en = now() WHERE id = $1 RETURNING *`,
+        [pago.id, enlace.idExterno, enlace.url, enlace.expiraEn],
+      )
+    ).rows[0]!;
+  }
+
+  /** Turno de la clienta para la propina (404 si no es suyo). */
+  private async turnoPropina(db: Pool | PoolClient, yo: Identidad, turnoId: string, bloquear = false) {
+    if (!z.uuid().safeParse(turnoId).success) throw new NotFoundException({ error: 'turno_no_encontrado' });
+    const t = (
+      await db.query<{
+        solicitud_id: string;
+        estado: string;
+        prestador_id: string | null;
+        checkout_en: Date | null;
+      }>(
+        `SELECT t.solicitud_id, t.estado, t.prestador_id, t.checkout_en
+           FROM turno t JOIN solicitud s ON s.id = t.solicitud_id
+          WHERE t.id = $1 AND s.cliente_id = $2${bloquear ? ' FOR UPDATE OF t' : ''}`,
+        [turnoId, yo.usuarioId],
+      )
+    ).rows[0];
+    if (!t) throw new NotFoundException({ error: 'turno_no_encontrado' });
+    return t;
+  }
+
+  /**
+   * Propina de la clienta al prestador de un turno completado (D-57): pago aparte con la
+   * pasarela, hasta `PROPINA.dias` días después del check-out, una cobrada por turno. Íntegra
+   * al prestador cuando la pasarela la confirma.
+   */
+  async propina(yo: Identidad, turnoId: string, importeCentavos: unknown, ahora = Date.now()) {
+    const importe = z.number().int().min(PROPINA.minimo).max(PROPINA.maximo).safeParse(importeCentavos);
+    if (!importe.success) throw new UnprocessableEntityException({ error: 'propina_importe_invalido' });
+    const c = await this.pool.connect();
+    let pago: Pago;
+    try {
+      await c.query('BEGIN');
+      const t = await this.turnoPropina(c, yo, turnoId, true);
+      if (t.estado !== 'completado' || !t.prestador_id) throw new ConflictException({ error: 'turno_no_completado' });
+      if (!t.checkout_en || ahora > t.checkout_en.getTime() + PROPINA.dias * 24 * 3600_000)
+        throw new ConflictException({ error: 'propina_fuera_de_plazo' });
+      const cobrada = await c.query(
+        `SELECT 1 FROM pago WHERE turno_id = $1 AND tipo = 'propina' AND estado = 'cobrado'`,
+        [turnoId],
+      );
+      if (cobrada.rows[0]) throw new ConflictException({ error: 'propina_ya_dada' });
+      const vigente = (
+        await c.query<Pago>(
+          `SELECT * FROM pago WHERE turno_id = $1 AND tipo = 'propina' AND estado = 'pendiente'
+              AND importe_centavos = $2 AND (expira_en IS NULL OR expira_en > now())
+            ORDER BY creado_en DESC LIMIT 1`,
+          [turnoId, importe.data],
+        )
+      ).rows[0];
+      if (vigente) pago = vigente;
+      else {
+        // Otro importe o caducado: el intento anterior se cierra y el nuevo lleva su propia clave.
+        await c.query(
+          `UPDATE pago SET estado = 'expirado', actualizado_en = now()
+            WHERE turno_id = $1 AND tipo = 'propina' AND estado = 'pendiente'`,
+          [turnoId],
+        );
+        const n = (
+          await c.query<{ n: number }>(`SELECT count(*)::int AS n FROM pago WHERE turno_id = $1 AND tipo = 'propina'`, [
+            turnoId,
+          ])
+        ).rows[0]!.n;
+        pago = (
+          await c.query<Pago>(
+            `INSERT INTO pago (solicitud_id, cliente_id, proveedor, importe_centavos, clave_idempotencia, tipo, turno_id)
+             VALUES ($1, $2, $3, $4, $5, 'propina', $6) RETURNING *`,
+            [t.solicitud_id, yo.usuarioId, this.proveedor.nombre, importe.data, `propina:${turnoId}:${n + 1}`, turnoId],
+          )
+        ).rows[0]!;
+      }
+      await c.query('COMMIT');
+    } catch (error) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      c.release();
+    }
+    pago = await this.enlazar(pago, `enfermera24 · propina turno ${turnoId.slice(0, 8)}`);
+    return {
+      pagoId: pago.id,
+      estado: pago.estado,
+      url: pago.url_pago,
+      expiraEn: pago.expira_en,
+      importeCentavos: pago.importe_centavos,
+    };
+  }
+
+  /** Lo que la web necesita para ofrecer la propina: la ya cobrada (si hay), si aún se puede y los importes. */
+  async verPropina(yo: Identidad, turnoId: string, ahora = Date.now()) {
+    const t = await this.turnoPropina(this.pool, yo, turnoId);
+    const cobrada = (
+      await this.pool.query<{ importe_centavos: number; cobrado_en: Date }>(
+        `SELECT importe_centavos, cobrado_en FROM pago WHERE turno_id = $1 AND tipo = 'propina' AND estado = 'cobrado'`,
+        [turnoId],
+      )
+    ).rows[0];
+    const hasta = t.checkout_en ? new Date(t.checkout_en.getTime() + PROPINA.dias * 24 * 3600_000) : null;
+    return {
+      propina: cobrada ? { importeCentavos: cobrada.importe_centavos, cobradaEn: cobrada.cobrado_en } : null,
+      sePuede: !cobrada && t.estado === 'completado' && !!t.prestador_id && !!hasta && ahora <= hasta.getTime(),
+      hasta,
+      minimoCentavos: PROPINA.minimo,
+      maximoCentavos: PROPINA.maximo,
+      sugeridosCentavos: [...PROPINA.sugeridos],
     };
   }
 
@@ -154,9 +277,19 @@ export class PagosServicio {
         });
       }
     }
-    const actual = (await this.pool.query<{ estado: string }>('SELECT estado FROM pago WHERE id = $1', [pagoId]))
-      .rows[0]!;
-    return { pagoId, estado: actual.estado };
+    const actual = (
+      await this.pool.query<{ estado: string; tipo: string; turno_id: string | null }>(
+        'SELECT estado, tipo, turno_id FROM pago WHERE id = $1',
+        [pagoId],
+      )
+    ).rows[0]!;
+    return {
+      pagoId,
+      estado: actual.estado,
+      tipo: actual.tipo,
+      turnoId: actual.turno_id,
+      solicitudId: pago.solicitud_id,
+    };
   }
 
   /** Notificación de la pasarela (webhook). Firma inválida → 401; repetida → se acepta sin efectos. */
@@ -211,9 +344,16 @@ export class PagosServicio {
       ).rows[0];
       resultado = await this.aplicarEn(c, pago, n);
       // El dinero entró en la pasarela (también en un cobro duplicado, que se debe al cliente).
-      if (resultado === 'cobrado' || resultado === 'duplicado')
+      if (resultado === 'cobrado' && pago!.tipo === 'propina') {
+        // Íntegra al prestador (D-30, D-57): el asiento de propina es también el del dinero que entra.
+        const prestadorId = (
+          await c.query<{ prestador_id: string }>('SELECT prestador_id FROM turno WHERE id = $1', [pago!.turno_id])
+        ).rows[0]!.prestador_id;
+        await this.contabilidad.propina({ referencia: pago!.id, prestadorId, importe: pago!.importe_centavos }, c);
+      } else if (resultado === 'cobrado' || resultado === 'duplicado')
         await this.contabilidad.cobro({ pagoId: pago!.id, importe: pago!.importe_centavos }, c);
-      if (resultado === 'cobrado') solicitudBuscando = await this.avanzarSolicitud(c, pago!.solicitud_id);
+      if (resultado === 'cobrado' && pago!.tipo === 'servicio')
+        solicitudBuscando = await this.avanzarSolicitud(c, pago!.solicitud_id);
       await c.query('COMMIT');
     } catch (error) {
       await c.query('ROLLBACK').catch(() => undefined);
@@ -243,15 +383,25 @@ export class PagosServicio {
       await c.query(`UPDATE pago SET motivo = 'importe_no_coincide', actualizado_en = now() WHERE id = $1`, [pago.id]);
       return 'importe_no_coincide' as const;
     }
-    const otro = await c.query(`SELECT 1 FROM pago WHERE solicitud_id = $1 AND estado = 'cobrado' AND id <> $2`, [
-      pago.solicitud_id,
-      pago.id,
-    ]);
+    const otro =
+      pago.tipo === 'propina'
+        ? await c.query(
+            `SELECT 1 FROM pago WHERE turno_id = $1 AND tipo = 'propina' AND estado = 'cobrado' AND id <> $2`,
+            [pago.turno_id, pago.id],
+          )
+        : await c.query(
+            `SELECT 1 FROM pago WHERE solicitud_id = $1 AND tipo = 'servicio' AND estado = 'cobrado' AND id <> $2`,
+            [pago.solicitud_id, pago.id],
+          );
     if (otro.rows[0]) {
-      await c.query(
-        `UPDATE pago SET estado = 'duplicado', motivo = 'segundo cobro de la misma solicitud: reembolsar', actualizado_en = now() WHERE id = $1`,
-        [pago.id],
-      );
+      const motivo =
+        pago.tipo === 'propina'
+          ? 'segunda propina del mismo turno: reembolsar'
+          : 'segundo cobro de la misma solicitud: reembolsar';
+      await c.query(`UPDATE pago SET estado = 'duplicado', motivo = $2, actualizado_en = now() WHERE id = $1`, [
+        pago.id,
+        motivo,
+      ]);
       return 'duplicado' as const;
     }
     await c.query(`UPDATE pago SET estado = 'cobrado', cobrado_en = now(), actualizado_en = now() WHERE id = $1`, [

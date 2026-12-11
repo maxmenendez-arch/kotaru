@@ -103,6 +103,9 @@ describe.skipIf(!url)('recorrido de la clienta de extremo a extremo (con Postgre
     expect((await pedir('GET', `/pagos/${enlace.pagoId}`, 'ana')).json()).toEqual({
       pagoId: enlace.pagoId,
       estado: 'cobrado',
+      tipo: 'servicio',
+      turnoId: null,
+      solicitudId: sid,
     });
     return sid;
   }
@@ -230,7 +233,52 @@ describe.skipIf(!url)('recorrido de la clienta de extremo a extremo (con Postgre
     det = (await pedir('GET', `/solicitudes/${sid}`, 'ana')).json();
     expect(det.turnos[0].prestador).toMatchObject({ calificacionMedia: 5, serviciosCompletados: 1 });
 
-    // 8. «Volver a pedir a Mayra»: aunque haya otra prestadora libre, la oferta va primero a ella.
+    // 8. Propina (D-57): pago aparte con la pasarela, íntegra a Mayra, una por turno.
+    const estadoAntes = await estadoSolicitud(sid);
+    const antes = (await pedir('GET', `/turnos/${turnoId}/propina`, 'ana')).json();
+    expect(antes).toMatchObject({ propina: null, sePuede: true, sugeridosCentavos: [200, 500, 1000] });
+    expect((await pedir('POST', `/turnos/${turnoId}/propina`, 'ana', { importeCentavos: 50 })).statusCode).toBe(422);
+    expect((await pedir('POST', `/turnos/${turnoId}/propina`, 'mayra', { importeCentavos: 500 })).statusCode).toBe(403);
+    const tip = (await pedir('POST', `/turnos/${turnoId}/propina`, 'ana', { importeCentavos: 500 })).json();
+    expect(tip).toMatchObject({ estado: 'pendiente', importeCentavos: 500 });
+    // Reintentar con el mismo importe devuelve el mismo enlace.
+    expect((await pedir('POST', `/turnos/${turnoId}/propina`, 'ana', { importeCentavos: 500 })).json().pagoId).toBe(
+      tip.pagoId,
+    );
+    const nt = (await pasarela.simularResultado(tip.url.split('/').pop(), 'pagado'))!;
+    const avisoTip = await app.inject({
+      method: 'POST',
+      url: '/api/v1/pagos/notificacion/simulado',
+      payload: nt.cuerpo,
+      headers: nt.cabeceras,
+    });
+    expect(avisoTip.json()).toMatchObject({ resultado: 'cobrado' });
+    expect((await pedir('GET', `/pagos/${tip.pagoId}`, 'ana')).json()).toMatchObject({
+      estado: 'cobrado',
+      tipo: 'propina',
+      turnoId,
+    });
+    expect(await estadoSolicitud(sid)).toBe(estadoAntes); // la propina no mueve la solicitud
+    const asiento = (
+      await pool.query<{ cuenta_id: string; importe_centavos: number }>(
+        `SELECT m.cuenta_id, m.importe_centavos::int AS importe_centavos FROM asiento a JOIN movimiento_contable m ON m.asiento_id = a.id
+          WHERE a.clave_idempotencia = $1 ORDER BY m.importe_centavos`,
+        [`propina:${tip.pagoId}`],
+      )
+    ).rows;
+    expect(asiento).toEqual([
+      { cuenta_id: expect.stringContaining(id.mayra!), importe_centavos: -500 },
+      { cuenta_id: 'pasarela', importe_centavos: 500 },
+    ]);
+    expect((await pedir('GET', `/turnos/${turnoId}/propina`, 'ana')).json()).toMatchObject({
+      propina: { importeCentavos: 500 },
+      sePuede: false,
+    });
+    expect((await pedir('POST', `/turnos/${turnoId}/propina`, 'ana', { importeCentavos: 200 })).json()).toEqual({
+      error: 'propina_ya_dada',
+    });
+
+    // 9. «Volver a pedir a Mayra»: aunque haya otra prestadora libre, la oferta va primero a ella.
     await prestadora('yanet');
     const anteriores = (await pedir('GET', '/solicitudes/prestadores-anteriores', 'ana')).json();
     expect(anteriores.map((p: { prestadorId: string }) => p.prestadorId)).toEqual([id.mayra]);

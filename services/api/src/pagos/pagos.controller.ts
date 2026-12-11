@@ -31,6 +31,21 @@ export class PagosController {
     return this.pagos.iniciar(yo, id);
   }
 
+  /** Propina al prestador de un turno completado: enlace de pago aparte (D-57). */
+  @Post('turnos/:id/propina')
+  @HttpCode(200)
+  @Roles('cliente')
+  propina(@Yo() yo: Identidad, @Param('id') id: string, @Body() cuerpo: { importeCentavos?: unknown } | undefined) {
+    return this.pagos.propina(yo, id, cuerpo?.importeCentavos);
+  }
+
+  /** Si ya dejó propina en el turno, si aún puede y los importes sugeridos. */
+  @Get('turnos/:id/propina')
+  @Roles('cliente')
+  verPropina(@Yo() yo: Identidad, @Param('id') id: string) {
+    return this.pagos.verPropina(yo, id);
+  }
+
   /** Estado del pago para la pantalla de vuelta: nunca se fía de la redirección del navegador. */
   @Get('pagos/:id')
   @Roles('cliente')

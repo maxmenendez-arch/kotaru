@@ -499,10 +499,10 @@
       "objetivo": "Ficha del prestador asignado (sin teléfono), check-in visible, bitácora, chat, incidencia y SOS; al terminar: calificación, propina y «Volver a pedir»; historial y favoritos.",
       "aceptacion": ["Recorrido completo en prueba de extremo a extremo"],
       "depende": ["F1-30", "F1-26", "F1-27", "F1-28"],
-      "estado": "parcial",
-      "intentos": 6,
+      "estado": "en_curso",
+      "intentos": 7,
       "nota": "Partes 1 a 6 desplegadas (e8a3b8b): ficha, código de llegada, SOS, chat, confirmar el check-out, calificar, reportar un problema, la bitácora con su PDF, «Volver a pedir a [nombre]» (D-55) y el criterio de aceptación: recorrido de extremo a extremo contra la API (recorrido-cliente.test.ts, D-56). Favoritos aparte: fase 2. Falta solo la propina (ver bitácora).",
-      "actualizado": "2026-12-11T20:23:09.976Z"
+      "actualizado": "2026-12-11T21:12:00.950Z"
     },
     {
       "id": "F1-32",

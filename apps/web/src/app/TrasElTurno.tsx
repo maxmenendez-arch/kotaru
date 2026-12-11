@@ -3,6 +3,7 @@ import { Aviso, Boton, Campo, Selector } from '@e24/ui';
 import { useState } from 'react';
 import type { Api } from './api';
 import { idLocalNuevo } from './ChatTurno';
+import { fechaHabana, importe } from './pedido';
 
 type T = (clave: ClaveTexto, vars?: Record<string, string | number>) => string;
 
@@ -259,6 +260,128 @@ export function ReportarIncidencia({
         {t('incidencia.enviar')}
       </Boton>
       <Boton variante="texto" ancho onClick={() => setAbierto(false)}>
+        {t('cliente.cancelar')}
+      </Boton>
+    </div>
+  );
+}
+
+// ——— Propina (D-57) ———
+
+interface EstadoPropina {
+  propina: { importeCentavos: number } | null;
+  sePuede: boolean;
+  hasta: string | null;
+  sugeridosCentavos: number[];
+}
+
+/** Lo que se enseña al abrir la propina: la ya dada, «ya no se puede» o el formulario. */
+export const vistaPropina = (e: EstadoPropina) => (e.propina ? 'dada' : e.sePuede ? 'formulario' : 'no_disponible');
+
+/**
+ * Propina opcional al prestador de un turno completado (`GET`/`POST /turnos/:id/propina`): importes
+ * fijos que da la API, pago aparte con la pasarela y vuelta por `/app/pago/:id`. Va íntegra al
+ * prestador. No se pide nada a la API hasta que la clienta la abre.
+ */
+export function Propina({
+  api,
+  t,
+  idioma,
+  turnoId,
+  nombre,
+  error: aError,
+  navegar = (url) => window.location.assign(url),
+}: {
+  api: Api;
+  t: T;
+  idioma: string;
+  turnoId: string;
+  nombre: string;
+  error: (e: unknown) => string;
+  navegar?: (url: string) => void;
+}) {
+  const [estado, setEstado] = useState<EstadoPropina | null>(null);
+  const [elegido, setElegido] = useState<number | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [fallo, setFallo] = useState<string | null>(null);
+
+  const abrir = async () => {
+    setFallo(null);
+    setOcupado(true);
+    try {
+      const e = await api.pedir<EstadoPropina>('GET', `/turnos/${turnoId}/propina`);
+      setEstado(e);
+      setElegido(e.sugeridosCentavos[1] ?? e.sugeridosCentavos[0] ?? null);
+    } catch (e) {
+      setFallo(aError(e));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const pagar = async () => {
+    if (!elegido) return;
+    setFallo(null);
+    setOcupado(true);
+    try {
+      const r = await api.pedir<{ url: string | null }>('POST', `/turnos/${turnoId}/propina`, {
+        importeCentavos: elegido,
+      });
+      if (r.url) navegar(r.url);
+    } catch (e) {
+      setFallo(aError(e));
+      setOcupado(false);
+    }
+  };
+
+  if (!estado) {
+    return (
+      <div className="seguimiento-salida">
+        {fallo && <Aviso tipo="peligro">{fallo}</Aviso>}
+        <Boton variante="secundario" ancho cargando={ocupado} onClick={() => void abrir()}>
+          {t('propina.abrir', { nombre })}
+        </Boton>
+      </div>
+    );
+  }
+  const vista = vistaPropina(estado);
+  if (vista === 'dada')
+    return (
+      <Aviso tipo="exito">
+        {t('propina.dada', { nombre, importe: importe(estado.propina!.importeCentavos, idioma) })}
+      </Aviso>
+    );
+  if (vista === 'no_disponible') return <p className="seguimiento-nota">{t('propina.noDisponible')}</p>;
+  return (
+    <div className="seguimiento-salida calificar">
+      <fieldset>
+        <legend>
+          <strong>{t('propina.pregunta', { nombre })}</strong>
+        </legend>
+        <p className="seguimiento-nota">{t('propina.explicacion', { nombre })}</p>
+        <div className="calificar-etiquetas">
+          {estado.sugeridosCentavos.map((c) => (
+            <label key={c} className="calificar-etiqueta">
+              <input
+                type="radio"
+                name={`propina-${turnoId}`}
+                value={c}
+                checked={elegido === c}
+                onChange={() => setElegido(c)}
+              />{' '}
+              {t('propina.importe', { importe: importe(c, idioma) })}
+            </label>
+          ))}
+        </div>
+        {estado.hasta && (
+          <p className="seguimiento-nota">{t('propina.hasta', { fecha: fechaHabana(estado.hasta, idioma) })}</p>
+        )}
+      </fieldset>
+      {fallo && <Aviso tipo="peligro">{fallo}</Aviso>}
+      <Boton ancho cargando={ocupado} disabled={!elegido} onClick={() => void pagar()}>
+        {t('propina.pagar', { importe: importe(elegido ?? 0, idioma) })}
+      </Boton>
+      <Boton variante="texto" ancho onClick={() => setEstado(null)}>
         {t('cliente.cancelar')}
       </Boton>
     </div>

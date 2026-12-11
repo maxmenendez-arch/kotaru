@@ -6,7 +6,7 @@ import type { Api } from './api';
 import { BitacoraSolicitud, bitacoraDisponible } from './BitacoraSolicitud';
 import { ChatTurno, chatDisponible } from './ChatTurno';
 import { type SolicitudAnterior, fechaHabana, repetibles } from './pedido';
-import { Calificar, ReportarIncidencia, puedeReportar } from './TrasElTurno';
+import { Calificar, Propina, ReportarIncidencia, puedeReportar } from './TrasElTurno';
 
 type T = (clave: ClaveTexto, vars?: Record<string, string | number>) => string;
 
@@ -289,6 +289,9 @@ export function TarjetaTurno({
       )}
       {p && turno.estado === 'completado' && (
         <Calificar api={api} t={t} turnoId={turno.id} nombre={p.nombre} error={aError} />
+      )}
+      {p && turno.estado === 'completado' && (
+        <Propina api={api} t={t} idioma={idioma} turnoId={turno.id} nombre={p.nombre} error={aError} />
       )}
       {p && chatDisponible(turno.estado, true) && (
         <ChatTurno api={api} t={t} idioma={idioma} turnoId={turno.id} nombrePrestador={p.nombre} error={aError} />

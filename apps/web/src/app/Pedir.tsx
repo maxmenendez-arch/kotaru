@@ -470,6 +470,17 @@ export function Pedir({
 
 // ——— Vuelta de la pasarela: el resultado lo dice la API, nunca la redirección ———
 
+/** Texto de la vuelta del pago según su estado y si era el servicio o una propina (D-57). */
+export function textoPago(estado: string, tipo: string): ClaveTexto {
+  if (estado === 'cobrado') return tipo === 'propina' ? 'pedir.pagoPropina' : 'pedir.pagoCobrado';
+  const texto: Record<string, ClaveTexto> = {
+    fallido: 'pedir.pagoFallido',
+    expirado: 'pedir.pagoExpirado',
+    pendiente: 'pedir.pagoPendiente',
+  };
+  return texto[estado] ?? 'pedir.pagoPendiente';
+}
+
 export function PagoVuelta({
   api,
   t,
@@ -486,6 +497,7 @@ export function PagoVuelta({
   intervaloMs?: number;
 }) {
   const [estado, setEstado] = useState<string | null>(null);
+  const [tipo, setTipo] = useState<string>('servicio');
   const [fallo, setFallo] = useState<string | null>(null);
   const traducirError = useRef(aError);
   traducirError.current = aError;
@@ -496,9 +508,10 @@ export function PagoVuelta({
     let reloj: ReturnType<typeof setTimeout> | undefined;
     const mirar = async () => {
       try {
-        const r = await api.pedir<{ estado: string }>('GET', `/pagos/${pagoId}`);
+        const r = await api.pedir<{ estado: string; tipo?: string }>('GET', `/pagos/${pagoId}`);
         if (!vivo) return;
         setEstado(r.estado);
+        if (r.tipo) setTipo(r.tipo);
         // La notificación de la pasarela puede llegar unos segundos después: se mira unas veces más.
         if (r.estado === 'pendiente' && ++intentos < 5) reloj = setTimeout(() => void mirar(), intervaloMs);
       } catch (e) {
@@ -512,12 +525,6 @@ export function PagoVuelta({
     };
   }, [api, pagoId, intervaloMs]);
 
-  const texto: Record<string, ClaveTexto> = {
-    cobrado: 'pedir.pagoCobrado',
-    fallido: 'pedir.pagoFallido',
-    expirado: 'pedir.pagoExpirado',
-    pendiente: 'pedir.pagoPendiente',
-  };
   return (
     <section className="pedir">
       <h2>{t('pedir.pagoTitulo')}</h2>
@@ -527,7 +534,7 @@ export function PagoVuelta({
         <p role="status">{t('pedir.pagoComprobando')}</p>
       ) : (
         <Aviso tipo={estado === 'cobrado' ? 'exito' : estado === 'pendiente' ? 'info' : 'atencion'}>
-          {t(texto[estado] ?? 'pedir.pagoPendiente')}
+          {t(textoPago(estado, tipo))}
         </Aviso>
       )}
       <Boton ancho grande onClick={irInicio}>

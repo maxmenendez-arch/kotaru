@@ -52,7 +52,7 @@ export class ReembolsosServicio {
   /** Cobro con tarjeta confirmado de la solicitud (o el ya reembolsado del todo). */
   private async pago(c: PoolClient, solicitudId: string) {
     const { rows } = await c.query<{ id: string; importe_centavos: number }>(
-      `SELECT id, importe_centavos FROM pago WHERE solicitud_id = $1 AND estado IN ('cobrado', 'reembolsado')
+      `SELECT id, importe_centavos FROM pago WHERE solicitud_id = $1 AND tipo = 'servicio' AND estado IN ('cobrado', 'reembolsado')
         ORDER BY cobrado_en LIMIT 1 FOR UPDATE`,
       [solicitudId],
     );

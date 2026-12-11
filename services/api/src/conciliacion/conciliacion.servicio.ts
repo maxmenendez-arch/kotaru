@@ -84,7 +84,7 @@ export class ConciliacionServicio {
     }>(
       `SELECT p.id, p.id_externo, p.estado, p.importe_centavos,
               (SELECT sum(m.importe_centavos) FROM asiento a JOIN movimiento_contable m ON m.asiento_id = a.id
-                WHERE a.clave_idempotencia = 'cobro:' || p.id AND m.cuenta_id = 'pasarela') AS importe_asiento
+                WHERE a.clave_idempotencia IN ('cobro:' || p.id, 'propina:' || p.id) AND m.cuenta_id = 'pasarela') AS importe_asiento
          FROM pago p
         WHERE p.proveedor = $1 AND p.id_externo IS NOT NULL
           AND ((p.creado_en >= $2 AND p.creado_en < $3) OR (p.cobrado_en >= $2 AND p.cobrado_en < $3))
