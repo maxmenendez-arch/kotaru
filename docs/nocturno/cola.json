@@ -367,10 +367,10 @@
         "La opción de efectivo no aparece cuando no aplica y se explica por qué"
       ],
       "depende": ["F1-19", "F1-06"],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 1,
-      "nota": "",
-      "actualizado": "2026-12-11T05:11:58.661Z"
+      "nota": "Comisión 20/15/12 % por fidelidad, reglas de efectivo configurables con motivo, cobro en efectivo marcado/confirmado/disputado con deuda en el libro; motor lee la deuda del libro. Desplegado 20261211-0521-1595b4a.",
+      "actualizado": "2026-12-11T05:33:22.285Z"
     },
     {
       "id": "F1-21",
