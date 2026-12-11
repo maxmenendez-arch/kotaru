@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "enfermera24 Prestadores",
+    "slug": "enfermera24-prestador",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["android", "web"],
+    "android": { "package": "com.enfermera24.prestador" },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-secure-store", "expo-localization"]
+  }
+}

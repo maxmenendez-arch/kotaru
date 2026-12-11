@@ -1,0 +1,46 @@
+import { localHabana, sumarDias } from '@e24/config';
+
+/** Un turno de la agenda del prestador (lo que devuelva la API; la dirección solo si aceptó). */
+export interface TurnoAgenda {
+  id: string;
+  inicio: string;
+  fin: string;
+  servicio: string;
+  estado: string;
+  municipio?: string;
+  direccion?: string | null;
+}
+
+export interface DiaAgenda {
+  fecha: string;
+  /** 'hoy' | 'manana' | la fecha AAAA-MM-DD */
+  etiqueta: 'hoy' | 'manana' | string;
+  turnos: (TurnoAgenda & { desde: string; hasta: string })[];
+}
+
+const hhmm = (ms: number) => {
+  const l = localHabana(ms);
+  return `${String(l.hora).padStart(2, '0')}:${String(l.minuto).padStart(2, '0')}`;
+};
+
+/** Agrupa por día de La Habana (D-23), en orden, sin los turnos ya terminados ni cancelados. */
+export function agruparAgenda(turnos: readonly TurnoAgenda[], ahora: number): DiaAgenda[] {
+  const hoy = localHabana(ahora).fecha;
+  const manana = sumarDias(hoy, 1);
+  const dias = new Map<string, DiaAgenda>();
+  const vigentes = turnos
+    .filter((t) => Date.parse(t.fin) > ahora && t.estado !== 'cancelado')
+    .sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
+  for (const t of vigentes) {
+    const ini = Date.parse(t.inicio);
+    const fecha = localHabana(ini).fecha;
+    const dia = dias.get(fecha) ?? {
+      fecha,
+      etiqueta: fecha === hoy ? 'hoy' : fecha === manana ? 'manana' : fecha,
+      turnos: [],
+    };
+    dia.turnos.push({ ...t, desde: hhmm(ini), hasta: hhmm(Date.parse(t.fin)) });
+    dias.set(fecha, dia);
+  }
+  return [...dias.values()];
+}

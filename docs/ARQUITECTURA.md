@@ -66,7 +66,7 @@ Si la descarga o la verificación fallan, el contenedor sigue con la versión an
 | ----------------------- | ----------------------------------------------------------------------------------------------- |
 | `apps/web`              | Sitio público y web app de cliente (PWA), Vite + React, estático                                |
 | `apps/admin`            | Panel de operaciones, Vite + React, estático, servido en `panel.`                               |
-| `apps/mobile-prestador` | App del prestador (Expo), sin conexión primero (pendiente)                                      |
+| `apps/mobile-prestador` | App del prestador (Expo SDK 58): acceso con código, ofertas con cuenta atrás y agenda (F1-35)   |
 | `apps/mobile-cliente`   | App del cliente (Expo), fase 2                                                                  |
 | `services/api`          | API NestJS: toda la lógica de negocio; `src/worker.ts` es el worker                             |
 | `packages/config`       | Marca, idiomas, reglas por defecto y hora de La Habana                                          |
