@@ -4,14 +4,14 @@ El piloto corre en el VPS de vigía (Hostinger, VM `2241473`, `179.67.231.155`) 
 
 ## Piezas
 
-| Pieza | Dónde | Notas |
-| --- | --- | --- |
-| Compose | `deploy/docker-compose.yml` | Plantilla sin secretos; es el contenido exacto del proyecto en Hostinger |
-| Secretos | Volumen `secretos` del proyecto (y `caddy_datos` para la vista previa) | Los genera el VPS la primera vez; nunca salen de allí (D-13) |
-| Paquete | Rama `enfermera24-paquetes` de kotaru (`paquete.tgz`, `version.txt`) | `version.txt` = versión y sha256; el contenedor lo comprueba |
-| Caddy propio | `deploy/Caddyfile`, dentro del paquete | Rutas, cabeceras, contraseña de la vista previa |
-| Caddy de vigía | Proyecto `vigia-demo` | Solo reenvía `enfermera24.com`, `www` y `panel` a `enfermera24-web:80`. No se vuelve a tocar |
-| DNS | Zona `enfermera24.com` en Hostinger | `@` y `panel` → A `179.67.231.155`; `www` → CNAME a la raíz |
+| Pieza          | Dónde                                                                  | Notas                                                                                        |
+| -------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Compose        | `deploy/docker-compose.yml`                                            | Plantilla sin secretos; es el contenido exacto del proyecto en Hostinger                     |
+| Secretos       | Volumen `secretos` del proyecto (y `caddy_datos` para la vista previa) | Los genera el VPS la primera vez; nunca salen de allí (D-13)                                 |
+| Paquete        | Rama `enfermera24-paquetes` de kotaru (`paquete.tgz`, `version.txt`)   | `version.txt` = versión y sha256; el contenedor lo comprueba                                 |
+| Caddy propio   | `deploy/Caddyfile`, dentro del paquete                                 | Rutas, cabeceras, contraseña de la vista previa                                              |
+| Caddy de vigía | Proyecto `vigia-demo`                                                  | Solo reenvía `enfermera24.com`, `www` y `panel` a `enfermera24-web:80`. No se vuelve a tocar |
+| DNS            | Zona `enfermera24.com` en Hostinger                                    | `@` y `panel` → A `179.67.231.155`; `www` → CNAME a la raíz                                  |
 
 ## Secretos y contraseña de la vista previa
 

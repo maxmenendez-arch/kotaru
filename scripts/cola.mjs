@@ -43,9 +43,16 @@ switch (orden) {
   case 'estado': {
     const cuenta = {};
     for (const t of cola.trabajos) cuenta[t.estado] = (cuenta[t.estado] ?? 0) + 1;
-    console.log(`Trabajos: ${cola.trabajos.length} · ${Object.entries(cuenta).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+    console.log(
+      `Trabajos: ${cola.trabajos.length} · ${Object.entries(cuenta)
+        .map(([k, v]) => `${k} ${v}`)
+        .join(' · ')}`,
+    );
     for (const t of cola.trabajos) {
-      const espera = abiertos(t) && !listo(t) ? ` (espera ${t.depende.filter((d) => porId.get(d)?.estado !== 'hecho').join(', ')})` : '';
+      const espera =
+        abiertos(t) && !listo(t)
+          ? ` (espera ${t.depende.filter((d) => porId.get(d)?.estado !== 'hecho').join(', ')})`
+          : '';
       const max = t.requiere_max && t.estado !== 'hecho' ? ' [necesita a Max]' : '';
       console.log(`${t.id.padEnd(6)} ${t.estado.padEnd(10)} ${t.titulo}${espera}${max}`);
     }
@@ -53,6 +60,7 @@ switch (orden) {
   }
   case 'vigente':
     process.exit(cola.trabajos.some(abiertos) ? 0 : 4);
+    break;
   case 'siguiente': {
     const candidatos = [
       ...cola.trabajos.filter((t) => t.estado === 'en_curso'),

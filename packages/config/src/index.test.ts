@@ -9,7 +9,10 @@ describe('configuración por defecto', () => {
 
   it('tiene comisiones decrecientes y entre 0 y 1', () => {
     const { general, desdeCuartoServicioMismoCliente, planes } = reglasPorDefecto.comision;
-    for (const c of [general, desdeCuartoServicioMismoCliente, planes]) expect(c).toBeGreaterThan(0), expect(c).toBeLessThan(1);
+    for (const c of [general, desdeCuartoServicioMismoCliente, planes]) {
+      expect(c).toBeGreaterThan(0);
+      expect(c).toBeLessThan(1);
+    }
     expect(general).toBeGreaterThan(desdeCuartoServicioMismoCliente);
     expect(desdeCuartoServicioMismoCliente).toBeGreaterThan(planes);
   });
@@ -24,7 +27,9 @@ describe('configuración por defecto', () => {
   });
 
   it('exige tarjeta en planes y membresías', () => {
-    expect(reglasPorDefecto.efectivo.exigeTarjeta).toEqual(expect.arrayContaining(['plan_7', 'plan_15', 'plan_30', 'membresia']));
+    expect(reglasPorDefecto.efectivo.exigeTarjeta).toEqual(
+      expect.arrayContaining(['plan_7', 'plan_15', 'plan_30', 'membresia']),
+    );
   });
 
   it('lleva los números de emergencia de Cuba (pendientes de verificar antes del lanzamiento)', () => {

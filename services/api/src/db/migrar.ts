@@ -13,7 +13,12 @@ export interface ResultadoMigracion {
 
 /** Busca la carpeta de migraciones tanto en desarrollo (src/..) como en el paquete desplegado. */
 export function carpetaMigraciones(preferida?: string): string {
-  const candidatas = [preferida, join(__dirname, 'migraciones'), join(__dirname, '..', 'migraciones'), join(__dirname, '..', '..', 'migraciones')];
+  const candidatas = [
+    preferida,
+    join(__dirname, 'migraciones'),
+    join(__dirname, '..', 'migraciones'),
+    join(__dirname, '..', '..', 'migraciones'),
+  ];
   for (const c of candidatas) if (c && existsSync(c)) return c;
   throw new Error('No encuentro la carpeta de migraciones');
 }
@@ -32,7 +37,9 @@ export async function migrar(pool: Pool, carpeta: string): Promise<ResultadoMigr
       sha256 text NOT NULL,
       aplicada_en timestamptz NOT NULL DEFAULT now()
     )`);
-    const { rows } = await cliente.query<{ nombre: string; sha256: string }>('SELECT nombre, sha256 FROM esquema_migraciones');
+    const { rows } = await cliente.query<{ nombre: string; sha256: string }>(
+      'SELECT nombre, sha256 FROM esquema_migraciones',
+    );
     const previas = new Map(rows.map((r) => [r.nombre, r.sha256]));
     const archivos = readdirSync(carpeta)
       .filter((f) => /^\d{4}_[\w-]+\.sql$/.test(f))
@@ -43,7 +50,8 @@ export async function migrar(pool: Pool, carpeta: string): Promise<ResultadoMigr
       const huella = createHash('sha256').update(sql).digest('hex');
       const previa = previas.get(archivo);
       if (previa) {
-        if (previa !== huella) throw new Error(`La migración ${archivo} cambió después de aplicarse; crea una nueva en su lugar`);
+        if (previa !== huella)
+          throw new Error(`La migración ${archivo} cambió después de aplicarse; crea una nueva en su lugar`);
         continue;
       }
       await cliente.query('BEGIN');
@@ -54,7 +62,7 @@ export async function migrar(pool: Pool, carpeta: string): Promise<ResultadoMigr
         aplicadas.push(archivo);
       } catch (error) {
         await cliente.query('ROLLBACK');
-        throw new Error(`Falló la migración ${archivo}: ${(error as Error).message}`);
+        throw new Error(`Falló la migración ${archivo}: ${(error as Error).message}`, { cause: error });
       }
     }
     return { aplicadas, yaEstaban: previas.size };

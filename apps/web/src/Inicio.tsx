@@ -22,8 +22,8 @@ export function Inicio({ ruta }: { ruta: string }) {
       ) : (
         <section>
           <p className="entrada">
-            Cuidados básicos de enfermería y cuidado de personas en Cuba, con prestadores verificados, asignación justa y
-            una bitácora del cuidado para toda la familia.
+            Cuidados básicos de enfermería y cuidado de personas en Cuba, con prestadores verificados, asignación justa
+            y una bitácora del cuidado para toda la familia.
           </p>
           <a className="boton" href="/app">
             Entrar a la web app

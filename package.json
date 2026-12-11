@@ -12,9 +12,20 @@
     "typecheck": "pnpm -r typecheck",
     "cola": "node scripts/cola.mjs",
     "empaquetar": "node scripts/empaquetar.mjs",
-    "pg:local": "sh scripts/pg-local.sh"
+    "pg:local": "sh scripts/pg-local.sh",
+    "lint": "eslint . --max-warnings 0",
+    "formato": "prettier --write .",
+    "verificar": "sh scripts/verificar.sh"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "@eslint/js": "^10.0.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0"
   }
 }

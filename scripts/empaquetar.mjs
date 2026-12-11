@@ -55,7 +55,10 @@ cpSync(join(apiDir, 'migraciones'), join(trabajo, 'api/migraciones'), { recursiv
 const requerir = createRequire(join(apiDir, 'package.json'));
 const versionDe = (dep) => {
   let dir = dirname(requerir.resolve(dep));
-  while (!existsSync(join(dir, 'package.json')) || JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name !== dep) {
+  while (
+    !existsSync(join(dir, 'package.json')) ||
+    JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name !== dep
+  ) {
     const arriba = dirname(dir);
     if (arriba === dir) throw new Error(`No encuentro la versión de ${dep}`);
     dir = arriba;
@@ -69,7 +72,9 @@ const runtimePkg = {
   dependencies: Object.fromEntries(externas.map((d) => [d, versionDe(d)])),
 };
 writeFileSync(join(trabajo, 'api/package.json'), JSON.stringify(runtimePkg, null, 2) + '\n');
-sh('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: join(trabajo, 'api') });
+sh('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], {
+  cwd: join(trabajo, 'api'),
+});
 
 // 2. Estáticos y despliegue.
 cpSync(join(raiz, 'apps/web/dist'), join(trabajo, 'web'), { recursive: true });
@@ -80,7 +85,9 @@ writeFileSync(join(trabajo, 'VERSION'), version + '\n');
 writeFileSync(join(trabajo, 'api/VERSION'), version + '\n');
 
 // 3. Comprimir y anotar la huella.
-const paquete = execFileSync('tar', ['-czf', '-', '--owner=0', '--group=0', '-C', trabajo, '.'], { maxBuffer: 1 << 30 });
+const paquete = execFileSync('tar', ['-czf', '-', '--owner=0', '--group=0', '-C', trabajo, '.'], {
+  maxBuffer: 1 << 30,
+});
 const huella = createHash('sha256').update(paquete).digest('hex');
 writeFileSync(join(salida, 'paquete.tgz'), paquete);
 writeFileSync(join(salida, 'version.txt'), `${version} ${huella}\n`);
@@ -94,4 +101,6 @@ const resumen = {
 };
 writeFileSync(join(salida, 'resumen.json'), JSON.stringify(resumen, null, 2) + '\n');
 rmSync(trabajo, { recursive: true, force: true });
-console.log(`paquete ${version}: ${(paquete.length / 1024).toFixed(0)} KB${sucio ? ' (OJO: árbol con cambios sin commit)' : ''}`);
+console.log(
+  `paquete ${version}: ${(paquete.length / 1024).toFixed(0)} KB${sucio ? ' (OJO: árbol con cambios sin commit)' : ''}`,
+);

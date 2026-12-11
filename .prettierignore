@@ -1,0 +1,7 @@
+dist
+node_modules
+paquete-salida
+.pg-local
+pnpm-lock.yaml
+docs/especificacion.md
+deploy/docker-compose.yml

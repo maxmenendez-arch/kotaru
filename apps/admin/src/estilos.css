@@ -1,7 +1,38 @@
-:root { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 17px; line-height: 1.5; color: #1a1a1a; }
-body { margin: 0; background: #f6f8f8; }
-.pagina { max-width: 60rem; margin: 0 auto; padding: 1.5rem; }
-h1 { color: #084f4f; font-size: 1.75rem; }
-dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; background: #fff; padding: 1rem; border-radius: 0.5rem; }
-dt { font-weight: 600; }
-dd { margin: 0; }
+:root {
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+  color: #1a1a1a;
+}
+body {
+  margin: 0;
+  background: #f6f8f8;
+}
+.pagina {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+h1 {
+  color: #084f4f;
+  font-size: 1.75rem;
+}
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  background: #fff;
+  padding: 1rem;
+  border-radius: 0.5rem;
+}
+dt {
+  font-weight: 600;
+}
+dd {
+  margin: 0;
+}

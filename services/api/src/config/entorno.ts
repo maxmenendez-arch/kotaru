@@ -41,7 +41,11 @@ export function leerEntorno(fuente: NodeJS.ProcessEnv = process.env): Entorno {
 
 /** La versión la escribe el empaquetador en VERSION, junto al código desplegado. */
 export function leerVersion(): string {
-  for (const ruta of [join(__dirname, 'VERSION'), join(__dirname, '..', 'VERSION'), join(__dirname, '..', '..', 'VERSION')]) {
+  for (const ruta of [
+    join(__dirname, 'VERSION'),
+    join(__dirname, '..', 'VERSION'),
+    join(__dirname, '..', '..', 'VERSION'),
+  ]) {
     if (existsSync(ruta)) return readFileSync(ruta, 'utf8').trim();
   }
   return 'desarrollo';

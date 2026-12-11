@@ -73,6 +73,7 @@ Plantilla de la bitácora:
 
 ```md
 ## AAAA-MM-DD HH:MM (La Habana) · <ID> · <hecho|parcial|bloqueado>
+
 - Qué se hizo:
 - Pruebas: <n> en verde (antes <m>)
 - Desplegado: <versión> | no

@@ -8,7 +8,9 @@ import { carpetaMigraciones, migrar } from './db/migrar';
 async function arrancar(): Promise<void> {
   const entorno = leerEntorno();
   const pool = new Pool({ connectionString: entorno.DATABASE_URL, max: 10, idleTimeoutMillis: 30_000 });
-  const redis = entorno.REDIS_URL ? new Redis(entorno.REDIS_URL, { lazyConnect: false, maxRetriesPerRequest: 3 }) : undefined;
+  const redis = entorno.REDIS_URL
+    ? new Redis(entorno.REDIS_URL, { lazyConnect: false, maxRetriesPerRequest: 3 })
+    : undefined;
 
   // Las migraciones se aplican antes de aceptar tráfico, con candado para que no corran dos a la vez.
   const resultado = await migrar(pool, carpetaMigraciones(entorno.E24_MIGRACIONES_DIR));
