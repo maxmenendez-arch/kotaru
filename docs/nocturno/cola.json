@@ -451,10 +451,10 @@
       "objetivo": "Chat por turno; detección de teléfonos (+53 y 8 dígitos), emails y frases de contacto externo en español e inglés, ocultación con aviso y registro sin sanción automática; la dirección del paciente solo es visible desde la asignación hasta 24 h después.",
       "aceptacion": ["Batería de casos de evasión comunes (espacios, letras por números)"],
       "depende": ["F1-15"],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 1,
-      "nota": "",
-      "actualizado": "2026-12-11T13:11:46.939Z"
+      "nota": "Chat por turno con filtro anti-contacto (batería de evasiones es/en), registro sin sanción, dirección con plazo; desplegado 20261211-1319-b9071ab",
+      "actualizado": "2026-12-11T13:31:28.867Z"
     },
     {
       "id": "F1-28",
