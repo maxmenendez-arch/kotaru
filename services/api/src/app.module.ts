@@ -61,6 +61,7 @@ import { EfectivoController } from './efectivo/efectivo.controller';
 import { EfectivoServicio } from './efectivo/efectivo.servicio';
 import { DiagnosticoServicio } from './diagnostico/diagnostico.servicio';
 import { PanelController } from './panel/panel.controller';
+import { IndicadoresServicio } from './panel/indicadores.servicio';
 import { PanelServicio } from './panel/panel.servicio';
 import { ReembolsosController } from './reembolsos/reembolsos.controller';
 import { ReembolsosServicio } from './reembolsos/reembolsos.servicio';
@@ -146,6 +147,7 @@ export class AppModule {
       ContabilidadServicio,
       EfectivoServicio,
       PanelServicio,
+      IndicadoresServicio,
       ReembolsosServicio,
       ConciliacionServicio,
       LiquidacionesServicio,

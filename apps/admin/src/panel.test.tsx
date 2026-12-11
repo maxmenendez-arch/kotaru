@@ -41,10 +41,18 @@ describe('acceso al panel: solo personal con doble factor', () => {
       'verificacion',
       'catalogo',
       'configuracion',
+      'indicadores',
     ]);
     expect(vistasPara(['verificador'])).toEqual(['monitor', 'cola', 'verificacion']);
-    expect(vistasPara(['administrador'])).toEqual(['monitor', 'cola', 'asignacion', 'catalogo', 'configuracion']);
-    expect(vistasPara(['finanzas'])).toEqual(['monitor', 'cola', 'configuracion']);
+    expect(vistasPara(['administrador'])).toEqual([
+      'monitor',
+      'cola',
+      'asignacion',
+      'catalogo',
+      'configuracion',
+      'indicadores',
+    ]);
+    expect(vistasPara(['finanzas'])).toEqual(['monitor', 'cola', 'configuracion', 'indicadores']);
   });
 
   it('sin sesión el panel muestra la entrada y nada de operaciones', () => {

@@ -4,6 +4,7 @@ import { Boton } from '@e24/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { Acceso } from './Acceso';
 import { Catalogo } from './Catalogo';
+import { Indicadores } from './Indicadores';
 import { Api } from './api';
 import {
   puedeAsignarAMano,
@@ -14,6 +15,7 @@ import {
   puedeVerPanel,
   puedeEditarCatalogo,
   puedeVerCatalogo,
+  puedeVerIndicadores,
   puedeVerVerificacion,
 } from './logica';
 import { AltaTelefono, Cola, Monitor } from './Operaciones';
@@ -21,7 +23,7 @@ import { Asignacion, Configuracion } from './Panel2';
 import { Verificacion } from './Verificacion';
 
 type Yo = { usuarioId: string; roles: string[]; mfa: boolean };
-type Vista = 'monitor' | 'cola' | 'alta' | 'asignacion' | 'verificacion' | 'catalogo' | 'configuracion';
+type Vista = 'monitor' | 'cola' | 'alta' | 'asignacion' | 'verificacion' | 'catalogo' | 'configuracion' | 'indicadores';
 
 const idiomaNavegador = idiomaPreferido(typeof navigator === 'undefined' ? undefined : navigator.languages);
 
@@ -33,6 +35,7 @@ export function vistasPara(roles: readonly string[]): Vista[] {
   if (puedeVerVerificacion(roles)) vistas.push('verificacion');
   if (puedeVerCatalogo(roles)) vistas.push('catalogo');
   if (puedeVerConfiguracion(roles)) vistas.push('configuracion');
+  if (puedeVerIndicadores(roles)) vistas.push('indicadores');
   return vistas;
 }
 
@@ -44,6 +47,7 @@ const TITULO: Record<Vista, ClaveTexto> = {
   verificacion: 'panel.verificacion',
   catalogo: 'panel.catalogo',
   configuracion: 'panel.configuracion',
+  indicadores: 'panel.indicadores',
 };
 
 /** Panel de operaciones: solo personal con doble factor (F1-32). */
@@ -136,6 +140,7 @@ export function Panel({ api: apiInicial, idioma = idiomaNavegador }: { api?: Api
           {vista === 'configuracion' && puedeVerConfiguracion(yo.roles) && (
             <Configuracion api={api} idioma={idioma} editable={puedeEditarConfiguracion(yo.roles)} />
           )}
+          {vista === 'indicadores' && puedeVerIndicadores(yo.roles) && <Indicadores api={api} idioma={idioma} />}
         </>
       )}
     </main>

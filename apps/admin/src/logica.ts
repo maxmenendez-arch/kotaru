@@ -1,4 +1,5 @@
-import { instanteHabana, localHabana } from '@e24/config';
+import { type Idioma, instanteHabana, localHabana } from '@e24/config';
+import { t } from '@e24/textos';
 
 /**
  * Lógica pura del panel (sin React), para probarla sin navegador. El panel no decide nada:
@@ -406,3 +407,92 @@ export function cuerpoServicio(
   const { codigo: _c, activo: _a, ...resto } = s;
   return { ...resto, baseLegal: base || null, autorizacionNumero: numero || null, autorizacionVence: vence || null };
 }
+
+/* Panel 3 (F1-34): indicadores clave. La API los calcula; aquí solo se ponen en palabras. */
+
+export type MetaIndicador =
+  | { tipo: 'minimo'; valor: number }
+  | { tipo: 'maximo'; valor: number; estricta?: boolean }
+  | { tipo: 'sube' }
+  | { tipo: 'baja' };
+
+export interface IndicadorClave {
+  clave:
+    | 'recompra60'
+    | 'cobertura'
+    | 'equidad'
+    | 'tiempoAsignacion'
+    | 'puntualidad'
+    | 'noPresentados'
+    | 'sustitucionATiempo'
+    | 'calificacionMedia'
+    | 'pagoTarjeta'
+    | 'fugaEstimada';
+  unidad: 'fraccion' | 'minutos' | 'nota' | 'pares';
+  meta: MetaIndicador;
+  valor: number | null;
+  anterior?: number | null;
+  numerador?: number;
+  denominador?: number;
+  estado: 'cumple' | 'no_cumple' | 'sin_datos';
+}
+
+export interface InformeIndicadores {
+  desde: string;
+  hasta: string;
+  calculadoEn: string;
+  indicadores: IndicadorClave[];
+}
+
+export const PERIODOS_INDICADORES = [7, 30, 60] as const;
+
+const localeDe = (idioma: Idioma) => (idioma === 'en' ? 'en-US' : 'es-ES');
+
+/** Un número de un indicador en su unidad: 95 %, 25 min, 4,6 o 3 (pares). null si no hay valor. */
+export function cifraIndicador(idioma: Idioma, unidad: IndicadorClave['unidad'], valor: number | null): string | null {
+  if (valor === null) return null;
+  const numero = (n: number, decimales: number) =>
+    new Intl.NumberFormat(localeDe(idioma), { maximumFractionDigits: decimales }).format(n);
+  switch (unidad) {
+    case 'fraccion':
+      return new Intl.NumberFormat(localeDe(idioma), { style: 'percent', maximumFractionDigits: 1 }).format(valor);
+    case 'minutos':
+      return t(idioma, 'panel.minutos', { n: numero(valor, 1) });
+    case 'nota':
+      return numero(valor, 2);
+    case 'pares':
+      return numero(valor, 0);
+  }
+}
+
+/** La meta en una frase: «Meta: 95 % o más», «Meta: menos de 30 min», «Meta: creciente (periodo anterior: 40 %)». */
+export function textoMeta(idioma: Idioma, i: IndicadorClave): string {
+  const cifra = (v: number | null) => cifraIndicador(idioma, i.unidad, v) ?? t(idioma, 'panel.sinAnterior');
+  switch (i.meta.tipo) {
+    case 'minimo':
+      return t(idioma, 'panel.metaMinimo', { valor: cifra(i.meta.valor) });
+    case 'maximo':
+      return t(idioma, i.meta.estricta ? 'panel.metaMenosDe' : 'panel.metaMaximo', { valor: cifra(i.meta.valor) });
+    case 'sube':
+      return t(idioma, 'panel.metaSube', { anterior: cifra(i.anterior ?? null) });
+    case 'baja':
+      return t(idioma, 'panel.metaBaja', { anterior: cifra(i.anterior ?? null) });
+  }
+}
+
+/** Lo que se contó: «19 de 20» en las fracciones; «Con 12 datos» en medianas y medias. Los importes no se muestran como recuento. */
+export function textoBase(idioma: Idioma, i: IndicadorClave): string | null {
+  if (!i.denominador || i.clave === 'pagoTarjeta') return null;
+  if (i.numerador !== undefined) return t(idioma, 'panel.deTotal', { n: i.numerador, total: i.denominador });
+  return t(idioma, 'panel.sobreTotal', { total: i.denominador });
+}
+
+/** Ruta de la API para los últimos `dias` días hasta `ahora`. */
+export function rutaIndicadores(dias: number, ahora = Date.now()): string {
+  const hasta = new Date(ahora);
+  const desde = new Date(ahora - dias * 86_400_000);
+  return `/panel/indicadores?desde=${encodeURIComponent(desde.toISOString())}&hasta=${encodeURIComponent(hasta.toISOString())}`;
+}
+
+export const puedeVerIndicadores = (roles: readonly string[]) =>
+  ['administrador', 'coordinador', 'finanzas'].some((r) => roles.includes(r));

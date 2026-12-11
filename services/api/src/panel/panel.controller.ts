@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Ip, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Ip, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { validar } from '../comun/validar';
 import { Roles, Yo } from '../identidad/acceso';
 import type { Identidad } from '../identidad/tokens';
+import { periodoIndicadores, resolverPeriodo } from './indicadores';
+import { IndicadoresServicio } from './indicadores.servicio';
 import { PanelServicio, altaTelefonica, filtroCola } from './panel.servicio';
 
 /**
@@ -14,7 +16,10 @@ import { PanelServicio, altaTelefonica, filtroCola } from './panel.servicio';
 @ApiBearerAuth()
 @Controller('panel')
 export class PanelController {
-  constructor(private readonly panel: PanelServicio) {}
+  constructor(
+    private readonly panel: PanelServicio,
+    private readonly indicadoresClave: IndicadoresServicio,
+  ) {}
 
   /** Monitor: sin asignar, sin confirmar (< 24 h), check-ins tardíos (> 15 min), llamadas pendientes e incidencias. */
   @Get('monitor')
@@ -42,5 +47,14 @@ export class PanelController {
   @Roles('coordinador')
   alta(@Yo() yo: Identidad, @Body() cuerpo: unknown, @Ip() ip: string) {
     return this.panel.altaPorTelefono(yo, validar(altaTelefonica, cuerpo), ip);
+  }
+
+  /** Indicadores clave de la especificación con su meta (por defecto, los últimos 30 días; como mucho 62). */
+  @Get('indicadores')
+  @Roles('coordinador', 'finanzas', 'administrador')
+  indicadores(@Query() consulta: unknown) {
+    const periodo = resolverPeriodo(validar(periodoIndicadores, consulta));
+    if (!periodo) throw new BadRequestException({ error: 'rango_invalido' });
+    return this.indicadoresClave.calcular(periodo.desde, periodo.hasta);
   }
 }
