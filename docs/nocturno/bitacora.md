@@ -171,3 +171,7 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Pruebas: 4 nuevas, incluida una de propiedad que compara con un modelo tras cada operación; liquidaciones simultáneas pagan una vez.
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: D-30.
+
+## 2026-12-10 23:56 (La Habana) · fin de la sesión de la tarde
+- Hechos en la sesión: 25 de 52 trabajos. En línea y sana: 20261211-0349-1d204a7.
+- Se suelta el bloqueo: la pasada de las 00:07 sigue con la cola (siguiente: F1-20).
