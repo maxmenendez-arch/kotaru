@@ -20,7 +20,7 @@
     }
   },
   "scripts": {
-    "build": "tsup src/index.ts --format esm,cjs --clean && tsc -p tsconfig.json --emitDeclarationOnly --declaration && cp dist/index.d.ts dist/index.d.cts",
+    "build": "tsup src/index.ts --format esm,cjs --dts --clean",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"
   },

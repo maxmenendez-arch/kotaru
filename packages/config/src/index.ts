@@ -81,3 +81,5 @@ export const emergencias = {
   bomberos: '105',
   policia: '106',
 } as const;
+
+export * from './hora';

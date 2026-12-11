@@ -1,9 +1,10 @@
-import { Body, Controller, Get, HttpCode, Ip, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Ip, Param, Post, Put, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { validar } from '../comun/validar';
 import { Autenticado, Publico, Roles, Yo } from '../identidad/acceso';
 import type { Identidad } from '../identidad/tokens';
+import { DisponibilidadServicio, nuevaExcepcion, reglasSemanales } from './disponibilidad.servicio';
 import { PrestadoresServicio, cambioEstado, revision, solicitudPrestador } from './prestadores.servicio';
 
 interface Respuesta {
@@ -14,7 +15,37 @@ interface Respuesta {
 @ApiBearerAuth()
 @Controller('prestadores')
 export class PrestadoresController {
-  constructor(private readonly prestadores: PrestadoresServicio) {}
+  constructor(
+    private readonly prestadores: PrestadoresServicio,
+    private readonly disponibilidad: DisponibilidadServicio,
+  ) {}
+
+  /** Semana tipo en hora local de La Habana. Sustituye la anterior. */
+  @Put('yo/disponibilidad')
+  @Autenticado()
+  semana(@Yo() yo: Identidad, @Body() cuerpo: unknown) {
+    return this.disponibilidad.fijarSemana(yo, validar(reglasSemanales, cuerpo).reglas);
+  }
+
+  @Get('yo/disponibilidad')
+  @Autenticado()
+  miDisponibilidad(@Yo() yo: Identidad) {
+    return this.disponibilidad.resumen(yo.usuarioId);
+  }
+
+  /** Bloqueo (enfermedad, viaje…) o extra puntual. */
+  @Post('yo/disponibilidad/excepciones')
+  @Autenticado()
+  excepcion(@Yo() yo: Identidad, @Body() cuerpo: unknown) {
+    return this.disponibilidad.agregarExcepcion(yo, validar(nuevaExcepcion, cuerpo));
+  }
+
+  @Delete('yo/disponibilidad/excepciones/:id')
+  @HttpCode(204)
+  @Autenticado()
+  async quitar(@Yo() yo: Identidad, @Param('id') id: string): Promise<void> {
+    await this.disponibilidad.quitarExcepcion(yo, id);
+  }
 
   /** Alta de un candidato: datos, zonas, servicios y referencias (cifradas). */
   @Post('solicitud')

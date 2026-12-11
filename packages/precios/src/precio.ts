@@ -1,3 +1,5 @@
+import { localHabana as localHabanaCompleta } from '@e24/config';
+
 /**
  * Precio cerrado de un servicio, calculado igual en la API (que manda) y en la web (precio
  * al instante). Todo se calcula en centavos enteros para no arrastrar errores de coma flotante.
@@ -68,34 +70,13 @@ export interface Precio {
 export class ErrorPrecio extends Error {}
 
 const PASO_MS = 15 * 60_000;
-const formato = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'America/Havana',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  hourCycle: 'h23',
-});
+
+export { instanteHabana } from '@e24/config';
 
 /** Fecha local (AAAA-MM-DD) y hora local (0-23) en La Habana. */
 export function localHabana(ms: number): { fecha: string; hora: number } {
-  const p = Object.fromEntries(formato.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
-  return { fecha: `${p.year}-${p.month}-${p.day}`, hora: Number(p.hour) };
-}
-
-/**
- * Instante (ms UTC) de una fecha y hora LOCALES de La Habana. No supone el desfase: Cuba
- * cambia de horario por decisión del Gobierno (por ejemplo, mantuvo UTC-4 desde noviembre de
- * 2026 hasta noviembre de 2027), así que se usa la base de husos horarios del sistema.
- */
-export function instanteHabana(fecha: string, hora: number, minuto = 0): number {
-  const [y, m, d] = fecha.split('-').map(Number) as [number, number, number];
-  for (const desfase of [4, 5, 3, 6]) {
-    const ms = Date.UTC(y, m - 1, d, hora + desfase, minuto);
-    const local = localHabana(ms);
-    if (local.fecha === fecha && local.hora === hora) return ms;
-  }
-  throw new ErrorPrecio(`Hora inexistente en La Habana: ${fecha} ${hora}:${minuto}`);
+  const l = localHabanaCompleta(ms);
+  return { fecha: l.fecha, hora: l.hora };
 }
 
 const esNoche = (hora: number, r: ReglasPrecio) =>

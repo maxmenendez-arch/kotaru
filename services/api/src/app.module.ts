@@ -27,6 +27,7 @@ import {
   PrestadoresController,
   VerificacionController,
 } from './prestadores/prestadores.controller';
+import { DisponibilidadServicio } from './prestadores/disponibilidad.servicio';
 import { PrestadoresServicio } from './prestadores/prestadores.servicio';
 import { SaludController } from './salud/salud.controller';
 
@@ -85,6 +86,7 @@ export class AppModule {
       CatalogoServicio,
       PacientesServicio,
       PrestadoresServicio,
+      DisponibilidadServicio,
     ];
     return {
       module: AppModule,

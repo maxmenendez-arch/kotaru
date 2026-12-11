@@ -150,7 +150,11 @@ describe.skipIf(!url)('alta y verificación de prestadores (con Postgres)', () =
     expect(archivo.headers['content-type']).toBe('application/pdf');
     expect(archivo.headers['cache-control']).toBe('no-store');
     expect(archivo.rawPayload.equals(PDF)).toBe(true);
-    expect((await app.inject({ method: 'GET', url: enlace.url.replace(/firma=./, 'firma=Z') })).statusCode).toBe(403);
+    const alterada = enlace.url.replace(
+      /firma=([^&]+)/,
+      (_: string, f: string) => `firma=${f[0] === 'A' ? 'B' : 'A'}${f.slice(1)}`,
+    );
+    expect((await app.inject({ method: 'GET', url: alterada })).statusCode).toBe(403);
     const { rows } = await pool.query(`SELECT count(*)::int AS n FROM auditoria WHERE accion = 'ver_documento'`);
     expect(rows[0].n).toBe(1);
     const exp = (await pedir('GET', `/prestadores/${id.yanet}`, 'verificadora')).json();

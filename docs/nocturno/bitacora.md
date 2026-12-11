@@ -100,3 +100,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: D-24.
 - Pendiente: análisis antivirus de archivos y borrado a los 30 días de los documentos de candidatos rechazados (retención, pendiente de validación legal).
+
+## 2026-12-10 22:59 (La Habana) · F1-10 · hecho (sesión de la tarde)
+
+- Qué se hizo: disponibilidad semanal en hora local con bloqueos y extras (migración 0009); expansión a ventanas reales en el motor con casos de medianoche, 24 h y cambio de semana; endpoints del prestador; horas declaradas para el modo proporcional. Hora de La Habana centralizada en `@e24/config`. Los paquetes ahora publican tipos empaquetados (tsup) para que la API los vea bien.
+- Pruebas: motor 51, API 80 en verde.
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: ninguna.
