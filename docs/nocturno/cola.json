@@ -78,10 +78,10 @@
       "objetivo": "Prototipo navegable en /prototipo con datos ficticios: los 5 pasos de la solicitud del cliente, la asignación y el seguimiento, y del lado del prestador la oferta, el check-in con código, la bitácora y el check-out. Usa @e24/ui.",
       "aceptacion": ["Se recorre de principio a fin en un teléfono de 360 px", "Una decisión por pantalla"],
       "depende": ["F0-03"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Prototipo en /prototipo (fragmento aparte de 3 KB comprimidos): guion de datos ficticios con los 5 pasos del cliente (servicio, paciente, horario, lugar, pago), búsqueda, asignación con código de llegada y seguimiento; del prestador oferta (y rechazo con motivo), aceptación con dirección, llegada con código, bitácora (signos vitales) y salida con código. Usa @e24/ui. Pruebas: todas las pantallas alcanzables, pasos en orden, un título y como mucho una acción principal por pantalla; recorrido completo con Playwright a 360 px sin desbordes.",
+      "actualizado": "2026-12-11T03:33:57.934Z"
     },
     {
       "id": "F1-01",

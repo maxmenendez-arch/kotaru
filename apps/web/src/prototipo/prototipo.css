@@ -1,0 +1,45 @@
+.proto {
+  max-width: var(--e24-ancho-lectura);
+  margin: 0 auto;
+  padding: var(--e24-espacio4) var(--e24-espacio4) var(--e24-espacio6);
+}
+.proto h1 {
+  font-size: var(--e24-titulo1);
+  color: var(--e24-primario-oscuro);
+  margin: var(--e24-espacio3) 0;
+}
+.proto h1:focus {
+  outline: none;
+}
+.proto-marca {
+  margin: 0;
+  font-size: var(--e24-letra-pequena);
+  color: var(--e24-texto-secundario);
+}
+.proto-pantalla .e24-boton {
+  margin-top: var(--e24-espacio3);
+}
+.proto-filas {
+  margin: 0;
+}
+.proto-filas div {
+  padding: var(--e24-espacio2) 0;
+  border-bottom: 1px solid var(--e24-borde-suave);
+}
+.proto-filas div:last-child {
+  border-bottom: 0;
+}
+.proto-filas dt {
+  font-size: var(--e24-letra-pequena);
+  color: var(--e24-texto-secundario);
+}
+.proto-filas dd {
+  margin: 0;
+  font-weight: 600;
+}
+.proto-lista {
+  padding-left: 1.2rem;
+}
+.proto-lista li {
+  margin-bottom: var(--e24-espacio2);
+}

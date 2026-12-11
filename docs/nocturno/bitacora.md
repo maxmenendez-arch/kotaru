@@ -143,3 +143,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Pruebas: 4 de API (guardado sin IP en claro, validación, límite por hora, acceso del panel).
 - Desplegado: ver despliegues.md.
 - Necesita a Max: abrir enfermera24.com/diagnostico desde Cuba con datos móviles y con Wi-Fi.
+
+## 2026-12-10 23:33 (La Habana) · F0-06 · hecho (sesión de la tarde)
+
+- Qué se hizo: prototipo navegable en `/prototipo` (familia y prestador) con datos ficticios y una decisión por pantalla.
+- Pruebas: 23 en la web (guion y marcado); recorrido de principio a fin con Playwright en un teléfono de 360 px.
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: ninguna.
