@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { CatalogoServicio } from '../catalogo/catalogo.servicio';
 import { ConfiguracionServicio } from '../configuracion/configuracion.servicio';
 import { Cifrador, contextoCampo } from '../cripto/cifrado';
+import { ReembolsosServicio } from '../reembolsos/reembolsos.servicio';
 import { CIFRADOR, PG_POOL } from '../db/tokens';
 import { type Identidad, ROLES_PERSONAL } from '../identidad/tokens';
 import { type Actor, type EstadoSolicitud, ESTADOS, puedeTransitar } from './maquina';
@@ -76,6 +77,7 @@ export class SolicitudesServicio {
     @Inject(CIFRADOR) private readonly cifrador: Cifrador,
     private readonly configuracion: ConfiguracionServicio,
     private readonly catalogo: CatalogoServicio,
+    private readonly reembolsos: ReembolsosServicio,
   ) {}
 
   /**
@@ -277,15 +279,19 @@ export class SolicitudesServicio {
       politica,
       precios.fraccionCompensacionPrestador,
     );
-    await this.enTransaccion(async (cl) => {
+    const libro = await this.enTransaccion(async (cl) => {
       await this.transitar(cl, id, 'cancelada_cliente', 'cliente', yo.usuarioId, motivo);
       await cl.query(`UPDATE solicitud SET cancelacion = $2 WHERE id = $1`, [id, JSON.stringify(c)]);
+      // Con tarjeta ya cobrada: reembolso y compensación al prestador en el libro, en la misma transacción.
+      // El prestador del primer turno se lee antes de cancelar los turnos.
+      const r = await this.reembolsos.deCancelacion(cl, id, c, yo.usuarioId);
       await cl.query(
         `UPDATE turno SET estado = 'cancelado' WHERE solicitud_id = $1 AND estado IN ('pendiente', 'asignado', 'confirmado')`,
         [id],
       );
+      return r;
     });
-    return { estado: 'cancelada_cliente', ...c };
+    return { estado: 'cancelada_cliente', ...c, reembolsoId: libro.reembolsoId };
   }
 
   /** Cambio manual de la coordinación: siempre con motivo y dentro de la tabla de transiciones. */

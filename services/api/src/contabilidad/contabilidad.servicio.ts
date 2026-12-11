@@ -6,7 +6,8 @@ import { PG_POOL } from '../db/tokens';
 export const RETENCION_HORAS = 48;
 const HORA = 3_600_000;
 
-export type TipoAsiento = 'cobro' | 'ganancia' | 'propina' | 'reembolso' | 'ajuste' | 'deuda_efectivo' | 'liquidacion';
+export type TipoAsiento =
+  'cobro' | 'ganancia' | 'propina' | 'reembolso' | 'ajuste' | 'deuda_efectivo' | 'liquidacion' | 'cancelacion';
 
 export interface Linea {
   cuenta: string;
@@ -181,8 +182,11 @@ export class ContabilidadServicio {
     });
   }
 
-  /** Reembolso al cliente de un cobro aún no convertido en ganancia. */
-  reembolso(o: { clave: string; pagoId: string; importe: number }, db?: Db) {
+  /**
+   * Reembolso al cliente. Por defecto sale de los anticipos (cobro aún no convertido en
+   * ganancia); si el servicio ya se pagó al prestador, lo asume la plataforma (`ajustes`).
+   */
+  reembolso(o: { clave: string; pagoId: string; importe: number; desde?: 'anticipos' | 'ajustes' }, db?: Db) {
     return this.enTransaccion(db, (c) =>
       this.asentar(c, {
         tipo: 'reembolso',
@@ -190,11 +194,34 @@ export class ContabilidadServicio {
         referencia: o.pagoId,
         descripcion: 'Reembolso al cliente',
         lineas: [
-          { cuenta: CUENTAS.anticipos, importe: o.importe },
+          { cuenta: o.desde === 'ajustes' ? CUENTAS.ajustes : CUENTAS.anticipos, importe: o.importe },
           { cuenta: CUENTAS.pasarela, importe: -o.importe },
         ],
       }),
     );
+  }
+
+  /**
+   * Lo retenido por una cancelación tardía sale de los anticipos: la compensación va al
+   * prestador (disponible en el acto: no hay servicio que reclamar) y el resto a la plataforma.
+   */
+  cancelacion(o: { solicitudId: string; retenido: number; prestadorId: string | null; compensacion: number }, db?: Db) {
+    const compensacion = o.prestadorId ? Math.min(Math.max(o.compensacion, 0), o.retenido) : 0;
+    return this.enTransaccion(db, async (c) => {
+      if (o.prestadorId) await this.cuentasPrestador(c, o.prestadorId);
+      const lineas: Linea[] = [{ cuenta: CUENTAS.anticipos, importe: o.retenido }];
+      if (compensacion > 0)
+        lineas.push({ cuenta: ContabilidadServicio.porPagar(o.prestadorId!), importe: -compensacion });
+      if (o.retenido - compensacion > 0)
+        lineas.push({ cuenta: CUENTAS.comisiones, importe: -(o.retenido - compensacion) });
+      return this.asentar(c, {
+        tipo: 'cancelacion',
+        clave: `cancelacion:${o.solicitudId}`,
+        referencia: o.solicitudId,
+        descripcion: 'Cancelación tardía: compensación al prestador y cargo retenido',
+        lineas,
+      });
+    });
   }
 
   /** Servicio en efectivo: el prestador cobró en mano y debe la comisión a la plataforma. D-14. */

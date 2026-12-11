@@ -77,6 +77,8 @@ export const ESQUEMAS = {
     /** Con menos de estas horas de antelación el servicio es urgente (lleva recargo). */
     horasParaUrgente: z.number().min(0).max(72),
   }),
+  /** Reembolsos manuales: por encima de este importe hace falta una segunda persona (D-42). */
+  reembolsos: z.object({ umbralDobleAprobacionUsd: z.number().min(0).max(10_000) }),
   /** La tasa la fija el administrador; nunca se toma de fuentes informales (D-09). Null = no se muestra el CUP. */
   'moneda.tasa_cup': z.object({ cupPorUsd: positivo.nullable() }),
   'flag.efectivo': z.boolean(),
@@ -98,6 +100,7 @@ export const VALORES_INICIALES: { [K in ClaveConfiguracion]: ValorConfiguracion<
   operacion: { ...reglasPorDefecto.operacion, recordatoriosHoras: [...reglasPorDefecto.operacion.recordatoriosHoras] },
   cancelacion: reglasPorDefecto.cancelacion.map((t) => ({ ...t })),
   precios: { ...reglasPrecioIniciales(), fraccionCompensacionPrestador: 0.5, horasParaUrgente: 6 },
+  reembolsos: { umbralDobleAprobacionUsd: 30 },
   'moneda.tasa_cup': { cupPorUsd: null },
   'flag.efectivo': true,
   'flag.idioma_en': true,
