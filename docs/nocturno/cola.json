@@ -403,10 +403,10 @@
       "objetivo": "NotificationProvider (SMS, push, email) con simuladores, outbox transaccional, reintentos con espera creciente; eventos críticos (asignación, cambio, cancelación, emergencia) por push y SMS; plantillas en dos idiomas; registro de entregas para medir el objetivo de < 2 min.",
       "aceptacion": ["Un evento crítico sale por dos canales", "Reintentos probados"],
       "depende": ["F1-11", "F0-02"],
-      "estado": "pendiente",
-      "intentos": 0,
+      "estado": "en_curso",
+      "intentos": 1,
       "nota": "",
-      "actualizado": null
+      "actualizado": "2026-12-11T09:38:00.804Z"
     },
     {
       "id": "F1-24",

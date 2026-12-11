@@ -1,7 +1,7 @@
 /**
  * Interfaz de notificaciones (SMS, push, email). El proveedor real se elige por
  * configuración; mientras no haya cuenta con un proveedor que entregue en Cuba se usa el
- * simulado (D-10). El trabajo F1-23 añade el outbox, los reintentos y el doble canal.
+ * simulado (D-10). El outbox, los reintentos y el doble canal están en notificaciones.servicio.ts.
  */
 
 export type Canal = 'sms' | 'email' | 'push';
@@ -12,6 +12,8 @@ export interface Mensaje {
   plantilla: string;
   datos: Record<string, string>;
   idioma: string;
+  /** Texto ya compuesto en el idioma del destinatario (avisos del outbox). */
+  texto?: string;
 }
 
 export interface Notificador {

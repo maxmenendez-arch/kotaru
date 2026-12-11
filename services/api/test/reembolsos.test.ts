@@ -157,6 +157,17 @@ describe.skipIf(!url)('cancelaciones y reembolsos (con Postgres)', () => {
     expect((await pool.query('SELECT estado FROM pago WHERE id = $1', [pagoId])).rows[0].estado).toBe('reembolsado');
     expect(await netoAnticipos(sid, pagoId)).toBe(0);
     expect(await porPagarEnfermera()).toBe(antes);
+    // F1-23: la cancelación deja en el outbox, en la misma transacción, el aviso crítico a la enfermera por push y SMS.
+    const avisos = (
+      await pool.query(
+        `SELECT usuario_id, canal, evento, critico, estado FROM notificacion WHERE referencia = $1 ORDER BY canal`,
+        [sid],
+      )
+    ).rows;
+    expect(avisos).toEqual([
+      { usuario_id: id.enfermera, canal: 'push', evento: 'cancelacion', critico: true, estado: 'pendiente' },
+      { usuario_id: id.enfermera, canal: 'sms', evento: 'cancelacion', critico: true, estado: 'pendiente' },
+    ]);
   });
 
   it('entre 24 h y 3 h: 50 % retenido; la mitad compensa a la enfermera y el resto a la plataforma', async () => {

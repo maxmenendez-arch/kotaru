@@ -297,6 +297,13 @@ export const en: Textos = {
     },
     idioma: 'Español',
   },
+  avisos: {
+    asignacionCliente: '{marca}: {prestador} will provide the service on {fecha}. Details in the app.',
+    asignacionPrestador: '{marca}: you have a shift on {fecha} in {municipio}. Details in the app.',
+    cambio: '{marca}: the service on {fecha} has changed. Check the app.',
+    cancelacion: '{marca}: the service on {fecha} was cancelled. Check the app.',
+    emergencia: '{marca}: urgent notice about the service on {fecha}. Open the app or call coordination.',
+  },
   acceso: {
     tuTelefonoOEmail: 'Your phone or email',
     enviarCodigo: 'Send code',

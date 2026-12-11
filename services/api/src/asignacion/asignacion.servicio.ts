@@ -12,6 +12,7 @@ import type { ValorConfiguracion } from '../configuracion/claves';
 import { ConfiguracionServicio } from '../configuracion/configuracion.servicio';
 import { PG_POOL } from '../db/tokens';
 import type { Identidad } from '../identidad/tokens';
+import { NotificacionesServicio, fechaCorta } from '../notificaciones/notificaciones.servicio';
 import { DisponibilidadServicio } from '../prestadores/disponibilidad.servicio';
 import { SolicitudesServicio } from '../solicitudes/solicitudes.servicio';
 
@@ -50,7 +51,48 @@ export class AsignacionServicio {
     private readonly configuracion: ConfiguracionServicio,
     private readonly disponibilidad: DisponibilidadServicio,
     private readonly solicitudes: SolicitudesServicio,
+    private readonly notificaciones: NotificacionesServicio,
   ) {}
+
+  /**
+   * Aviso crítico de asignación (push y SMS, F1-23) en la misma transacción: al cliente, uno por
+   * solicitud y prestador (un plan aceptado entero no manda un SMS por turno); al prestador solo
+   * si no fue él quien aceptó (asignación manual).
+   */
+  private async avisarAsignacion(c: PoolClient, turnoId: string, prestadorId: string, avisarPrestador: boolean) {
+    const r = await c.query<{
+      cliente_id: string;
+      solicitud_id: string;
+      inicio: Date;
+      municipio: string;
+      nombre: string;
+    }>(
+      `SELECT s.cliente_id, s.id AS solicitud_id, t.inicio, s.municipio, p.nombre
+       FROM turno t JOIN solicitud s ON s.id = t.solicitud_id JOIN prestador p ON p.usuario_id = $2
+       WHERE t.id = $1`,
+      [turnoId, prestadorId],
+    );
+    const f = r.rows[0];
+    if (!f) return;
+    const fecha = fechaCorta(f.inicio);
+    await this.notificaciones.encolar(c, {
+      clave: `asignacion:${f.solicitud_id}:${prestadorId}`,
+      evento: 'asignacion',
+      usuarioId: f.cliente_id,
+      plantilla: 'asignacionCliente',
+      datos: { prestador: f.nombre.trim().split(/\s+/)[0]!, fecha },
+      referencia: f.solicitud_id,
+    });
+    if (avisarPrestador)
+      await this.notificaciones.encolar(c, {
+        clave: `asignacion:${turnoId}`,
+        evento: 'asignacion',
+        usuarioId: prestadorId,
+        plantilla: 'asignacionPrestador',
+        datos: { fecha, municipio: f.municipio },
+        referencia: f.solicitud_id,
+      });
+  }
 
   /** Lo que corre el worker cada minuto: vence ofertas y ofrece los turnos que esperan. */
   async procesar(ahora = Date.now()): Promise<{ vencidas: number; ofrecidas: number; escaladas: number }> {
@@ -247,6 +289,7 @@ export class AsignacionServicio {
         yo.usuarioId,
         new Date(ahora),
       ]);
+      await this.avisarAsignacion(c, turno.id, yo.usuarioId, false);
       const s = await c.query<{ estado: string; modalidad: string }>(
         'SELECT estado, modalidad FROM solicitud WHERE id = $1',
         [turno.solicitud_id],
@@ -355,6 +398,7 @@ export class AsignacionServicio {
         `UPDATE turno SET prestador_id = $2, estado = 'asignado', asignado_en = $3, asignacion_manual = true, escalado_en = NULL WHERE id = $1`,
         [turnoId, prestadorId, new Date(ahora)],
       );
+      await this.avisarAsignacion(c, turnoId, prestadorId, true);
       const s = await c.query<{ estado: string }>('SELECT estado FROM solicitud WHERE id = $1', [turno.solicitud_id]);
       if (['buscando', 'ofertada'].includes(s.rows[0]!.estado)) {
         await this.solicitudes.transitar(

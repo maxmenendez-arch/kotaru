@@ -8,10 +8,12 @@ import { AppModule } from './app.module';
 import { AsignacionServicio } from './asignacion/asignacion.servicio';
 import { ConciliacionServicio, ayerHabana } from './conciliacion/conciliacion.servicio';
 import { leerEntorno } from './config/entorno';
+import { NotificacionesServicio } from './notificaciones/notificaciones.servicio';
 
 /**
  * Worker de tareas asíncronas (BullMQ). Cada minuto: latido y paso de asignación (vencer
- * ofertas, ofrecer turnos que esperan, escalar). Cada día a las 4:00 de La Habana, conciliación
+ * ofertas, ofrecer turnos que esperan, escalar). Cada 10 segundos, entrega del outbox de
+ * notificaciones (objetivo: aviso crítico en < 2 min). Cada día a las 4:00 de La Habana, conciliación
  * del día anterior contra la pasarela. Usa los mismos servicios que la API.
  */
 const COLA = 'e24-tareas';
@@ -26,10 +28,12 @@ async function arrancar(): Promise<void> {
   });
   const asignacion = app.get(AsignacionServicio);
   const conciliacion = app.get(ConciliacionServicio);
+  const notificaciones = app.get(NotificacionesServicio);
 
   const cola = new Queue(COLA, { connection: conexion });
   await cola.upsertJobScheduler('latido-minuto', { every: 60_000 }, { name: 'latido', data: {} });
   await cola.upsertJobScheduler('asignacion-minuto', { every: 60_000 }, { name: 'asignacion', data: {} });
+  await cola.upsertJobScheduler('notificaciones-10s', { every: 10_000 }, { name: 'notificaciones', data: {} });
   await cola.upsertJobScheduler(
     'conciliacion-diaria',
     { pattern: '0 4 * * *', tz: 'America/Havana' },
@@ -43,6 +47,12 @@ async function arrancar(): Promise<void> {
       if (trabajo.name === 'asignacion') {
         const r = await asignacion.procesar();
         if (r.vencidas || r.ofrecidas || r.escaladas) console.log(`asignación: ${JSON.stringify(r)}`);
+      }
+      if (trabajo.name === 'notificaciones') {
+        const r = await notificaciones.procesar();
+        if (r.enviadas || r.reintentos || r.fallidas || r.sinDestino)
+          console.log(`notificaciones: ${JSON.stringify(r)}`);
+        if (r.fallidas) console.warn(`ALERTA notificaciones: ${r.fallidas} aviso(s) sin entregar tras los reintentos`);
       }
       if (trabajo.name === 'conciliacion') {
         const r = await conciliacion.conciliar(ayerHabana(Date.now()));

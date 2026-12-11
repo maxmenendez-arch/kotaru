@@ -210,6 +210,23 @@ describe.skipIf(!url)('oferta secuencial, explicación y concurrencia (con Postg
     expect(r.json()).toEqual({ estado: 'asignado' });
     const aud = await pool.query(`SELECT accion FROM auditoria WHERE accion = 'asignacion_manual'`);
     expect(aud.rows).toHaveLength(1);
+    // F1-23: aviso crítico de asignación por push y SMS al cliente y a la prestadora asignada a mano.
+    const avisos = (
+      await pool.query<{ usuario_id: string; canal: string; plantilla: string }>(
+        `SELECT n.usuario_id, n.canal, n.plantilla FROM notificacion n JOIN turno t ON t.solicitud_id::text = n.referencia
+         WHERE t.id = $1 AND n.evento = 'asignacion' ORDER BY n.plantilla, n.canal`,
+        [id.t2],
+      )
+    ).rows;
+    expect(avisos.map((a) => [a.plantilla, a.canal])).toEqual([
+      ['asignacionCliente', 'push'],
+      ['asignacionCliente', 'sms'],
+      ['asignacionPrestador', 'push'],
+      ['asignacionPrestador', 'sms'],
+    ]);
+    expect(avisos.filter((a) => a.plantilla === 'asignacionPrestador').every((a) => a.usuario_id === id.odalys)).toBe(
+      true,
+    );
     expect(
       (await pedir('POST', `/turnos/${id.t2}/asignar`, 'coord', { prestadorId: id.mayra, motivo: 'otra vez' })).json(),
     ).toEqual({ error: 'turno_ya_asignado' });

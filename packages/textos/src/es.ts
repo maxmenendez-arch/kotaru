@@ -301,6 +301,13 @@ export const es = {
     },
     idioma: 'English',
   },
+  avisos: {
+    asignacionCliente: '{marca}: {prestador} atenderá el servicio del {fecha}. Detalles en la app.',
+    asignacionPrestador: '{marca}: tiene un turno asignado el {fecha} en {municipio}. Detalles en la app.',
+    cambio: '{marca}: cambió el servicio del {fecha}. Revise la app.',
+    cancelacion: '{marca}: se canceló el servicio del {fecha}. Revise la app.',
+    emergencia: '{marca}: aviso urgente sobre el servicio del {fecha}. Abra la app o llame a coordinación.',
+  },
   acceso: {
     tuTelefonoOEmail: 'Tu teléfono o email',
     enviarCodigo: 'Enviar código',

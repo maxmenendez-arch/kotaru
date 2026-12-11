@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { CatalogoServicio } from '../catalogo/catalogo.servicio';
 import { ConfiguracionServicio } from '../configuracion/configuracion.servicio';
 import { Cifrador, contextoCampo } from '../cripto/cifrado';
+import { NotificacionesServicio, fechaCorta } from '../notificaciones/notificaciones.servicio';
 import { ReembolsosServicio } from '../reembolsos/reembolsos.servicio';
 import { CIFRADOR, PG_POOL } from '../db/tokens';
 import { type Identidad, ROLES_PERSONAL } from '../identidad/tokens';
@@ -78,6 +79,7 @@ export class SolicitudesServicio {
     private readonly configuracion: ConfiguracionServicio,
     private readonly catalogo: CatalogoServicio,
     private readonly reembolsos: ReembolsosServicio,
+    private readonly notificaciones: NotificacionesServicio,
   ) {}
 
   /**
@@ -285,6 +287,22 @@ export class SolicitudesServicio {
       // Con tarjeta ya cobrada: reembolso y compensación al prestador en el libro, en la misma transacción.
       // El prestador del primer turno se lee antes de cancelar los turnos.
       const r = await this.reembolsos.deCancelacion(cl, id, c, yo.usuarioId);
+      // Aviso crítico (push y SMS, F1-23) a cada prestador con turnos pendientes, en la misma transacción.
+      const asignados = await cl.query<{ prestador_id: string; inicio: Date }>(
+        `SELECT prestador_id, min(inicio) AS inicio FROM turno
+         WHERE solicitud_id = $1 AND prestador_id IS NOT NULL AND estado IN ('asignado', 'confirmado')
+         GROUP BY prestador_id`,
+        [id],
+      );
+      for (const p of asignados.rows)
+        await this.notificaciones.encolar(cl, {
+          clave: `cancelacion:${id}`,
+          evento: 'cancelacion',
+          usuarioId: p.prestador_id,
+          plantilla: 'cancelacion',
+          datos: { fecha: fechaCorta(p.inicio) },
+          referencia: id,
+        });
       await cl.query(
         `UPDATE turno SET estado = 'cancelado' WHERE solicitud_id = $1 AND estado IN ('pendiente', 'asignado', 'confirmado')`,
         [id],

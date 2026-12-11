@@ -27,6 +27,8 @@ import { IdentidadServicio } from './identidad/identidad.servicio';
 import { SesionesServicio } from './identidad/sesiones.servicio';
 import { FirmaTokens } from './identidad/tokens';
 import { type Notificador, NotificadorSimulado } from './notificaciones/notificador';
+import { NotificacionesController } from './notificaciones/notificaciones.controller';
+import { NotificacionesServicio } from './notificaciones/notificaciones.servicio';
 import { InvitacionesController, PacientesController } from './pacientes/pacientes.controller';
 import { PacientesServicio } from './pacientes/pacientes.servicio';
 import {
@@ -136,6 +138,7 @@ export class AppModule {
       ReembolsosServicio,
       ConciliacionServicio,
       LiquidacionesServicio,
+      NotificacionesServicio,
     ];
     return {
       module: AppModule,
@@ -145,6 +148,7 @@ export class AppModule {
         ReembolsosController,
         ConciliacionController,
         LiquidacionesController,
+        NotificacionesController,
         IdentidadController,
         YoController,
         ConfiguracionController,
