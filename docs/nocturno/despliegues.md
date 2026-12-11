@@ -27,3 +27,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-11 07:28  | 20261211-1120-9fd9fd8 | 9fd9fd8 | F1-26 (bitácora de cuidados: plantillas, cifrado, sincronización idempotente, familia y PDF)                 | sí   |
 | 2026-12-11 09:30  | 20261211-1319-b9071ab | b9071ab | F1-27 (chat por turno con filtro anti-contacto, registro sin sanción y dirección con plazo)                  | sí   |
 | 2026-12-11 10:28  | 20261211-1420-5cd148c | 5cd148c | F1-28 (incidencias con plazos y suspensión preventiva, SOS con alerta a coordinación, calificaciones mutuas) | sí   |
+| 2026-12-11 11:25  | 20261211-1518-6b62d7f | 6b62d7f | F1-31 parcial (seguimiento: ficha del prestador sin teléfono, código de llegada y SOS en la web del cliente) | sí   |
