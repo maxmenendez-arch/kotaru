@@ -49,7 +49,7 @@ describe.skipIf(!url)('catálogo con base legal (con Postgres)', () => {
       `INSERT INTO usuario (roles, email) VALUES ('{administrador}', 'a@e24.test'), ('{cliente}', 'c@e24.test') RETURNING id`,
     );
     const sesiones = app.get(SesionesServicio);
-    admin = (await sesiones.abrir(u.rows[0]!.id, ['administrador'])).acceso;
+    admin = (await sesiones.abrir(u.rows[0]!.id, ['administrador'], { mfa: true })).acceso;
     cliente = (await sesiones.abrir(u.rows[1]!.id, ['cliente'])).acceso;
   });
 

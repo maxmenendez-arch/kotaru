@@ -76,3 +76,11 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: ninguna.
 - Pendiente: F1-11 debe rellenar `prestadorTieneTurnoActivo` cuando existan los turnos.
+
+## 2026-12-10 21:35 (La Habana) · F1-03 · hecho (sesión de la tarde)
+
+- Qué se hizo: doble factor TOTP (compatible con Google Authenticator, Aegis, FreeOTP) obligatorio para el personal: sin él, los roles del panel responden `requiere_2fa`. Secreto cifrado por campo, códigos de recuperación de un solo uso, bloqueo tras 5 fallos, sesiones del personal de 12 h. Migración 0007.
+- Pruebas: API 68 en verde (incluye los vectores del RFC 6238).
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: ninguna.
+- Nuevo trabajo en la cola: F1-03b (contraseña opcional con Argon2id).

@@ -3,9 +3,10 @@ import { ApiBearerAuth, ApiBody, type ApiBodyOptions, ApiTags } from '@nestjs/sw
 import { z } from 'zod';
 import { validar } from '../comun/validar';
 import { Autenticado, Publico, Yo } from './acceso';
+import { DobleFactorServicio } from './doble-factor.servicio';
 import { IdentidadServicio } from './identidad.servicio';
 import { SesionesServicio } from './sesiones.servicio';
-import type { Identidad } from './tokens';
+import { type Identidad, ROLES_PERSONAL } from './tokens';
 
 const pedirCodigo = z.object({
   destino: z.string().min(3).max(254),
@@ -18,6 +19,7 @@ const verificar = z.object({
 });
 
 const conRenovacion = z.object({ renovacion: z.string().min(20).max(200) });
+const conCodigo2fa = z.object({ codigo: z.string().trim().min(6).max(20) });
 const esquemaRenovacion: ApiBodyOptions = {
   schema: { type: 'object', required: ['renovacion'], properties: { renovacion: { type: 'string' } } },
 };
@@ -29,6 +31,7 @@ export class IdentidadController {
   constructor(
     private readonly identidad: IdentidadServicio,
     private readonly sesiones: SesionesServicio,
+    private readonly dobleFactor: DobleFactorServicio,
   ) {}
 
   /** Envía un código de un solo uso por SMS (teléfono) o email. Misma respuesta exista o no la cuenta. */
@@ -63,7 +66,25 @@ export class IdentidadController {
   async verificar(@Body() cuerpo: unknown) {
     const { destino, codigo } = validar(verificar, cuerpo);
     const r = await this.identidad.verificarCodigo(destino, codigo);
-    return { ...r, ...(await this.sesiones.abrir(r.usuario.id, r.usuario.roles)) };
+    // El personal recibe una sesión sin doble factor: sirve para configurarlo o completarlo
+    // en /auth/2fa, pero sus roles del panel no funcionan hasta entonces.
+    const personal = r.usuario.roles.some((rol) => ROLES_PERSONAL.includes(rol));
+    return {
+      ...r,
+      requiere2fa: personal,
+      tiene2fa: personal ? await this.dobleFactor.configurado(r.usuario.id) : false,
+      ...(await this.sesiones.abrir(r.usuario.id, r.usuario.roles)),
+    };
+  }
+
+  /** Segundo paso del personal: código TOTP o de recuperación → sesión con doble factor (12 h). */
+  @Post('2fa')
+  @HttpCode(200)
+  @Autenticado()
+  @ApiBearerAuth()
+  @ApiBody({ schema: { type: 'object', required: ['codigo'], properties: { codigo: { type: 'string' } } } })
+  async segundoFactor(@Yo() yo: Identidad, @Body() cuerpo: unknown) {
+    return this.dobleFactor.verificar(yo, validar(conCodigo2fa, cuerpo).codigo);
   }
 
   /** Cambia el token de renovación por uno nuevo y un acceso nuevo. Reutilizar uno gastado revoca la sesión. */
@@ -88,10 +109,28 @@ export class IdentidadController {
 @ApiBearerAuth()
 @Controller('yo')
 export class YoController {
+  constructor(private readonly dobleFactor: DobleFactorServicio) {}
+
+  /** Empieza a configurar el doble factor: secreto y dirección otpauth:// para el QR. */
+  @Post('2fa/iniciar')
+  @HttpCode(200)
+  @Autenticado()
+  iniciar2fa(@Yo() yo: Identidad) {
+    return this.dobleFactor.iniciar(yo);
+  }
+
+  /** Confirma con el primer código: activa el 2FA y devuelve los códigos de recuperación (solo esta vez). */
+  @Post('2fa/confirmar')
+  @HttpCode(200)
+  @Autenticado()
+  confirmar2fa(@Yo() yo: Identidad, @Body() cuerpo: unknown) {
+    return this.dobleFactor.confirmar(yo, validar(conCodigo2fa, cuerpo).codigo);
+  }
+
   /** Quién soy: identidad del token (sin datos personales). */
   @Get()
   @Autenticado()
   yo(@Yo() yo: Identidad) {
-    return { usuarioId: yo.usuarioId, roles: yo.roles };
+    return { usuarioId: yo.usuarioId, roles: yo.roles, mfa: yo.mfa };
   }
 }

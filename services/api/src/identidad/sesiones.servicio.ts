@@ -2,9 +2,11 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import type { Pool, PoolClient } from 'pg';
 import { FIRMA_TOKENS, PG_POOL } from '../db/tokens';
-import { type FirmaTokens, type Rol, SEGUNDOS_TOKEN_ACCESO } from './tokens';
+import { type FirmaTokens, ROLES_PERSONAL, type Rol, SEGUNDOS_TOKEN_ACCESO } from './tokens';
 
 export const DIAS_RENOVACION = 30;
+/** Las sesiones del personal (con doble factor) duran menos. */
+export const HORAS_RENOVACION_PERSONAL = 12;
 
 export interface Credenciales {
   acceso: string;
@@ -29,8 +31,12 @@ export class SesionesServicio {
     @Inject(FIRMA_TOKENS) private readonly firma: FirmaTokens,
   ) {}
 
-  async abrir(usuarioId: string, roles: Rol[], cliente?: PoolClient): Promise<Credenciales> {
-    return this.emitir(cliente ?? this.pool, usuarioId, roles, randomUUID());
+  async abrir(
+    usuarioId: string,
+    roles: Rol[],
+    opciones: { mfa?: boolean; cliente?: PoolClient } = {},
+  ): Promise<Credenciales> {
+    return this.emitir(opciones.cliente ?? this.pool, usuarioId, roles, randomUUID(), opciones.mfa ?? false);
   }
 
   async renovar(token: string): Promise<Credenciales> {
@@ -43,11 +49,12 @@ export class SesionesServicio {
         usuario_id: string;
         usado_en: Date | null;
         revocado_en: Date | null;
+        mfa: boolean;
         vencido: boolean;
         roles: Rol[];
         estado: string;
       }>(
-        `SELECT s.id, s.familia, s.usuario_id, s.usado_en, s.revocado_en, s.expira_en <= now() AS vencido, u.roles, u.estado
+        `SELECT s.id, s.familia, s.usuario_id, s.usado_en, s.revocado_en, s.mfa, s.expira_en <= now() AS vencido, u.roles, u.estado
            FROM sesion_renovacion s JOIN usuario u ON u.id = s.usuario_id
           WHERE s.hash = $1 FOR UPDATE OF s`,
         [huella(token)],
@@ -67,7 +74,7 @@ export class SesionesServicio {
         throw new UnauthorizedException({ error });
       }
       await cliente.query('UPDATE sesion_renovacion SET usado_en = now() WHERE id = $1', [s!.id]);
-      const nuevas = await this.emitir(cliente, s!.usuario_id, s!.roles, s!.familia);
+      const nuevas = await this.emitir(cliente, s!.usuario_id, s!.roles, s!.familia, s!.mfa);
       await cliente.query('COMMIT');
       return nuevas;
     } catch (error) {
@@ -104,15 +111,23 @@ export class SesionesServicio {
     );
   }
 
-  private async emitir(db: Pool | PoolClient, usuarioId: string, roles: Rol[], familia: string): Promise<Credenciales> {
+  private async emitir(
+    db: Pool | PoolClient,
+    usuarioId: string,
+    roles: Rol[],
+    familia: string,
+    mfa: boolean,
+  ): Promise<Credenciales> {
     const renovacion = randomBytes(32).toString('base64url');
+    const personal = roles.some((r) => ROLES_PERSONAL.includes(r));
+    const horas = personal ? HORAS_RENOVACION_PERSONAL : DIAS_RENOVACION * 24;
     await db.query(
-      `INSERT INTO sesion_renovacion (familia, usuario_id, hash, expira_en)
-       VALUES ($1, $2, $3, now() + make_interval(days => $4))`,
-      [familia, usuarioId, huella(renovacion), DIAS_RENOVACION],
+      `INSERT INTO sesion_renovacion (familia, usuario_id, hash, expira_en, mfa)
+       VALUES ($1, $2, $3, now() + make_interval(hours => $4), $5)`,
+      [familia, usuarioId, huella(renovacion), horas, mfa],
     );
     return {
-      acceso: this.firma.emitir({ usuarioId, roles, sesion: familia }),
+      acceso: this.firma.emitir({ usuarioId, roles, sesion: familia, mfa }),
       renovacion,
       expiraEnSegundos: SEGUNDOS_TOKEN_ACCESO,
     };

@@ -45,7 +45,7 @@ describe.skipIf(!url)('pacientes, datos de salud cifrados y familia (con Postgre
       telefono,
     ]);
     ids[nombre] = r.rows[0]!.id;
-    tokens[nombre] = (await app.get(SesionesServicio).abrir(ids[nombre]!, roles)).acceso;
+    tokens[nombre] = (await app.get(SesionesServicio).abrir(ids[nombre]!, roles, { mfa: true })).acceso;
   }
 
   beforeAll(async () => {

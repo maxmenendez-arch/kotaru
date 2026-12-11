@@ -14,7 +14,7 @@ const SECRETO = 's'.repeat(48);
 
 describe('token de acceso (JWT HS256)', () => {
   const firma = new FirmaTokens(SECRETO);
-  const yo = { usuarioId: 'u-1', roles: ['cliente' as const], sesion: 'f-1' };
+  const yo = { usuarioId: 'u-1', roles: ['cliente' as const], sesion: 'f-1', mfa: false };
   const ahora = 1_800_000_000;
 
   it('emite y verifica', () => {
@@ -99,7 +99,7 @@ describe.skipIf(!url)('sesiones, renovación rotativa y roles (con Postgres)', (
     expect(s.expiraEnSegundos).toBe(900);
     expect((await get('/yo')).json()).toEqual({ error: 'no_autenticado' });
     expect((await get('/yo', 'x.y.z')).statusCode).toBe(401);
-    expect((await get('/yo', s.acceso)).json()).toEqual({ usuarioId: s.usuario.id, roles: ['cliente'] });
+    expect((await get('/yo', s.acceso)).json()).toEqual({ usuarioId: s.usuario.id, roles: ['cliente'], mfa: false });
     const { rows } = await pool.query('SELECT hash FROM sesion_renovacion');
     expect(rows).toHaveLength(1);
     expect(rows[0].hash.toString('base64url')).not.toBe(s.renovacion); // solo el hash
@@ -143,7 +143,8 @@ describe.skipIf(!url)('sesiones, renovación rotativa y roles (con Postgres)', (
     expect((await get('/prueba/admin', s.acceso)).json()).toEqual({ error: 'rol_insuficiente' });
     await pool.query("UPDATE usuario SET roles = '{cliente,coordinador}'");
     const conRol = (await post('/auth/renovar', { renovacion: s.renovacion })).json();
-    expect((await get('/prueba/admin', conRol.acceso)).json()).toEqual({ ok: true });
+    // Con rol de personal pero sin doble factor, el panel no abre.
+    expect((await get('/prueba/admin', conRol.acceso)).json()).toEqual({ error: 'requiere_2fa' });
     expect((await get('/prueba/sin-declarar', conRol.acceso)).json()).toEqual({ error: 'acceso_no_declarado' });
   });
 

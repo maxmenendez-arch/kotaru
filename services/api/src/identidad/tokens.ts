@@ -18,11 +18,15 @@ export const ROLES = [
 ] as const;
 export type Rol = (typeof ROLES)[number];
 
+export const ROLES_PERSONAL: readonly Rol[] = ['coordinador', 'verificador', 'soporte', 'finanzas', 'administrador'];
+
 export interface Identidad {
   usuarioId: string;
   roles: Rol[];
   /** Familia de sesión (para revocar). */
   sesion: string;
+  /** La sesión se abrió con doble factor (obligatorio para usar los roles del personal). */
+  mfa: boolean;
 }
 
 const EMISOR = 'enfermera24';
@@ -51,6 +55,7 @@ export class FirmaTokens {
       sub: identidad.usuarioId,
       roles: identidad.roles,
       sid: identidad.sesion,
+      mfa: identidad.mfa,
       iat: ahoraSegundos,
       exp: ahoraSegundos + SEGUNDOS_TOKEN_ACCESO,
     });
@@ -72,7 +77,7 @@ export class FirmaTokens {
       if (typeof d.exp !== 'number' || d.exp <= ahoraSegundos) return null;
       if (typeof d.sub !== 'string' || typeof d.sid !== 'string' || !Array.isArray(d.roles)) return null;
       const roles = d.roles.filter((r): r is Rol => (ROLES as readonly string[]).includes(r as string));
-      return { usuarioId: d.sub, roles, sesion: d.sid };
+      return { usuarioId: d.sub, roles, sesion: d.sid, mfa: d.mfa === true };
     } catch {
       return null;
     }

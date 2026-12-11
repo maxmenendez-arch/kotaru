@@ -120,6 +120,21 @@
       "objetivo": "TOTP obligatorio para todo el personal del panel, códigos de recuperación, sesiones cortas; contraseña opcional con Argon2id.",
       "aceptacion": ["Sin TOTP no se entra al panel", "Pruebas de TOTP con desfase de reloj"],
       "depende": ["F1-02"],
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "TOTP RFC 6238 hecho a mano con vectores del RFC, ±1 paso de desfase y sin reutilizar paso; secreto cifrado; 10 códigos de recuperación de un solo uso (hash); bloqueo 15 min tras 5 fallos; el token lleva mfa y la guardia exige 2FA cuando solo se entra por un rol del personal; sesiones del personal de 12 h; /auth/2fa, /yo/2fa/iniciar y /yo/2fa/confirmar. La contraseña opcional con Argon2id pasa al trabajo nuevo F1-03b.",
+      "actualizado": "2026-12-11T01:35:46.975Z"
+    },
+    {
+      "id": "F1-03b",
+      "bloque": "F1-A Identidad y datos",
+      "titulo": "Contraseña opcional con Argon2id",
+      "objetivo": "Contraseña opcional para quien la quiera (sobre todo el personal), guardada con Argon2id (@node-rs/argon2, binario precompilado que funciona con npm ci --ignore-scripts en node:22-slim): fijarla desde /yo con código de un solo uso reciente, entrar con teléfono o email + contraseña (y 2FA si es personal), límite de intentos.",
+      "aceptacion": [
+        "Hash Argon2id con parámetros OWASP y prueba de verificación",
+        "El personal sigue necesitando 2FA aunque entre con contraseña"
+      ],
+      "depende": ["F1-03"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",

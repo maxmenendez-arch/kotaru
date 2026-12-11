@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { FIRMA_TOKENS } from '../db/tokens';
-import type { FirmaTokens, Identidad, Rol } from './tokens';
+import { type FirmaTokens, type Identidad, ROLES_PERSONAL, type Rol } from './tokens';
 
 /**
  * Control de acceso por defecto CERRADO: cada endpoint debe declarar quién puede usarlo
@@ -58,8 +58,13 @@ export class GuardiaAcceso implements CanActivate {
     if (!identidad) throw new UnauthorizedException({ error: 'no_autenticado' });
     peticion.identidad = identidad;
 
-    if (acceso.tipo === 'roles' && !acceso.roles.some((r) => identidad.roles.includes(r))) {
-      throw new ForbiddenException({ error: 'rol_insuficiente' });
+    if (acceso.tipo === 'roles') {
+      const permitidos = acceso.roles.filter((r) => identidad.roles.includes(r));
+      if (!permitidos.length) throw new ForbiddenException({ error: 'rol_insuficiente' });
+      // Si solo entra por un rol del personal, la sesión tiene que venir con doble factor.
+      if (!identidad.mfa && permitidos.every((r) => ROLES_PERSONAL.includes(r))) {
+        throw new ForbiddenException({ error: 'requiere_2fa' });
+      }
     }
     return true;
   }

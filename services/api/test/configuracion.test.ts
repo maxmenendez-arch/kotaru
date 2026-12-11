@@ -50,8 +50,8 @@ describe.skipIf(!url)('configuración editable y auditada (con Postgres)', () =>
     const usuarios = await pool.query<{ id: string }>(
       `INSERT INTO usuario (roles, email) VALUES ('{administrador}', 'admin@e24.test'), ('{coordinador}', 'coord@e24.test') RETURNING id`,
     );
-    admin = (await sesiones.abrir(usuarios.rows[0]!.id, ['administrador'])).acceso;
-    coordinador = (await sesiones.abrir(usuarios.rows[1]!.id, ['coordinador'])).acceso;
+    admin = (await sesiones.abrir(usuarios.rows[0]!.id, ['administrador'], { mfa: true })).acceso;
+    coordinador = (await sesiones.abrir(usuarios.rows[1]!.id, ['coordinador'], { mfa: true })).acceso;
   });
 
   afterAll(async () => {

@@ -12,6 +12,7 @@ import { ConfiguracionServicio } from './configuracion/configuracion.servicio';
 import { CIFRADOR, ENTORNO, FIRMA_TOKENS, NOTIFICADOR, PG_POOL, REDIS } from './db/tokens';
 import { GuardiaAcceso } from './identidad/acceso';
 import { IdentidadController, YoController } from './identidad/identidad.controller';
+import { DobleFactorServicio } from './identidad/doble-factor.servicio';
 import { IdentidadServicio } from './identidad/identidad.servicio';
 import { SesionesServicio } from './identidad/sesiones.servicio';
 import { FirmaTokens } from './identidad/tokens';
@@ -61,7 +62,14 @@ export class AppModule {
       { provide: NOTIFICADOR, useValue: opciones.notificador ?? new NotificadorSimulado(entorno.NODE_ENV === 'test') },
       ...(redis ? [{ provide: REDIS, useValue: redis }] : []),
     ];
-    const servicios = [IdentidadServicio, SesionesServicio, ConfiguracionServicio, CatalogoServicio, PacientesServicio];
+    const servicios = [
+      IdentidadServicio,
+      SesionesServicio,
+      DobleFactorServicio,
+      ConfiguracionServicio,
+      CatalogoServicio,
+      PacientesServicio,
+    ];
     return {
       module: AppModule,
       controllers: [
