@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { en, es, idiomaPreferido, t, textoError } from './index';
 
+type Arbol = { [clave: string]: string | Arbol };
+const valor = (arbol: Arbol, clave: string) =>
+  clave.split('.').reduce<string | Arbol>((n, p) => (n as Arbol)[p]!, arbol) as string;
+
 function claves(obj: object, prefijo = ''): string[] {
   return Object.entries(obj).flatMap(([k, v]) =>
     typeof v === 'string' ? [`${prefijo}${k}`] : claves(v, `${prefijo}${k}.`),
@@ -15,8 +19,8 @@ describe('textos', () => {
   it('ningún texto está vacío y las variables coinciden entre idiomas', () => {
     const variables = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
     for (const clave of claves(es)) {
-      const valorEs = clave.split('.').reduce<any>((n, p) => n[p], es);
-      const valorEn = clave.split('.').reduce<any>((n, p) => n[p], en);
+      const valorEs = valor(es, clave);
+      const valorEn = valor(en, clave);
       expect(valorEs.trim(), clave).not.toBe('');
       expect(variables(valorEn), clave).toEqual(variables(valorEs));
     }
