@@ -6,6 +6,7 @@ import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import { marca } from '@e24/config';
 import { AppModule, type OpcionesModulo } from './app.module';
+import { TAMANO_MAXIMO } from './archivos/almacen';
 import type { Entorno } from './config/entorno';
 
 /** Redes privadas en las que confiamos como proxy (Caddy de vigía → Caddy de enfermera24 → API). */
@@ -24,6 +25,15 @@ export async function crearAplicacion(
     new FastifyAdapter({ trustProxy: PROXIES_CONFIABLES, bodyLimit: 1_048_576 }),
     { logger: entorno.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'] },
   );
+  // Documentos y fotos llegan como cuerpo binario (sin multipart): más simple para la app sin conexión.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addContentTypeParser(
+      ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/octet-stream'],
+      { parseAs: 'buffer', bodyLimit: TAMANO_MAXIMO },
+      (_peticion: unknown, cuerpo: Buffer, listo: (e: Error | null, c?: Buffer) => void) => listo(null, cuerpo),
+    );
   app.setGlobalPrefix(PREFIJO_API);
   app.enableShutdownHooks();
 

@@ -23,6 +23,8 @@ const esquema = z.object({
   /** Secreto para firmar tokens de acceso. Obligatorio fuera de desarrollo. */
   E24_SECRETO_JWT: z.string().min(32).optional(),
   E24_MIGRACIONES_DIR: z.string().optional(),
+  /** Carpeta de archivos cifrados (documentos de verificación). D-24. */
+  E24_ARCHIVOS_DIR: z.string().optional(),
 });
 
 export type Entorno = z.infer<typeof esquema> & { version: string };

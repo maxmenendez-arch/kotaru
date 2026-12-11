@@ -92,3 +92,11 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: no (paquete puro; F1-03 publicado como 20261211-0136-8935085 pero sin reiniciar: el conector de Hostinger se desconectó).
 - Decisiones nuevas: D-21, D-22, D-23.
 - Necesita a Max: reconectar el conector de Hostinger en Claude; fijar las tarifas reales.
+
+## 2026-12-10 22:55 (La Habana) · F1-09 · hecho (sesión de la tarde)
+
+- Qué se hizo: alta y verificación de prestadores (migración 0008): solicitud, código de conducta, documentos cifrados con enlace firmado de 5 minutos, revisión con certificaciones, antecedentes penales que solo dejan sí/no y fecha, aprobación con lista de requisitos y rol `prestador`, reverificación anual, suspensión por coordinación, todo auditado.
+- Pruebas: API 77 en verde.
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: D-24.
+- Pendiente: análisis antivirus de archivos y borrado a los 30 días de los documentos de candidatos rechazados (retención, pendiente de validación legal).

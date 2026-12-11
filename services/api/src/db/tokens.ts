@@ -5,3 +5,5 @@ export const REDIS = Symbol('REDIS');
 export const CIFRADOR = Symbol('CIFRADOR');
 export const NOTIFICADOR = Symbol('NOTIFICADOR');
 export const FIRMA_TOKENS = Symbol('FIRMA_TOKENS');
+export const ALMACEN = Symbol('ALMACEN');
+export const ENLACES = Symbol('ENLACES');

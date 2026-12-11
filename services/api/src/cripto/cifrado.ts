@@ -66,17 +66,26 @@ export class Cifrador {
   }
 
   cifrar(texto: string, contexto: string): string {
+    return this.cifrarBytes(Buffer.from(texto, 'utf8'), contexto);
+  }
+
+  /** Igual que `cifrar`, para archivos (documentos, fotos). */
+  cifrarBytes(datos: Buffer, contexto: string): string {
     const claveDatos = randomBytes(32);
     const envuelta = sellar(this.actual.clave, claveDatos, `${PREFIJO}|${this.actual.id}|${contexto}`);
-    const cifrado = sellar(claveDatos, Buffer.from(texto, 'utf8'), contexto);
+    const cifrado = sellar(claveDatos, datos, contexto);
     claveDatos.fill(0);
     return [PREFIJO, this.actual.id, envuelta.toString('base64url'), cifrado.toString('base64url')].join('.');
   }
 
   descifrar(valor: string, contexto: string): string {
+    return this.descifrarBytes(valor, contexto).toString('utf8');
+  }
+
+  descifrarBytes(valor: string, contexto: string): Buffer {
     const { claveDatos } = this.desenvolver(valor, contexto);
     try {
-      return abrir(claveDatos, Buffer.from(valor.split('.')[3]!, 'base64url'), contexto).toString('utf8');
+      return abrir(claveDatos, Buffer.from(valor.split('.')[3]!, 'base64url'), contexto);
     } finally {
       claveDatos.fill(0);
     }

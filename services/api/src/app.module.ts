@@ -1,15 +1,18 @@
 import { randomBytes } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { type DynamicModule, Global, Module, type Provider, type Type } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
+import { Almacen, Enlaces } from './archivos/almacen';
 import type { Entorno } from './config/entorno';
 import { Cifrador } from './cripto/cifrado';
 import { CatalogoController } from './catalogo/catalogo.controller';
 import { CatalogoServicio } from './catalogo/catalogo.servicio';
 import { ConfiguracionController } from './configuracion/configuracion.controller';
 import { ConfiguracionServicio } from './configuracion/configuracion.servicio';
-import { CIFRADOR, ENTORNO, FIRMA_TOKENS, NOTIFICADOR, PG_POOL, REDIS } from './db/tokens';
+import { ALMACEN, CIFRADOR, ENLACES, ENTORNO, FIRMA_TOKENS, NOTIFICADOR, PG_POOL, REDIS } from './db/tokens';
 import { GuardiaAcceso } from './identidad/acceso';
 import { IdentidadController, YoController } from './identidad/identidad.controller';
 import { DobleFactorServicio } from './identidad/doble-factor.servicio';
@@ -19,6 +22,12 @@ import { FirmaTokens } from './identidad/tokens';
 import { type Notificador, NotificadorSimulado } from './notificaciones/notificador';
 import { InvitacionesController, PacientesController } from './pacientes/pacientes.controller';
 import { PacientesServicio } from './pacientes/pacientes.servicio';
+import {
+  DocumentosController,
+  PrestadoresController,
+  VerificacionController,
+} from './prestadores/prestadores.controller';
+import { PrestadoresServicio } from './prestadores/prestadores.servicio';
 import { SaludController } from './salud/salud.controller';
 
 export interface OpcionesModulo {
@@ -51,14 +60,20 @@ function crearCifrador(entorno: Entorno): Cifrador {
 @Module({})
 export class AppModule {
   static registrar(entorno: Entorno, pool: Pool, redis?: Redis, opciones: OpcionesModulo = {}): DynamicModule {
+    const cifrador = crearCifrador(entorno);
+    const secreto = entorno.E24_SECRETO_JWT ?? efimera(entorno, 'E24_SECRETO_JWT');
+    const dirArchivos =
+      entorno.E24_ARCHIVOS_DIR ??
+      (entorno.E24_ENTORNO === 'piloto' || entorno.E24_ENTORNO === 'produccion'
+        ? '/opt/e24/archivos'
+        : join(tmpdir(), 'e24-archivos'));
     const proveedores: Provider[] = [
       { provide: ENTORNO, useValue: entorno },
       { provide: PG_POOL, useValue: pool },
-      { provide: CIFRADOR, useValue: crearCifrador(entorno) },
-      {
-        provide: FIRMA_TOKENS,
-        useValue: new FirmaTokens(entorno.E24_SECRETO_JWT ?? efimera(entorno, 'E24_SECRETO_JWT')),
-      },
+      { provide: CIFRADOR, useValue: cifrador },
+      { provide: FIRMA_TOKENS, useValue: new FirmaTokens(secreto) },
+      { provide: ALMACEN, useValue: new Almacen(dirArchivos, cifrador) },
+      { provide: ENLACES, useValue: new Enlaces(secreto) },
       { provide: NOTIFICADOR, useValue: opciones.notificador ?? new NotificadorSimulado(entorno.NODE_ENV === 'test') },
       ...(redis ? [{ provide: REDIS, useValue: redis }] : []),
     ];
@@ -69,6 +84,7 @@ export class AppModule {
       ConfiguracionServicio,
       CatalogoServicio,
       PacientesServicio,
+      PrestadoresServicio,
     ];
     return {
       module: AppModule,
@@ -80,6 +96,9 @@ export class AppModule {
         CatalogoController,
         PacientesController,
         InvitacionesController,
+        PrestadoresController,
+        VerificacionController,
+        DocumentosController,
         ...(opciones.controladoresExtra ?? []),
       ],
       providers: [...proveedores, ...servicios, { provide: APP_GUARD, useClass: GuardiaAcceso }],
