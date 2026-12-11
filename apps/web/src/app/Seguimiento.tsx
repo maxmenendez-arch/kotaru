@@ -3,6 +3,7 @@ import type { ClaveTexto } from '@e24/textos';
 import { Aviso, Boton, Campo, Tarjeta } from '@e24/ui';
 import { useEffect, useState } from 'react';
 import type { Api } from './api';
+import { BitacoraSolicitud, bitacoraDisponible } from './BitacoraSolicitud';
 import { ChatTurno, chatDisponible } from './ChatTurno';
 import { fechaHabana } from './pedido';
 import { Calificar, ReportarIncidencia, puedeReportar } from './TrasElTurno';
@@ -104,7 +105,16 @@ export function Seguimiento({
       {detalle?.turnos.map((turno) => (
         <TarjetaTurno key={turno.id} api={api} t={t} idioma={idioma} turno={turno} error={aError} />
       ))}
-      {detalle && <p className="seguimiento-nota">{t('seguimiento.proximamente')}</p>}
+      {detalle?.pacienteId && bitacoraDisponible(detalle.turnos.map((x) => x.estado)) && (
+        <BitacoraSolicitud
+          api={api}
+          t={t}
+          idioma={idioma}
+          pacienteId={detalle.pacienteId}
+          solicitudId={detalle.id}
+          error={aError}
+        />
+      )}
       <Boton variante="texto" ancho onClick={volver}>
         {t('seguimiento.volver')}
       </Boton>

@@ -1,5 +1,6 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { instanteHabana, localHabana, sumarDias } from '@e24/config';
+import { t as traducir, type ClaveTexto } from '@e24/textos';
 import { join } from 'node:path';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -8,6 +9,7 @@ import {
   AVISO_BITACORA,
   BitacoraServicio,
   fechaHabana,
+  PLANTILLAS,
   lineasBitacora,
   partir,
   validarDatos,
@@ -16,6 +18,7 @@ import { leerEntorno } from '../src/config/entorno';
 import { ConfiguracionServicio } from '../src/configuracion/configuracion.servicio';
 import { migrar } from '../src/db/migrar';
 import { SesionesServicio } from '../src/identidad/sesiones.servicio';
+import { z } from 'zod';
 
 const url = process.env.DATABASE_URL_PRUEBAS;
 const MIN = 60_000;
@@ -40,6 +43,24 @@ describe('bitácora: reglas puras', () => {
     expect(validarDatos('alimentacion', { comida: 'almuerzo', cantidad: 'mitad', liquidosMl: 300 })).not.toBeNull();
     expect(validarDatos('animo', { estado: 'feliz' })).toBeNull();
     expect(validarDatos('nota', { texto: '  ' })).toBeNull();
+  });
+
+  it('cada tipo, campo y valor cerrado de las plantillas tiene su texto en la web (es/en)', () => {
+    const claves: string[] = [];
+    for (const [tipo, esquema] of Object.entries(PLANTILLAS)) {
+      claves.push(`bitacora.t_${tipo}`);
+      for (const [campo, tipoCampo] of Object.entries(esquema.shape) as [string, z.ZodType][]) {
+        claves.push(`bitacora.c_${campo}`);
+        const base = tipoCampo instanceof z.ZodOptional ? (tipoCampo.unwrap() as z.ZodType) : tipoCampo;
+        if (base instanceof z.ZodEnum) for (const v of base.options) claves.push(`bitacora.v_${String(v)}`);
+      }
+    }
+    expect(claves).toContain('bitacora.v_casi_todo');
+    expect(claves).toContain('bitacora.c_indicadaPor');
+    for (const idioma of ['es-CU', 'en'] as const) {
+      const sinTexto = claves.filter((c) => traducir(idioma, c as ClaveTexto) === c);
+      expect(sinTexto, idioma).toEqual([]);
+    }
   });
 
   it('parte textos largos y formatea la hora de La Habana', () => {

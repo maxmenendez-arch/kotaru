@@ -124,6 +124,23 @@ export class Api {
     return this.leer<T>(r);
   }
 
+  /**
+   * Descarga con sesión (un PDF, por ejemplo): un enlace directo no llevaría el token, así que se pide
+   * con `fetch` y se devuelve el `Blob` para abrirlo con un enlace de objeto.
+   */
+  async descargar(ruta: string): Promise<Blob> {
+    if (!this.sesion) throw new ErrorApi(401, 'no_autenticado');
+    if (!this.sesion.acceso && !(await this.renovar())) throw new ErrorApi(401, 'no_autenticado');
+    let r = await this.bruto('GET', ruta, undefined, this.sesion?.acceso);
+    if (r.status === 401 && (await this.renovar())) r = await this.bruto('GET', ruta, undefined, this.sesion?.acceso);
+    if (!r.ok) return this.leer<never>(r);
+    try {
+      return await r.blob();
+    } catch {
+      throw new ErrorApi(0, 'sin_conexion');
+    }
+  }
+
   async salir() {
     const s = this.sesion;
     this.cerrarLocal();

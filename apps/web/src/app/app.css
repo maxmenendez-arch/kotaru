@@ -250,3 +250,45 @@
   align-items: center;
   gap: 0.375rem;
 }
+.bitacora {
+  margin-top: 1.5rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.bitacora-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.bitacora-entrada {
+  border-left: 4px solid var(--e24-borde, currentColor);
+  padding-left: 0.75rem;
+}
+.bitacora-entrada--incidencia {
+  border-left-color: var(--e24-peligro, currentColor);
+}
+.bitacora-cabecera {
+  margin: 0 0 0.25rem;
+}
+.bitacora-entrada dl {
+  margin: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.bitacora-entrada dl div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+.bitacora-entrada dt {
+  font-weight: 700;
+}
+.bitacora-entrada dt::after {
+  content: ':';
+}
+.bitacora-entrada dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

@@ -26,6 +26,19 @@ import {
   type MensajeChat,
 } from './ChatTurno';
 import {
+  BitacoraSolicitud,
+  bitacoraDisponible,
+  CAMPOS_BITACORA,
+  type EntradaBitacora,
+  filasEntrada,
+  ListaBitacora,
+  nombrePdf,
+  rutaBitacora,
+  TIPOS_BITACORA,
+  valorLegible,
+  VALORES_BITACORA,
+} from './BitacoraSolicitud';
+import {
   Calificar,
   ETIQUETAS_CLIENTE,
   plazoRespuestaHoras,
@@ -106,6 +119,28 @@ describe('cliente de la API', () => {
     api.abrir({ acceso: 'a', renovacion: 'r' });
     await expect(api.pedir('GET', '/pacientes')).rejects.toBeInstanceOf(ErrorApi);
     expect(api.conSesion).toBe(false);
+  });
+
+  it('descarga un archivo con la sesión (renovándola si venció) y traduce los errores de la API', async () => {
+    const { f, llamadas } = fetchFalso({
+      'GET /api/v1/pacientes/p1/bitacora/pdf': (n) => (n === 1 ? [401, { error: 'no_autenticado' }] : [200, 'PDF']),
+      'GET /api/v1/pacientes/p2/bitacora/pdf': () => [403, { error: 'rol_insuficiente' }],
+      'POST /api/v1/auth/renovar': () => [200, { acceso: 'acc-2', renovacion: 'ren-2' }],
+    });
+    const api = new Api('/api/v1', f);
+    api.abrir({ acceso: 'acc-1', renovacion: 'ren-1' });
+    const blob = await api.descargar('/pacientes/p1/bitacora/pdf');
+    expect(await blob.text()).toBe('"PDF"');
+    expect(llamadas.map((l) => `${l.ruta} ${l.auth ?? ''}`.trim())).toEqual([
+      'GET /api/v1/pacientes/p1/bitacora/pdf Bearer acc-1',
+      'POST /api/v1/auth/renovar',
+      'GET /api/v1/pacientes/p1/bitacora/pdf Bearer acc-2',
+    ]);
+    await expect(api.descargar('/pacientes/p2/bitacora/pdf')).rejects.toMatchObject({
+      estado: 403,
+      codigo: 'rol_insuficiente',
+    });
+    await expect(new Api('/api/v1', f).descargar('/x')).rejects.toMatchObject({ codigo: 'no_autenticado' });
   });
 
   it('sin red da un error propio (no una excepción del navegador)', async () => {
@@ -486,6 +521,112 @@ describe('seguimiento (F1-31)', () => {
       for (const x of ETIQUETAS_CLIENTE) {
         const clave = `calificar.e_${x}` as Parameters<typeof traducir>[1];
         expect(traducir(idioma, clave)).not.toBe(clave);
+      }
+    }
+  });
+
+  const entradas: EntradaBitacora[] = [
+    {
+      id: 'b1',
+      turnoId: 't1',
+      solicitudId: 's1',
+      tipo: 'signos_vitales',
+      datos: { tensionSistolica: 120, tensionDiastolica: 80, temperatura: 36.6, nota: 'Tranquila' },
+      creadoEn: '2026-12-12T13:00:00Z',
+      autor: { id: 'u1', nombre: 'Mayra' },
+    },
+    {
+      id: 'b2',
+      turnoId: 't1',
+      solicitudId: 's1',
+      tipo: 'medicacion',
+      datos: { medicamento: 'Enalapril', dosis: '10 mg', indicadaPor: 'Dra. Pérez', administrada: true },
+      creadoEn: '2026-12-12T14:05:00Z',
+      autor: { id: 'u1', nombre: 'Mayra' },
+    },
+    {
+      id: 'b3',
+      turnoId: 't1',
+      solicitudId: 's1',
+      tipo: 'alimentacion',
+      datos: { comida: 'almuerzo', cantidad: 'casi_todo', liquidosMl: 250 },
+      creadoEn: '2026-12-12T13:30:00Z',
+      autor: { id: 'u1', nombre: 'Mayra' },
+    },
+  ];
+  const aviso = 'Registro de cuidados. enfermera24 no da consejo médico ni prescribe.';
+
+  it('bitácora: aviso siempre visible, lo más reciente arriba y cada campo en palabras', () => {
+    const html = renderToStaticMarkup(<ListaBitacora respuesta={{ aviso, entradas }} idioma="es-CU" t={t} />);
+    expect(html).toContain(aviso);
+    expect(html.indexOf('Medicación (según indicación médica)')).toBeLessThan(html.indexOf('Alimentación'));
+    expect(html.indexOf('Alimentación')).toBeLessThan(html.indexOf('Signos vitales'));
+    for (const trozo of [
+      'Tensión sistólica (mmHg)</dt><dd>120',
+      'Temperatura (°C)</dt><dd>36,6',
+      'Nota</dt><dd>Tranquila',
+      'Indicada por</dt><dd>Dra. Pérez',
+      'Administrada</dt><dd>Sí',
+      'Comida</dt><dd>Almuerzo',
+      'Cantidad</dt><dd>Casi todo',
+      'Líquidos (ml)</dt><dd>250',
+      'Anotó Mayra',
+      '12 dic, 10:05',
+    ]) {
+      expect(html).toContain(trozo);
+    }
+    expect(html).not.toContain('casi_todo');
+    const vacia = renderToStaticMarkup(<ListaBitacora respuesta={{ aviso, entradas: [] }} idioma="es-CU" t={t} />);
+    expect(vacia).toContain(aviso);
+    expect(vacia).toContain('Aún no hay anotaciones en esta solicitud.');
+    const en = (c: Parameters<typeof traducir>[1], v?: Record<string, string | number>) => traducir('en', c, v);
+    const ingles = renderToStaticMarkup(
+      <ListaBitacora respuesta={{ aviso: 'Care log.', entradas }} idioma="en" t={en} />,
+    );
+    for (const trozo of [
+      'Medication (as prescribed)',
+      'Given</dt><dd>Yes',
+      'Temperature (°C)</dt><dd>36.6',
+      'Almost all',
+      'Dec 12, 10:05 AM',
+    ]) {
+      expect(ingles).toContain(trozo);
+    }
+  });
+
+  it('bitácora: botón para abrirla, solo cuando algún turno empezó', () => {
+    const html = renderToStaticMarkup(
+      <BitacoraSolicitud api={sinRed} t={t} idioma="es-CU" pacienteId="p1" solicitudId="s1" error={() => 'error'} />,
+    );
+    expect(html).toContain('Bitácora de cuidados');
+    expect(html).toContain('Ver la bitácora de cuidados');
+    expect(html).not.toContain('Descargar PDF');
+    expect(bitacoraDisponible(['asignado', 'en_curso'])).toBe(true);
+    expect(bitacoraDisponible(['completado'])).toBe(true);
+    expect(bitacoraDisponible(['pendiente', 'asignado', 'confirmado', 'cancelado'])).toBe(false);
+  });
+
+  it('reglas de la bitácora: rutas filtradas por solicitud e idioma, valores y textos para cada plantilla', () => {
+    expect(rutaBitacora('p1', 's1', 'es-CU')).toBe('/pacientes/p1/bitacora?solicitudId=s1&idioma=es');
+    expect(rutaBitacora('p1', 's1', 'en', true)).toBe('/pacientes/p1/bitacora/pdf?solicitudId=s1&idioma=en');
+    expect(nombrePdf('0f1e2d3c-aaaa-bbbb')).toBe('bitacora-0f1e2d3c.pdf');
+    expect(valorLegible('administrada', false, 'es-CU', t)).toBe('No');
+    expect(valorLegible('ayuda', 'parcial', 'es-CU', t)).toBe('Parcial');
+    expect(valorLegible('nota', 'todo', 'es-CU', t)).toBe('todo');
+    expect(valorLegible('glucemia', 98.25, 'es-CU', t)).toBe('98,3');
+    expect(filasEntrada({ datos: { via: 'oral', nota: '', x: null } }, 'es-CU', t)).toEqual([
+      { campo: 'via', etiqueta: 'Vía', valor: 'oral' },
+    ]);
+    for (const idioma of ['es-CU', 'en'] as const) {
+      for (const [prefijo, lista] of [
+        ['t', TIPOS_BITACORA],
+        ['c', CAMPOS_BITACORA],
+        ['v', VALORES_BITACORA],
+      ] as const) {
+        for (const x of lista) {
+          const clave = `bitacora.${prefijo}_${x}` as Parameters<typeof traducir>[1];
+          expect(traducir(idioma, clave)).not.toBe(clave);
+        }
       }
     }
   });
