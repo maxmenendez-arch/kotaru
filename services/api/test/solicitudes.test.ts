@@ -154,6 +154,8 @@ describe.skipIf(!url)('solicitudes con precio cerrado (con Postgres)', () => {
       inicio: manana(),
     });
     expect(r.json()).toMatchObject({ urgente: false, precio: { totalUsd: 54, horasNoche: 12 } });
+    // El resumen enseña la política de cancelación antes de crear la solicitud (F1-30).
+    expect(r.json().politicaCancelacion).toHaveLength(3);
   });
 
   it('crea en borrador con precio, turnos y lugar cifrado; registra la transición', async () => {

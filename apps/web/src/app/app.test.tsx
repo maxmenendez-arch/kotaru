@@ -5,6 +5,8 @@ import { comprobarPresupuesto, type Pieza, primeraCarga } from '../../presupuest
 import { Api, ErrorApi } from './api';
 import { App, DOMINIO_DEMO, Entrar, FormularioPaciente, preferenciasIniciales } from './App';
 import { t as traducir } from '@e24/textos';
+import { MisSolicitudes, PagoVuelta, Pedir } from './Pedir';
+import { pedidoNuevo } from './pedido';
 
 /** Texto casi incompresible: gzip apenas lo reduce, así se puede pasar del presupuesto a propósito. */
 const aleatorio = (kb: number) => randomBytes(kb * 1024).toString('base64');
@@ -116,5 +118,124 @@ describe('pantallas de la web app', () => {
     expect(html.match(/\(obligatorio\)/g)).toHaveLength(3);
     expect(html).toContain(traducir('es-CU', 'cliente.saludCifrada'));
     expect(html).toContain('Está encamada');
+  });
+});
+
+describe('pedir y pagar (F1-30)', () => {
+  const sinRed = new Api('/api/v1', (async () => new Response('{}')) as unknown as typeof fetch);
+  const t = (c: Parameters<typeof traducir>[1], v?: Record<string, string | number>) => traducir('es-CU', c, v);
+  const comun = {
+    api: sinRed,
+    t,
+    idioma: 'es-CU' as const,
+    pacientes: [{ id: 'p1', nombre: 'Caridad' }],
+    error: () => 'error',
+    cerrar: () => undefined,
+    anadirPaciente: () => undefined,
+  };
+  const pedido = () => {
+    const p = pedidoNuevo('p1', Date.parse('2026-12-11T12:00:00Z'));
+    p.servicio = 'cuidados_basicos_enfermeria';
+    p.modalidad = 'visita';
+    p.lugar = { ...p.lugar, calle: 'Calle 23', municipio: 'Plaza de la Revolución' };
+    return p;
+  };
+
+  it('cinco pasos a la vista, con el actual marcado', () => {
+    const html = renderToStaticMarkup(<Pedir {...comun} />);
+    expect(html).toContain('Paso 1 de 5');
+    for (const paso of ['Qué', 'Para quién', 'Cuándo', 'Dónde', 'Revisar y pagar']) expect(html).toContain(paso);
+    expect(html).toContain('aria-current="step"');
+    expect(html).toContain('¿Qué necesita?');
+  });
+
+  it('para quién: las personas cuidadas y «otra persona»', () => {
+    const html = renderToStaticMarkup(<Pedir {...comun} pasoInicial={1} pedidoInicial={pedido()} />);
+    expect(html).toContain('¿Para quién es?');
+    expect(html).toContain('Caridad');
+    expect(html).toContain('Otra persona');
+  });
+
+  it('cuándo: hora de Cuba y duración solo en visitas', () => {
+    const html = renderToStaticMarkup(<Pedir {...comun} pasoInicial={2} pedidoInicial={pedido()} />);
+    expect(html).toContain('hora de Cuba');
+    expect(html).toContain('type="datetime-local"');
+    expect(html).toContain('Duración de la visita');
+    const turno = renderToStaticMarkup(
+      <Pedir {...comun} pasoInicial={2} pedidoInicial={{ ...pedido(), modalidad: 'turno_12' }} />,
+    );
+    expect(turno).not.toContain('Duración de la visita');
+  });
+
+  it('dónde: casa u hospital, municipio de La Habana obligatorio', () => {
+    const html = renderToStaticMarkup(<Pedir {...comun} pasoInicial={3} pedidoInicial={pedido()} />);
+    expect(html).toContain('En la casa');
+    expect(html).toContain('En un hospital');
+    expect(html).toContain('Plaza de la Revolución');
+    expect(html).toContain('solo en La Habana');
+  });
+
+  it('el resumen muestra lo elegido, la tarjeta primero y el aviso de pago simulado', () => {
+    const html = renderToStaticMarkup(<Pedir {...comun} pasoInicial={4} pedidoInicial={pedido()} />);
+    expect(html).toContain('Revisa y confirma');
+    expect(html).toContain('Caridad');
+    expect(html).toContain('Calle 23, Plaza de la Revolución');
+    expect(html).toContain(traducir('es-CU', 'pago.tarjeta'));
+    expect(html).toContain('el pago es simulado');
+    expect(html).toContain('Confirmar y pagar con tarjeta');
+  });
+
+  it('la vuelta del pago no se fía de la URL: espera a la API', () => {
+    const html = renderToStaticMarkup(
+      <PagoVuelta api={sinRed} t={t} pagoId="x" error={() => 'error'} irInicio={() => undefined} />,
+    );
+    expect(html).toContain('Comprobando el pago');
+  });
+
+  it('tus solicitudes enseñan el estado y, si falta el pago con tarjeta, el botón de pagar', () => {
+    const html = renderToStaticMarkup(
+      <MisSolicitudes
+        api={sinRed}
+        t={t}
+        idioma="es-CU"
+        error={() => 'error'}
+        catalogo={[
+          {
+            codigo: 'cuidados_basicos_enfermeria',
+            nombre: 'Cuidados básicos',
+            descripcion: '',
+            modalidades: [],
+            admiteUrgente: true,
+          },
+        ]}
+        solicitudes={[
+          {
+            id: 's1',
+            servicio: 'cuidados_basicos_enfermeria',
+            modalidad: 'turno_12',
+            estado: 'pendiente_pago',
+            precioCentavos: 5400,
+            formaPago: 'tarjeta',
+            paciente: 'Caridad',
+            inicio: '2026-12-12T13:00:00.000Z',
+          },
+          {
+            id: 's2',
+            servicio: 'cuidados_basicos_enfermeria',
+            modalidad: 'visita',
+            estado: 'buscando',
+            precioCentavos: 1800,
+            formaPago: 'efectivo',
+            paciente: 'Caridad',
+            inicio: null,
+          },
+        ]}
+      />,
+    );
+    expect(html).toContain('Cuidados básicos');
+    expect(html).toContain('54,00 USD');
+    expect(html).toContain('Falta el pago');
+    expect(html).toContain('Buscando prestador');
+    expect(html.match(/Pagar ahora/g)).toHaveLength(1);
   });
 });

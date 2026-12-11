@@ -74,3 +74,84 @@
 .app .e24-tarjeta__titulo {
   font-size: 1.25rem;
 }
+
+/* ——— Pedir y pagar (F1-30) ——— */
+.pedir {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.pedir-precio {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 12px;
+  border: 2px solid currentColor;
+  border-radius: 0.5rem;
+  font-size: 1.125rem;
+}
+.pedir-lugar,
+.pedir-pago {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.pedir-lugar legend h2 {
+  margin: 0;
+}
+.pedir-pago legend {
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+.pedir-alternativa {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+.pedir-alternativa label,
+.pedir-pago label {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  min-height: var(--e24-objetivo-tactil);
+  cursor: pointer;
+}
+.pedir-alternativa input,
+.pedir-pago input {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  margin-top: 0.15rem;
+}
+.pedir-resumen {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+.pedir-resumen dt {
+  font-weight: 700;
+}
+.pedir-resumen dd {
+  margin: 0;
+}
+@media (max-width: 420px) {
+  .pedir-resumen {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.125rem;
+  }
+  .pedir-resumen dd {
+    margin-bottom: 0.5rem;
+  }
+}
+.pedir-politica ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.pedir-estado {
+  font-weight: 700;
+}

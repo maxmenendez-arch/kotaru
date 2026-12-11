@@ -3,6 +3,8 @@ import { type ClaveTexto, idiomaPreferido, t as traducir, textoError } from '@e2
 import { Aviso, Boton, Campo, Selector, Tarjeta } from '@e24/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { almacen, Api, ErrorApi, type Sesion } from './api';
+import { pagoDeRuta } from './pedido';
+import { MisSolicitudes, PagoVuelta, Pedir, type Resultado, type ServicioCatalogo, type SolicitudBreve } from './Pedir';
 import './app.css';
 
 /** Dominio de las direcciones de demostración (D-32): el código se ve en pantalla solo con ellas. */
@@ -37,7 +39,12 @@ export function App(props: { api?: Api }) {
   const [api] = useState(() => props.api ?? new Api());
   const [prefs, setPrefs] = useState<Preferencias>(preferenciasIniciales);
   const [dentro, setDentro] = useState(api.conSesion);
+  // Vuelta de la pasarela de pago: /app/pago/<id>. Tras verlo, se vuelve a /app.
+  const [pagoId, setPagoId] = useState(() =>
+    typeof window === 'undefined' ? null : pagoDeRuta(window.location.pathname),
+  );
   const t: T = (clave, vars) => traducir(prefs.idioma, clave, vars);
+  const aError = useCallback((e: unknown) => mensajeError(prefs.idioma, e), [prefs.idioma]);
 
   const cambiar = (p: Partial<Preferencias>) => {
     const nuevas = { ...prefs, ...p };
@@ -54,7 +61,18 @@ export function App(props: { api?: Api }) {
     <main className="pagina app" lang={prefs.idioma}>
       <Aviso tipo="atencion">{t('comun.vistaPrevia')}</Aviso>
       <h1>{marca.nombre}</h1>
-      {dentro ? (
+      {dentro && pagoId ? (
+        <PagoVuelta
+          api={api}
+          t={t}
+          pagoId={pagoId}
+          error={aError}
+          irInicio={() => {
+            window.history.replaceState(null, '', '/app');
+            setPagoId(null);
+          }}
+        />
+      ) : dentro ? (
         <Inicio
           api={api}
           t={t}
@@ -220,7 +238,12 @@ function Inicio({
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [anadiendo, setAnadiendo] = useState(false);
+  const [solicitudes, setSolicitudes] = useState<SolicitudBreve[]>([]);
+  const [catalogo, setCatalogo] = useState<ServicioCatalogo[]>([]);
+  /** undefined: no se está pidiendo; '' o un id: pidiendo (con la persona ya elegida o no). */
+  const [pidiendo, setPidiendo] = useState<string | undefined>(undefined);
 
+  const aError = useCallback((e: unknown) => mensajeError(idioma, e), [idioma]);
   const fallo = useCallback(
     (e: unknown) => {
       if (e instanceof ErrorApi && e.estado === 401) return sesionCaducada();
@@ -231,17 +254,21 @@ function Inicio({
 
   const cargar = useCallback(async () => {
     try {
-      const [p, i] = await Promise.all([
+      const [p, i, s, c] = await Promise.all([
         api.pedir<Paciente[]>('GET', '/pacientes'),
         api.pedir<Invitacion[]>('GET', '/invitaciones'),
+        api.pedir<SolicitudBreve[]>('GET', '/solicitudes'),
+        api.publica<ServicioCatalogo[]>('GET', `/catalogo?idioma=${encodeURIComponent(idioma)}`).catch(() => []),
       ]);
       setPacientes(p);
       setInvitaciones(i);
+      setSolicitudes(s);
+      setCatalogo(c);
       setError(null);
     } catch (e) {
       fallo(e);
     }
-  }, [api, fallo]);
+  }, [api, fallo, idioma]);
 
   useEffect(() => {
     void cargar();
@@ -261,6 +288,28 @@ function Inicio({
       fallo(e);
     }
   };
+
+  if (pidiendo !== undefined)
+    return (
+      <Pedir
+        api={api}
+        t={t}
+        idioma={idioma}
+        pacientes={pacientes ?? []}
+        pacienteInicial={pidiendo || undefined}
+        error={aError}
+        anadirPaciente={() => {
+          setPidiendo(undefined);
+          setAnadiendo(true);
+        }}
+        cerrar={(r?: Resultado) => {
+          setPidiendo(undefined);
+          if (r)
+            setAviso(`${t('pedir.confirmado')} ${t(r.requiereLlamada ? 'pago.efectivoLlamada' : 'pedir.buscando')}`);
+          void cargar();
+        }}
+      />
+    );
 
   return (
     <>
@@ -290,7 +339,7 @@ function Inicio({
       {pacientes === null && !error && <p role="status">{t('comun.cargando')}</p>}
       {pacientes?.length === 0 && !anadiendo && <p>{t('cliente.sinPacientes')}</p>}
       {pacientes?.map((p) => (
-        <TarjetaPaciente key={p.id} p={p} api={api} t={t} fallo={fallo} />
+        <TarjetaPaciente key={p.id} p={p} api={api} t={t} fallo={fallo} pedir={() => setPidiendo(p.id)} />
       ))}
       {anadiendo ? (
         <FormularioPaciente
@@ -310,7 +359,13 @@ function Inicio({
           {t('cliente.anadirPaciente')}
         </Boton>
       )}
-      <Aviso tipo="info">{t('cliente.pedirPronto')}</Aviso>
+      {pacientes && pacientes.length > 0 && (
+        <Boton ancho grande onClick={() => setPidiendo('')}>
+          {t('pedir.boton')}
+        </Boton>
+      )}
+      <h2>{t('pedir.tusSolicitudes')}</h2>
+      <MisSolicitudes api={api} t={t} idioma={idioma} solicitudes={solicitudes} catalogo={catalogo} error={aError} />
       <Boton variante="secundario" ancho onClick={salir}>
         {t('cliente.salir')}
       </Boton>
@@ -318,7 +373,19 @@ function Inicio({
   );
 }
 
-function TarjetaPaciente({ p, api, t, fallo }: { p: Paciente; api: Api; t: T; fallo: (e: unknown) => void }) {
+function TarjetaPaciente({
+  p,
+  api,
+  t,
+  fallo,
+  pedir,
+}: {
+  p: Paciente;
+  api: Api;
+  t: T;
+  fallo: (e: unknown) => void;
+  pedir: () => void;
+}) {
   const [destino, setDestino] = useState('');
   const [invitado, setInvitado] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -344,6 +411,9 @@ function TarjetaPaciente({ p, api, t, fallo }: { p: Paciente; api: Api; t: T; fa
           {t('cliente.anioNacimiento')}: {p.anioNacimiento}
         </p>
       )}
+      <Boton ancho grande onClick={pedir}>
+        {t('pedir.botonPara', { nombre: p.nombre })}
+      </Boton>
       <form onSubmit={invitar} noValidate className="app-familia">
         <h3>{t('cliente.familia')}</h3>
         <p className="app-ayuda">{t('cliente.familiaAyuda')}</p>

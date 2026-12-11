@@ -217,7 +217,13 @@ export class SolicitudesServicio {
       precio.totalCentavos,
     );
     // La tarjeta va siempre primero; el efectivo solo si la regla lo permite, y si no, con su motivo.
-    return { urgente, precio, formasPago: { tarjeta: { disponible: true as const }, efectivo } };
+    // La política de cancelación va con el precio: el resumen la muestra antes de crear nada.
+    return {
+      urgente,
+      precio,
+      formasPago: { tarjeta: { disponible: true as const }, efectivo },
+      politicaCancelacion: await this.configuracion.obtener('cancelacion'),
+    };
   }
 
   /** El cliente acepta el resumen: pasa a pendiente de pago. En efectivo, si ya es cliente conocido, se busca prestador. */
