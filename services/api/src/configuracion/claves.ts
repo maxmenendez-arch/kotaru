@@ -23,6 +23,8 @@ export const ESQUEMAS = {
     exigeTarjeta: z.array(z.string().min(1)),
     clienteNuevoRequiereLlamada: z.boolean(),
     limiteDeudaPrestadorUsd: positivo,
+    monedas: z.array(z.enum(['USD', 'CUP'])).min(1),
+    pierdeTrasIncumplimiento: z.boolean(),
   }),
   asignacion: z.object({
     modoEquidad: z.enum(['igualdad_horas', 'proporcional_disponibilidad']),
@@ -87,7 +89,11 @@ export type ValorConfiguracion<K extends ClaveConfiguracion> = z.infer<(typeof E
 
 export const VALORES_INICIALES: { [K in ClaveConfiguracion]: ValorConfiguracion<K> } = {
   comision: { ...reglasPorDefecto.comision },
-  efectivo: { ...reglasPorDefecto.efectivo, exigeTarjeta: [...reglasPorDefecto.efectivo.exigeTarjeta] },
+  efectivo: {
+    ...reglasPorDefecto.efectivo,
+    exigeTarjeta: [...reglasPorDefecto.efectivo.exigeTarjeta],
+    monedas: [...reglasPorDefecto.efectivo.monedas],
+  },
   asignacion: { ...reglasPorDefecto.asignacion, maxHorasSemana: 60, cicloHoras: 24 },
   operacion: { ...reglasPorDefecto.operacion, recordatoriosHoras: [...reglasPorDefecto.operacion.recordatoriosHoras] },
   cancelacion: reglasPorDefecto.cancelacion.map((t) => ({ ...t })),

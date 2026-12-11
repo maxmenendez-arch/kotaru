@@ -473,7 +473,10 @@ export class AsignacionServicio {
                     AND d.vencimiento IS NOT NULL) AS docs_vencen,
                 (SELECT max(t.asignado_en) FROM turno t WHERE t.prestador_id = p.usuario_id) AS ultima_asignacion,
                 (SELECT max(o.respondida_en) FROM oferta o WHERE o.prestador_id = p.usuario_id AND o.respuesta IN ('rechazada', 'vencida')) AS ultimo_rechazo,
-                false AS incidencia
+                false AS incidencia,
+                -- Deuda de efectivo: solo la del libro contable (F1-20), nunca una columna aparte.
+                (SELECT coalesce(sum(m.importe_centavos), 0) FROM movimiento_contable m
+                  WHERE m.cuenta_id = 'prestador:' || p.usuario_id || ':deuda_efectivo') AS deuda_centavos
            FROM prestador p JOIN usuario u ON u.id = p.usuario_id
           WHERE p.estado = 'aprobado' AND u.estado = 'activo'`,
       )
@@ -501,7 +504,7 @@ export class AsignacionServicio {
         serviciosCompletados: p.servicios_completados,
         enPeriodoPrueba: p.en_periodo_prueba,
         fechaAlta: new Date(p.aprobado_en ?? p.alta).getTime(),
-        deudaEfectivoUsd: Number(p.deuda_efectivo_usd),
+        deudaEfectivoUsd: Math.max(0, Number(p.deuda_centavos)) / 100,
         incidenciaGraveAbierta: p.incidencia,
         bloqueadoPorClientes: (s.prestadores_bloqueados as string[]).includes(p.usuario_id) ? [s.cliente_id] : [],
         disponibilidad: await this.disponibilidad.ventanas(

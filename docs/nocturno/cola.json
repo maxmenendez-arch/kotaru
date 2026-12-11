@@ -367,10 +367,10 @@
         "La opción de efectivo no aparece cuando no aplica y se explica por qué"
       ],
       "depende": ["F1-19", "F1-06"],
-      "estado": "pendiente",
-      "intentos": 0,
+      "estado": "en_curso",
+      "intentos": 1,
       "nota": "",
-      "actualizado": null
+      "actualizado": "2026-12-11T05:11:58.661Z"
     },
     {
       "id": "F1-21",

@@ -86,6 +86,24 @@ export const es = {
     escribeCodigo: 'Escribe el código',
     entrar: 'Entrar',
   },
+  pago: {
+    tarjeta: 'Tarjeta de débito o crédito internacional',
+    efectivo: 'Efectivo al prestador al terminar el servicio',
+    efectivoImporte: 'Pagarás en mano {importe} {moneda}.',
+    efectivoLlamada: 'Como es tu primer servicio, la coordinación te llamará para confirmarlo.',
+    sinEfectivo: {
+      efectivo_desactivado: 'Por ahora solo se puede pagar con tarjeta.',
+      servicio_solo_tarjeta: 'Este servicio solo se paga con tarjeta.',
+      plan_exige_tarjeta: 'Los planes y las membresías se pagan con tarjeta por adelantado.',
+      duracion_excede_efectivo: 'El efectivo solo se admite en servicios de hasta {horas} horas.',
+      importe_excede_efectivo: 'El efectivo solo se admite hasta {importeMaximoUsd} USD por servicio.',
+      efectivo_perdido: 'Tras una cancelación tardía sin pagar o una ausencia, solo se puede pagar con tarjeta.',
+      sin_moneda_efectivo: 'Hoy no se puede pagar en efectivo: falta la tasa del día.',
+    },
+    confirmarEfectivo: '¿Pagaste {importe} {moneda} en efectivo a quien te atendió?',
+    efectivoSi: 'Sí, pagué',
+    efectivoNo: 'No, hay un error',
+  },
   errores: {
     datos_invalidos: 'Revisa los datos marcados.',
     destino_invalido: 'Ese teléfono o email no parece válido.',
@@ -97,6 +115,8 @@ export const es = {
     rol_insuficiente: 'No tienes permiso para hacer esto.',
     reutilizacion_detectada: 'Por seguridad cerramos tu sesión. Vuelve a entrar.',
     renovacion_invalida: 'Tu sesión terminó. Vuelve a entrar.',
+    efectivo_no_permitido: 'Esta solicitud no se puede pagar en efectivo.',
+    moneda_no_admitida: 'Hoy no se admite el efectivo en esa moneda.',
     desconocido: 'Algo salió mal. Inténtalo de nuevo.',
   },
 };

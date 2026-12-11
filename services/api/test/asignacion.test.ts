@@ -7,6 +7,7 @@ import { crearAplicacion } from '../src/aplicacion';
 import { AsignacionServicio } from '../src/asignacion/asignacion.servicio';
 import { leerEntorno } from '../src/config/entorno';
 import { ConfiguracionServicio } from '../src/configuracion/configuracion.servicio';
+import { ContabilidadServicio } from '../src/contabilidad/contabilidad.servicio';
 import { migrar } from '../src/db/migrar';
 import { SesionesServicio } from '../src/identidad/sesiones.servicio';
 import type { Identidad } from '../src/identidad/tokens';
@@ -240,5 +241,44 @@ describe.skipIf(!url)('oferta secuencial, explicación y concurrencia (con Postg
       [turnoId],
     );
     expect(pendientes.rows[0].n).toBe(1);
+  }, 60_000);
+
+  it('efectivo: quien debe comisiones por encima del límite no recibe ofertas en efectivo (lo lee del libro)', async () => {
+    await pool.query(
+      `UPDATE servicio_catalogo SET admite_efectivo = true WHERE codigo = 'cuidados_basicos_enfermeria'`,
+    );
+    const deudoras = (
+      await pool.query<{ usuario_id: string }>('SELECT usuario_id FROM prestador WHERE usuario_id <> $1', [id.odalys])
+    ).rows.map((r) => r.usuario_id);
+    for (const p of deudoras)
+      await app.get(ContabilidadServicio).ajuste({
+        clave: `deuda-${p}`,
+        motivo: 'Deuda de efectivo de prueba',
+        creadoPor: id.coord!,
+        lineas: [
+          { cuenta: ContabilidadServicio.deuda(p), importe: 5000 },
+          { cuenta: 'ajustes', importe: -5000 },
+        ],
+      });
+    const r = await pedir('POST', '/solicitudes', 'ana', {
+      pacienteId,
+      servicio: 'cuidados_basicos_enfermeria',
+      modalidad: 'turno_8',
+      inicio: new Date(instanteHabana(fecha(20), 9)).toISOString(),
+      lugar: {
+        tipo: 'domicilio',
+        direccion: { calle: 'Línea', numero: '502', municipio: 'Plaza de la Revolución', provincia: 'La Habana' },
+      },
+      preferenciaSexo: 'mujer',
+      formaPago: 'efectivo',
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    const sid = r.json().id;
+    await pedir('POST', `/solicitudes/${sid}/confirmar`, 'ana');
+    await pedir('POST', `/solicitudes/${sid}/transicion`, 'coord', { a: 'buscando', motivo: 'Llamada hecha (prueba)' });
+    const turno = (await pool.query<{ id: string }>('SELECT id FROM turno WHERE solicitud_id = $1', [sid])).rows[0]!.id;
+    expect((await ofertaPendiente(turno))?.prestador_id).toBe(id.odalys);
+    const registro = await pool.query('SELECT descartes FROM registro_asignacion WHERE turno_id = $1', [turno]);
+    expect(JSON.stringify(registro.rows)).toContain('deuda_efectivo');
   }, 60_000);
 });

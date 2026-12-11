@@ -43,3 +43,23 @@ describe('textos', () => {
     expect(idiomaPreferido(undefined)).toBe('es-CU');
   });
 });
+
+describe('textos del pago en efectivo', () => {
+  it('explica en una línea cada motivo por el que no hay efectivo, en los dos idiomas', () => {
+    const motivos = [
+      'efectivo_desactivado',
+      'servicio_solo_tarjeta',
+      'plan_exige_tarjeta',
+      'duracion_excede_efectivo',
+      'importe_excede_efectivo',
+      'efectivo_perdido',
+      'sin_moneda_efectivo',
+    ] as const;
+    expect(Object.keys(es.pago.sinEfectivo).sort()).toEqual([...motivos].sort());
+    for (const m of motivos)
+      for (const idioma of ['es-CU', 'en'] as const) expect(t(idioma, `pago.sinEfectivo.${m}`)).not.toContain('\n');
+    expect(t('es-CU', 'pago.sinEfectivo.importe_excede_efectivo', { importeMaximoUsd: 60 })).toBe(
+      'El efectivo solo se admite hasta 60 USD por servicio.',
+    );
+  });
+});

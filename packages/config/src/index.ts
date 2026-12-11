@@ -45,6 +45,10 @@ export const reglasPorDefecto = {
     exigeTarjeta: ['plan_7', 'plan_15', 'plan_30', 'membresia'],
     clienteNuevoRequiereLlamada: true,
     limiteDeudaPrestadorUsd: 50,
+    /** USD o CUP a la tasa del día fijada por el administrador (sin tasa, solo USD). */
+    monedas: ['USD', 'CUP'] as ('USD' | 'CUP')[],
+    /** Pérdida del efectivo tras un no presentado o una cancelación tardía sin pagar. */
+    pierdeTrasIncumplimiento: true,
   },
   asignacion: {
     modoEquidad: 'igualdad_horas' as 'igualdad_horas' | 'proporcional_disponibilidad',

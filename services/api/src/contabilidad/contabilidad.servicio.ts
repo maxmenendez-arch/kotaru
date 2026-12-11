@@ -217,15 +217,20 @@ export class ContabilidadServicio {
   /** Ajuste manual con motivo (lo hace finanzas y queda auditado por quien lo crea). */
   ajuste(o: { clave: string; motivo: string; creadoPor: string; lineas: Linea[] }, db?: Db) {
     if (o.motivo.trim().length < 5) throw new BadRequestException({ error: 'motivo_obligatorio' });
-    return this.enTransaccion(db, (c) =>
-      this.asentar(c, {
+    return this.enTransaccion(db, async (c) => {
+      // Un ajuste puede ser el primer movimiento de un prestador: sus cuentas se crean antes.
+      for (const l of o.lineas) {
+        const m = /^prestador:([0-9a-f-]{36}):(por_pagar|deuda_efectivo)$/.exec(l.cuenta);
+        if (m) await this.cuentasPrestador(c, m[1]!);
+      }
+      return this.asentar(c, {
         tipo: 'ajuste',
         clave: `ajuste:${o.clave}`,
         descripcion: o.motivo.trim(),
         creadoPor: o.creadoPor,
         lineas: o.lineas,
-      }),
-    );
+      });
+    });
   }
 
   async saldoPrestador(prestadorId: string, ahora = Date.now(), db: Db = this.pool): Promise<SaldoPrestador> {

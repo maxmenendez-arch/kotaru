@@ -83,6 +83,24 @@ export const en: Textos = {
     escribeCodigo: 'Enter the code',
     entrar: 'Sign in',
   },
+  pago: {
+    tarjeta: 'International debit or credit card',
+    efectivo: 'Cash to the caregiver when the service ends',
+    efectivoImporte: 'You will pay {importe} {moneda} in hand.',
+    efectivoLlamada: 'Since this is your first service, our coordinators will call you to confirm it.',
+    sinEfectivo: {
+      efectivo_desactivado: 'For now, payment is by card only.',
+      servicio_solo_tarjeta: 'This service can only be paid by card.',
+      plan_exige_tarjeta: 'Plans and memberships are paid by card in advance.',
+      duracion_excede_efectivo: 'Cash is only accepted for services of up to {horas} hours.',
+      importe_excede_efectivo: 'Cash is only accepted up to {importeMaximoUsd} USD per service.',
+      efectivo_perdido: 'After an unpaid late cancellation or a no-show, payment is by card only.',
+      sin_moneda_efectivo: "Cash isn't available today: the daily exchange rate hasn't been set.",
+    },
+    confirmarEfectivo: 'Did you pay {importe} {moneda} in cash to your caregiver?',
+    efectivoSi: 'Yes, I paid',
+    efectivoNo: "No, there's a mistake",
+  },
   errores: {
     datos_invalidos: 'Please check the highlighted fields.',
     destino_invalido: 'That phone or email does not look valid.',
@@ -94,6 +112,8 @@ export const en: Textos = {
     rol_insuficiente: 'You are not allowed to do this.',
     reutilizacion_detectada: 'For your security we closed your session. Please sign in again.',
     renovacion_invalida: 'Your session ended. Please sign in again.',
+    efectivo_no_permitido: "This request can't be paid in cash.",
+    moneda_no_admitida: "Cash in that currency isn't accepted today.",
     desconocido: 'Something went wrong. Please try again.',
   },
 };

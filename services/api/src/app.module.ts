@@ -40,6 +40,8 @@ import { PROVEEDOR_PAGO } from './pagos/proveedor';
 import { ProveedorPagoSimulado } from './pagos/simulado';
 import { ProveedorPagoTropiPay } from './pagos/tropipay';
 import { DiagnosticoController } from './diagnostico/diagnostico.controller';
+import { EfectivoController } from './efectivo/efectivo.controller';
+import { EfectivoServicio } from './efectivo/efectivo.servicio';
 import { DiagnosticoServicio } from './diagnostico/diagnostico.servicio';
 import { SolicitudesController } from './solicitudes/solicitudes.controller';
 import { SolicitudesServicio } from './solicitudes/solicitudes.servicio';
@@ -121,6 +123,7 @@ export class AppModule {
       DiagnosticoServicio,
       PagosServicio,
       ContabilidadServicio,
+      EfectivoServicio,
     ];
     return {
       module: AppModule,
@@ -136,6 +139,7 @@ export class AppModule {
         VerificacionController,
         DocumentosController,
         SolicitudesController,
+        EfectivoController,
         DiagnosticoController,
         PagosController,
         OfertasController,

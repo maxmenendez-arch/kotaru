@@ -3,6 +3,7 @@ import { festivosCuba } from './festivos';
 import type { ReglasPrecio } from './precio';
 
 export * from './precio';
+export * from './efectivo';
 export { festivosCuba } from './festivos';
 
 /**

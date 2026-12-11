@@ -1,6 +1,12 @@
 import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { lugarServicio } from '@e24/esquemas';
-import { type Intervalo, calcularCancelacion, calcularPrecio } from '@e24/precios';
+import {
+  type Intervalo,
+  type OpcionEfectivo,
+  calcularCancelacion,
+  calcularPrecio,
+  evaluarEfectivo,
+} from '@e24/precios';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { CatalogoServicio } from '../catalogo/catalogo.servicio';
@@ -132,8 +138,15 @@ export class SolicitudesServicio {
     );
 
     if (d.formaPago === 'efectivo') {
-      const motivo = await this.motivoSinEfectivo(d, servicio.admiteEfectivo, turnos, precio.totalUsd);
-      if (motivo) throw new UnprocessableEntityException({ error: 'efectivo_no_permitido', motivo });
+      const efectivo = await this.opcionEfectivo(
+        yo,
+        d.modalidad,
+        servicio.admiteEfectivo,
+        turnos,
+        precio.totalCentavos,
+      );
+      if (!efectivo.disponible)
+        throw new UnprocessableEntityException({ error: 'efectivo_no_permitido', motivo: efectivo.motivo });
     }
 
     return this.enTransaccion(async (c) => {
@@ -184,20 +197,27 @@ export class SolicitudesServicio {
   }
 
   /** Precio al instante, sin crear nada (para la pantalla de solicitud). */
-  async cotizar(d: z.infer<typeof cotizacion>, ahora = Date.now()) {
+  async cotizar(d: z.infer<typeof cotizacion>, ahora = Date.now(), yo: Identidad | null = null) {
     const turnos = turnosDe({ ...d, duracionHoras: d.duracionHoras ?? 1 });
     const precios = await this.configuracion.obtener('precios');
     const tasa = await this.configuracion.obtener('moneda.tasa_cup');
     const urgente = (turnos[0]!.inicio - ahora) / HORA < precios.horasParaUrgente;
     const plan = d.modalidad.startsWith('plan_') ? (d.modalidad as 'plan_7' | 'plan_15' | 'plan_30') : null;
     if (!precios.tarifas[d.servicio]) throw new NotFoundException({ error: 'servicio_desconocido' });
-    return {
-      urgente,
-      precio: calcularPrecio(
-        { servicio: d.servicio, turnos, urgente, plan, membresia: false, tasaCup: tasa.cupPorUsd },
-        precios,
-      ),
-    };
+    const precio = calcularPrecio(
+      { servicio: d.servicio, turnos, urgente, plan, membresia: false, tasaCup: tasa.cupPorUsd },
+      precios,
+    );
+    const servicio = await this.catalogo.obtener(d.servicio).catch(() => null);
+    const efectivo = await this.opcionEfectivo(
+      yo,
+      d.modalidad,
+      servicio?.admiteEfectivo ?? false,
+      turnos,
+      precio.totalCentavos,
+    );
+    // La tarjeta va siempre primero; el efectivo solo si la regla lo permite, y si no, con su motivo.
+    return { urgente, precio, formasPago: { tarjeta: { disponible: true as const }, efectivo } };
   }
 
   /** El cliente acepta el resumen: pasa a pendiente de pago. En efectivo, si ya es cliente conocido, se busca prestador. */
@@ -324,20 +344,46 @@ export class SolicitudesServicio {
     };
   }
 
-  private async motivoSinEfectivo(
-    d: NuevaSolicitud,
+  /**
+   * Reglas del efectivo (configurables, F1-20). Sin sesión no se sabe si el cliente es nuevo ni
+   * si perdió el efectivo; con sesión se comprueba: nunca completó un servicio (requiere llamada)
+   * o tuvo una cancelación tardía en efectivo, con cargo que no pagó (pierde el efectivo, D-35).
+   */
+  async opcionEfectivo(
+    yo: Identidad | null,
+    modalidad: string,
     admite: boolean,
     turnos: Intervalo[],
-    totalUsd: number,
-  ): Promise<string | null> {
-    if (!(await this.configuracion.obtener('flag.efectivo'))) return 'efectivo_desactivado';
-    if (!admite) return 'servicio_solo_tarjeta';
-    const reglas = await this.configuracion.obtener('efectivo');
-    if (reglas.exigeTarjeta.includes(d.modalidad)) return 'plan_exige_tarjeta';
-    const horas = turnos.reduce((s, t) => s + (t.fin - t.inicio) / HORA, 0);
-    if (horas > reglas.duracionMaximaHoras) return 'duracion_excede_efectivo';
-    if (totalUsd > reglas.importeMaximoUsd) return 'importe_excede_efectivo';
-    return null;
+    totalCentavos: number,
+  ): Promise<OpcionEfectivo> {
+    const [flag, reglas, tasa] = await Promise.all([
+      this.configuracion.obtener('flag.efectivo'),
+      this.configuracion.obtener('efectivo'),
+      this.configuracion.obtener('moneda.tasa_cup'),
+    ]);
+    let clienteNuevo: boolean | null = null;
+    let incumplimiento = false;
+    if (yo) {
+      const { rows } = await this.pool.query<{ completadas: number; incumplimientos: number }>(
+        `SELECT count(*) FILTER (WHERE estado IN ('completada', 'calificada'))::int AS completadas,
+                count(*) FILTER (WHERE forma_pago = 'efectivo' AND estado = 'cancelada_cliente'
+                                   AND coalesce((cancelacion->>'cargoCentavos')::int, 0) > 0)::int AS incumplimientos
+           FROM solicitud WHERE cliente_id = $1`,
+        [yo.usuarioId],
+      );
+      clienteNuevo = rows[0]!.completadas === 0;
+      incumplimiento = rows[0]!.incumplimientos > 0;
+    }
+    return evaluarEfectivo(reglas, {
+      flagEfectivo: flag,
+      servicioAdmiteEfectivo: admite,
+      modalidad,
+      horas: turnos.reduce((s, t) => s + (t.fin - t.inicio) / HORA, 0),
+      totalCentavos,
+      tasaCup: tasa.cupPorUsd,
+      clienteNuevo,
+      incumplimiento,
+    });
   }
 
   private async fila(id: string) {

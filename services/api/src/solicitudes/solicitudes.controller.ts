@@ -26,6 +26,14 @@ export class SolicitudesController {
     return this.solicitudes.cotizar(validar(cotizacion, cuerpo));
   }
 
+  /** Igual que cotizar, con las reglas de efectivo de este cliente (nuevo, pérdida del efectivo). */
+  @Post('formas-pago')
+  @HttpCode(200)
+  @Roles('cliente')
+  formasPago(@Yo() yo: Identidad, @Body() cuerpo: unknown) {
+    return this.solicitudes.cotizar(validar(cotizacion, cuerpo), Date.now(), yo);
+  }
+
   /** Crea la solicitud en borrador con precio cerrado y política de cancelación. */
   @Post()
   @Roles('cliente')
