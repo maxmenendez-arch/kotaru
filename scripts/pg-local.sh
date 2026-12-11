@@ -5,7 +5,7 @@ set -eu
 BIN=$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)
 [ -n "$BIN" ] || { echo "echo 'No hay binarios de Postgres en esta máquina' >&2"; exit 1; }
 DIR="$(cd "$(dirname "$0")/.." && pwd)/.pg-local"
-PUERTO=54329
+PUERTO=${E24_PG_PUERTO:-54329}
 if [ ! -f "$DIR/PG_VERSION" ]; then
   mkdir -p "$DIR"
   if [ "$(id -u)" = "0" ]; then chown postgres "$DIR" 2>/dev/null || true; fi
