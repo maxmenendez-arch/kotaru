@@ -21,3 +21,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-11 04:24  | 20261211-0816-e54e0b8 | e54e0b8 | F1-35 (app del prestador 1: `GET /prestadores/yo/agenda` en la API)                         | sí   |
 | 2026-12-11 04:51  | 20261211-0844-642c90f | 642c90f | F1-21 (cancelaciones con reembolso y compensación; reembolsos con doble aprobación)         | sí   |
 | 2026-12-11 05:29  | 20261211-0921-ffe6cfe | ffe6cfe | F1-22 (conciliación diaria con alertas, liquidación semanal, comprobante y certificado PDF) | sí   |
+| 2026-12-11 05:48  | 20261211-0945-5be3fc0 | 5be3fc0 | F1-23 (notificaciones por dos canales: outbox, reintentos, plantillas es/en y métricas)     | sí   |
