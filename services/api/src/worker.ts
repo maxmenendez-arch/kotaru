@@ -6,6 +6,7 @@ import { Redis } from 'ioredis';
 import { Pool } from 'pg';
 import { AppModule } from './app.module';
 import { AsignacionServicio } from './asignacion/asignacion.servicio';
+import { SustitucionServicio } from './sustitucion/sustitucion.servicio';
 import { ConciliacionServicio, ayerHabana } from './conciliacion/conciliacion.servicio';
 import { leerEntorno } from './config/entorno';
 import { NotificacionesServicio } from './notificaciones/notificaciones.servicio';
@@ -27,6 +28,7 @@ async function arrancar(): Promise<void> {
     logger: ['warn', 'error'],
   });
   const asignacion = app.get(AsignacionServicio);
+  const sustitucion = app.get(SustitucionServicio);
   const conciliacion = app.get(ConciliacionServicio);
   const notificaciones = app.get(NotificacionesServicio);
 
@@ -45,6 +47,10 @@ async function arrancar(): Promise<void> {
       if (trabajo.name === 'latido')
         await conexion.set('e24:worker:ultimo_latido', new Date().toISOString(), 'EX', 300);
       if (trabajo.name === 'asignacion') {
+        // Primero confirmación previa y sustituciones (F1-24): un turno sustituido se ofrece en la misma vuelta.
+        const p = await sustitucion.procesar();
+        if (p.recordatorios || p.autoconfirmados || p.sustituidos)
+          console.log(`confirmación previa: ${JSON.stringify(p)}`);
         const r = await asignacion.procesar();
         if (r.vencidas || r.ofrecidas || r.escaladas) console.log(`asignación: ${JSON.stringify(r)}`);
       }

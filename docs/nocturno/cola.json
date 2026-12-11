@@ -415,10 +415,10 @@
       "objetivo": "Recordatorios 24 h y 3 h, confirmación obligatoria; sin confirmación o con no presentado, sustitución automática con el motor en modo urgente; compensación al cliente y penalización registrada.",
       "aceptacion": ["Flujo completo de sustitución probado"],
       "depende": ["F1-15", "F1-23"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Recordatorios 24/3 h, confirmación obligatoria, sustitución urgente (sin confirmación, no presentado, cancelación del prestador) con compensación y penalización; D-45",
+      "actualizado": "2026-12-11T10:18:17.608Z"
     },
     {
       "id": "F1-25",

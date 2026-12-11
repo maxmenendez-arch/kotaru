@@ -15,10 +15,17 @@ import { type Canal, type Notificador, enmascarar } from './notificador';
  * El registro de entregas (creado_en → enviado_en) mide el objetivo de < 2 min.
  */
 
-export type EventoAviso = 'asignacion' | 'cambio' | 'cancelacion' | 'emergencia' | 'aviso';
+export type EventoAviso = 'asignacion' | 'cambio' | 'cancelacion' | 'emergencia' | 'recordatorio' | 'aviso';
 export type PlantillaAviso = Extract<keyof typeof es.avisos, string>;
 
-export const EVENTOS_CRITICOS: readonly EventoAviso[] = ['asignacion', 'cambio', 'cancelacion', 'emergencia'];
+/** `recordatorio` = el que pide confirmar el turno (F1-24): sin confirmación hay sustitución y penalización. */
+export const EVENTOS_CRITICOS: readonly EventoAviso[] = [
+  'asignacion',
+  'cambio',
+  'cancelacion',
+  'emergencia',
+  'recordatorio',
+];
 
 export function canalesDe(evento: EventoAviso): Canal[] {
   return EVENTOS_CRITICOS.includes(evento) ? ['push', 'sms'] : ['push'];

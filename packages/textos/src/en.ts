@@ -298,6 +298,11 @@ export const en: Textos = {
     idioma: 'Español',
   },
   avisos: {
+    recordatorioConfirmar:
+      '{marca}: you have a shift on {fecha} in {municipio}. Confirm it in the app before {limite} or it will go to someone else.',
+    recordatorioTurno: '{marca}: your shift on {fecha} in {municipio} starts soon. Thanks for confirming.',
+    sustitucionCliente: '{marca}: we are finding someone else for the service on {fecha}. We will send you their name.',
+    sustitucionPrestador: '{marca}: the shift on {fecha} has gone to someone else. Details in the app.',
     asignacionCliente: '{marca}: {prestador} will provide the service on {fecha}. Details in the app.',
     asignacionPrestador: '{marca}: you have a shift on {fecha} in {municipio}. Details in the app.',
     cambio: '{marca}: the service on {fecha} has changed. Check the app.',

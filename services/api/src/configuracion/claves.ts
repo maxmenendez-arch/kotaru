@@ -79,6 +79,20 @@ export const ESQUEMAS = {
   }),
   /** Reembolsos manuales: por encima de este importe hace falta una segunda persona (D-42). */
   reembolsos: z.object({ umbralDobleAprobacionUsd: z.number().min(0).max(10_000) }),
+  /** Sustituciones (F1-24, D-45): compensación al cliente por causa (fracción del precio del turno) y puntos de penalización. */
+  sustitucion: z.object({
+    compensacionCliente: z.object({
+      no_presentado: fraccion,
+      sin_confirmacion: fraccion,
+      cancelacion_prestador: fraccion,
+    }),
+    puntosPenalizacion: z.object({
+      no_presentado: z.number().int().min(1).max(100),
+      sin_confirmacion: z.number().int().min(1).max(100),
+      cancelacion_prestador: z.number().int().min(1).max(100),
+    }),
+    margenConfirmacionMin: z.number().int().min(0).max(720),
+  }),
   /** La tasa la fija el administrador; nunca se toma de fuentes informales (D-09). Null = no se muestra el CUP. */
   'moneda.tasa_cup': z.object({ cupPorUsd: positivo.nullable() }),
   'flag.efectivo': z.boolean(),
@@ -101,6 +115,12 @@ export const VALORES_INICIALES: { [K in ClaveConfiguracion]: ValorConfiguracion<
   cancelacion: reglasPorDefecto.cancelacion.map((t) => ({ ...t })),
   precios: { ...reglasPrecioIniciales(), fraccionCompensacionPrestador: 0.5, horasParaUrgente: 6 },
   reembolsos: { umbralDobleAprobacionUsd: 30 },
+  // MARCADOR (D-45): compensación y puntos pendientes de decisión del cliente; se cambian desde el panel.
+  sustitucion: {
+    compensacionCliente: { no_presentado: 0.2, sin_confirmacion: 0.1, cancelacion_prestador: 0.1 },
+    puntosPenalizacion: { no_presentado: 3, sin_confirmacion: 1, cancelacion_prestador: 2 },
+    margenConfirmacionMin: 30,
+  },
   'moneda.tasa_cup': { cupPorUsd: null },
   'flag.efectivo': true,
   'flag.idioma_en': true,

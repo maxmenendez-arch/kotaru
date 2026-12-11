@@ -302,6 +302,11 @@ export const es = {
     idioma: 'English',
   },
   avisos: {
+    recordatorioConfirmar:
+      '{marca}: tiene un turno el {fecha} en {municipio}. Confírmelo en la app antes de las {limite}; si no, pasará a otra persona.',
+    recordatorioTurno: '{marca}: su turno del {fecha} en {municipio} empieza pronto. Gracias por confirmar.',
+    sustitucionCliente: '{marca}: buscamos otra persona para el servicio del {fecha}. Le avisaremos con su nombre.',
+    sustitucionPrestador: '{marca}: el turno del {fecha} pasó a otra persona. Detalles en la app.',
     asignacionCliente: '{marca}: {prestador} atenderá el servicio del {fecha}. Detalles en la app.',
     asignacionPrestador: '{marca}: tiene un turno asignado el {fecha} en {municipio}. Detalles en la app.',
     cambio: '{marca}: cambió el servicio del {fecha}. Revise la app.',

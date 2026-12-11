@@ -34,6 +34,8 @@ interface Turno {
   fin: Date;
   prestador_id: string | null;
   escalado_en: Date | null;
+  /** Con sustitución abierta (F1-24) el motor corre en modo urgente, también si el turno ya empezó. */
+  sustitucion_desde: Date | null;
 }
 
 /**
@@ -94,6 +96,14 @@ export class AsignacionServicio {
       });
   }
 
+  /** Cierra la sustitución abierta del turno, si la hay, con quien lo cubre (F1-24). */
+  private async cubrirSustitucion(c: PoolClient, turnoId: string, prestadorId: string, ahora: number) {
+    await c.query(
+      `UPDATE sustitucion SET prestador_entrante = $2, cubierta_en = $3 WHERE turno_id = $1 AND cubierta_en IS NULL`,
+      [turnoId, prestadorId, new Date(ahora)],
+    );
+  }
+
   /** Lo que corre el worker cada minuto: vence ofertas y ofrece los turnos que esperan. */
   async procesar(ahora = Date.now()): Promise<{ vencidas: number; ofrecidas: number; escaladas: number }> {
     const vencidas = await this.vencerOfertas(ahora);
@@ -109,7 +119,8 @@ export class AsignacionServicio {
     const { rows } = await this.pool.query<{ id: string }>(
       `SELECT t.id FROM turno t JOIN solicitud s ON s.id = t.solicitud_id
         WHERE s.estado IN ('buscando', 'ofertada', 'asignada', 'confirmada') AND t.estado = 'pendiente'
-          AND t.prestador_id IS NULL AND t.escalado_en IS NULL AND t.inicio > $1
+          AND t.prestador_id IS NULL AND t.escalado_en IS NULL
+          AND (t.inicio > $1 OR (t.sustitucion_desde IS NOT NULL AND t.fin > $1))
           AND ($2::uuid IS NULL OR s.id = $2)
           AND NOT EXISTS (SELECT 1 FROM oferta o WHERE o.turno_id = t.id AND o.respuesta IS NULL)
           AND (s.modalidad NOT LIKE 'plan\\_%' OR NOT EXISTS (
@@ -148,14 +159,31 @@ export class AsignacionServicio {
         await c.query('COMMIT');
         return { resultado: 'nada' };
       }
-      const previas = await c.query<{ prestador_id: string }>('SELECT prestador_id FROM oferta WHERE turno_id = $1', [
-        turnoId,
+      const previas = await c.query<{ prestador_id: string; enviada_en: Date }>(
+        'SELECT prestador_id, enviada_en FROM oferta WHERE turno_id = $1',
+        [turnoId],
+      );
+      // Quien ya tuvo este turno y falló (sustitución) no vuelve a recibirlo, aunque no tuviera oferta.
+      const salientes = await c.query<{ prestador_saliente: string }>(
+        'SELECT prestador_saliente FROM sustitucion WHERE turno_id = $1',
+        [turnoId],
+      );
+      const yaOfrecidos = new Set([
+        ...previas.rows.map((r) => r.prestador_id),
+        ...salientes.rows.map((r) => r.prestador_saliente),
       ]);
-      const yaOfrecidos = new Set(previas.rows.map((r) => r.prestador_id));
+      // En una sustitución cuentan solo las ofertas desde que empezó y no aplica «faltan menos de 2 h»:
+      // el motor corre en modo urgente hasta que alguien acepta o se agotan las ofertas (D-45).
+      const sustitucion = turno.sustitucion_desde;
+      const ofertasCiclo = sustitucion
+        ? previas.rows.filter((r) => r.enviada_en.getTime() >= sustitucion.getTime()).length
+        : previas.rows.length;
       const faltanHoras = (turno.inicio.getTime() - ahora) / HORA;
-      if (yaOfrecidos.size >= reglas.maxOfertas || faltanHoras < reglas.escalarSiFaltanHoras) {
+      if (ofertasCiclo >= reglas.maxOfertas || (!sustitucion && faltanHoras < reglas.escalarSiFaltanHoras)) {
         const motivo =
-          yaOfrecidos.size >= reglas.maxOfertas ? `${yaOfrecidos.size} ofertas sin éxito` : 'faltan menos de 2 h';
+          ofertasCiclo >= reglas.maxOfertas
+            ? `${ofertasCiclo} ofertas sin éxito${sustitucion ? ' (sustitución)' : ''}`
+            : 'faltan menos de 2 h';
         await c.query('UPDATE turno SET escalado_en = now(), motivo_escalado = $2 WHERE id = $1', [turnoId, motivo]);
         await c.query('COMMIT');
         return { resultado: 'escalada' };
@@ -203,7 +231,7 @@ export class AsignacionServicio {
           turnoId,
           siguiente.prestadorId,
           registro.rows[0]!.id,
-          yaOfrecidos.size + 1,
+          previas.rows.length + 1,
           new Date(ahora),
           new Date(ahora + minutos * 60_000),
         ],
@@ -218,7 +246,7 @@ export class AsignacionServicio {
           'ofertada',
           'sistema',
           null,
-          `oferta ${yaOfrecidos.size + 1}`,
+          `oferta ${previas.rows.length + 1}`,
         );
       }
       await c.query('COMMIT');
@@ -284,11 +312,11 @@ export class AsignacionServicio {
         ofertaId,
         new Date(ahora),
       ]);
-      await c.query(`UPDATE turno SET prestador_id = $2, estado = 'asignado', asignado_en = $3 WHERE id = $1`, [
-        turno.id,
-        yo.usuarioId,
-        new Date(ahora),
-      ]);
+      await c.query(
+        `UPDATE turno SET prestador_id = $2, estado = 'asignado', asignado_en = $3, sustitucion_desde = NULL WHERE id = $1`,
+        [turno.id, yo.usuarioId, new Date(ahora)],
+      );
+      await this.cubrirSustitucion(c, turno.id, yo.usuarioId, ahora);
       await this.avisarAsignacion(c, turno.id, yo.usuarioId, false);
       const s = await c.query<{ estado: string; modalidad: string }>(
         'SELECT estado, modalidad FROM solicitud WHERE id = $1',
@@ -395,9 +423,11 @@ export class AsignacionServicio {
         [turnoId, new Date(ahora)],
       );
       await c.query(
-        `UPDATE turno SET prestador_id = $2, estado = 'asignado', asignado_en = $3, asignacion_manual = true, escalado_en = NULL WHERE id = $1`,
+        `UPDATE turno SET prestador_id = $2, estado = 'asignado', asignado_en = $3, asignacion_manual = true, escalado_en = NULL,
+                sustitucion_desde = NULL WHERE id = $1`,
         [turnoId, prestadorId, new Date(ahora)],
       );
+      await this.cubrirSustitucion(c, turnoId, prestadorId, ahora);
       await this.avisarAsignacion(c, turnoId, prestadorId, true);
       const s = await c.query<{ estado: string }>('SELECT estado FROM solicitud WHERE id = $1', [turno.solicitud_id]);
       if (['buscando', 'ofertada'].includes(s.rows[0]!.estado)) {
@@ -498,7 +528,7 @@ export class AsignacionServicio {
   private async turno(c: PoolClient, id: string, bloquear: boolean): Promise<Turno> {
     if (!z.uuid().safeParse(id).success) throw new NotFoundException({ error: 'turno_no_encontrado' });
     const { rows } = await c.query<Turno>(
-      `SELECT id, solicitud_id, inicio, fin, prestador_id, escalado_en FROM turno WHERE id = $1 ${bloquear ? 'FOR UPDATE' : ''}`,
+      `SELECT id, solicitud_id, inicio, fin, prestador_id, escalado_en, sustitucion_desde FROM turno WHERE id = $1 ${bloquear ? 'FOR UPDATE' : ''}`,
       [id],
     );
     if (!rows[0]) throw new NotFoundException({ error: 'turno_no_encontrado' });
@@ -601,7 +631,7 @@ export class AsignacionServicio {
         // Continuidad en planes: quien ya tiene un turno del plan va primero; si no, el favorito del cliente.
         favoritoId: s.continuidad ?? s.favorito_id,
         excluidos: s.prestadores_bloqueados,
-        urgente: s.urgente,
+        urgente: s.urgente || turno.sustitucion_desde !== null,
         efectivo: s.forma_pago === 'efectivo',
       },
     };
