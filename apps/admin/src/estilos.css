@@ -23,12 +23,15 @@ h1 {
   font-size: 1.75rem;
 }
 dl {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.25rem 1rem;
   background: #fff;
   padding: 1rem;
   border-radius: 0.5rem;
+}
+.fila {
+  display: grid;
+  grid-template-columns: 10rem 1fr;
+  gap: 1rem;
+  padding: 0.2rem 0;
 }
 dt {
   font-weight: 600;

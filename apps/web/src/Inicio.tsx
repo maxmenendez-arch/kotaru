@@ -1,4 +1,7 @@
+import { idiomaPreferido, t } from '@e24/textos';
 import { marca } from '@e24/config';
+
+const idioma = idiomaPreferido(typeof navigator === 'undefined' ? undefined : navigator.languages);
 
 /**
  * Vista previa privada. Los textos públicos definitivos (servicios, precios, garantías) se
@@ -8,32 +11,26 @@ import { marca } from '@e24/config';
 export function Inicio({ ruta }: { ruta: string }) {
   const enApp = ruta.startsWith('/app');
   return (
-    <main className="pagina">
+    <main className="pagina" lang={idioma}>
       <p className="aviso" role="note">
-        Vista previa privada · en construcción
+        {t(idioma, 'comun.vistaPrevia')}
       </p>
       <h1>{marca.nombre}</h1>
       {enApp ? (
         <section>
-          <h2>Web app de cliente</h2>
-          <p>Aquí podrás pedir una enfermera, un enfermero o un cuidador para tu familiar en menos de 3 minutos.</p>
-          <p>Esta parte se está construyendo.</p>
+          <h2>{t(idioma, 'app.titulo')}</h2>
+          <p>{t(idioma, 'app.descripcion')}</p>
+          <p>{t(idioma, 'comun.enConstruccion')}</p>
         </section>
       ) : (
         <section>
-          <p className="entrada">
-            Cuidados básicos de enfermería y cuidado de personas en Cuba, con prestadores verificados, asignación justa
-            y una bitácora del cuidado para toda la familia.
-          </p>
+          <p className="entrada">{t(idioma, 'sitio.entrada')}</p>
           <a className="boton" href="/app">
-            Entrar a la web app
+            {t(idioma, 'sitio.entrarApp')}
           </a>
         </section>
       )}
-      <footer>
-        {marca.nombre} es una plataforma de {marca.empresa}. No da consejo médico ni sustituye a los servicios de
-        emergencia.
-      </footer>
+      <footer>{t(idioma, 'sitio.pie')}</footer>
     </main>
   );
 }

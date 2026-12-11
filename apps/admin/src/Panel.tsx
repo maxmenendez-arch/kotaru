@@ -1,4 +1,4 @@
-import { marca } from '@e24/config';
+import { idiomaPreferido, t } from '@e24/textos';
 import { useEffect, useState } from 'react';
 
 interface Salud {
@@ -9,7 +9,9 @@ interface Salud {
   redis: string;
 }
 
-/** Panel de operaciones. Acceso restringido con 2FA (pendiente: trabajo F1-02 de la cola). */
+const idioma = idiomaPreferido(typeof navigator === 'undefined' ? undefined : navigator.languages);
+
+/** Panel de operaciones. Acceso restringido con 2FA (pendiente: trabajo F1-03 de la cola). */
 export function Panel() {
   const [salud, setSalud] = useState<Salud | null>(null);
   const [error, setError] = useState(false);
@@ -21,26 +23,30 @@ export function Panel() {
       .catch(() => setError(true));
   }, []);
 
+  const filas: Array<[string, string | undefined]> = [
+    [t(idioma, 'panel.estado'), salud?.estado],
+    [t(idioma, 'panel.version'), salud?.version],
+    [t(idioma, 'panel.entorno'), salud?.entorno],
+    [t(idioma, 'panel.baseDeDatos'), salud?.baseDeDatos],
+    [t(idioma, 'panel.redis'), salud?.redis],
+  ];
+
   return (
-    <main className="pagina">
-      <h1>Panel de operaciones · {marca.nombre}</h1>
-      <p>Coordinación, verificación de prestadores, soporte, finanzas y configuración. En construcción.</p>
+    <main className="pagina" lang={idioma}>
+      <h1>{t(idioma, 'panel.titulo')}</h1>
+      <p>{t(idioma, 'panel.descripcion')}</p>
       <section aria-live="polite">
-        <h2>Estado del sistema</h2>
-        {error && <p>No pude consultar la API.</p>}
-        {!salud && !error && <p>Consultando…</p>}
+        <h2>{t(idioma, 'panel.estadoSistema')}</h2>
+        {error && <p>{t(idioma, 'panel.sinApi')}</p>}
+        {!salud && !error && <p>{t(idioma, 'comun.cargando')}</p>}
         {salud && (
           <dl>
-            <dt>Estado</dt>
-            <dd>{salud.estado}</dd>
-            <dt>Versión</dt>
-            <dd>{salud.version}</dd>
-            <dt>Entorno</dt>
-            <dd>{salud.entorno}</dd>
-            <dt>Base de datos</dt>
-            <dd>{salud.baseDeDatos}</dd>
-            <dt>Redis</dt>
-            <dd>{salud.redis}</dd>
+            {filas.map(([nombre, valor]) => (
+              <div key={nombre} className="fila">
+                <dt>{nombre}</dt>
+                <dd>{valor}</dd>
+              </div>
+            ))}
           </dl>
         )}
       </section>

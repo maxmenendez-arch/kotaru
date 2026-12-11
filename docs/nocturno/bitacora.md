@@ -46,3 +46,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Pruebas: API 36 en verde (pruebas con Postgres en serie para no pisarse).
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: D-20.
+
+## 2026-12-10 21:21 (La Habana) · F0-02 · hecho (sesión de la tarde)
+
+- Qué se hizo: paquete `@e24/textos` (español de Cuba e inglés con la misma estructura obligada por tipo), `t()` con claves comprobadas al compilar, marca y empresa desde la configuración, elección de idioma del navegador y mensajes para cada código de error de la API. Web y panel migrados.
+- Pruebas: 5 de textos en verde; web 71 KB comprimidos.
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: ninguna.

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@e24/config": "workspace:*",
+    "@e24/textos": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

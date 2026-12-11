@@ -23,10 +23,10 @@
       "objetivo": "Paquete @e24/textos con es-CU (por defecto) e inglés, función t() tipada y prueba de que las claves coinciden en ambos idiomas. La web y el panel la usan.",
       "aceptacion": ["Ningún texto visible escrito a mano en los componentes", "Prueba de paridad de claves en verde"],
       "depende": ["F0-01"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Paquete @e24/textos: es-CU (por defecto) e inglés con la misma forma por tipo y prueba de paridad de claves y variables; t() con rutas tipadas y marca desde la configuración; idiomaPreferido; textoError para los códigos de la API. La web y el panel ya no tienen textos escritos a mano.",
+      "actualizado": "2026-12-11T01:21:08.596Z"
     },
     {
       "id": "F0-03",
