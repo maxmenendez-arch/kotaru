@@ -439,10 +439,10 @@
       "objetivo": "Plantillas por tipo de servicio (signos vitales, medicación administrada según indicación médica, curas, alimentación, higiene, sueño, movilidad, ánimo, incidencias, notas), entradas cifradas, sincronización idempotente con fecha de creación sin conexión, visible para la familia, exportación a PDF y aviso visible de que no es consejo médico.",
       "aceptacion": ["Sincronizar dos veces la misma entrada no duplica", "PDF exportado en prueba"],
       "depende": ["F1-25", "F1-04"],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 1,
-      "nota": "",
-      "actualizado": "2026-12-11T11:11:57.493Z"
+      "nota": "Bitácora: 10 plantillas, cifrada, sincronización por idLocal sin duplicar, lectura para cliente/familia/personal/prestadoras y PDF con aviso; desplegado 20261211-1120-9fd9fd8 sano",
+      "actualizado": "2026-12-11T11:28:35.429Z"
     },
     {
       "id": "F1-27",

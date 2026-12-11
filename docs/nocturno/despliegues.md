@@ -24,3 +24,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-11 05:48  | 20261211-0945-5be3fc0 | 5be3fc0 | F1-23 (notificaciones por dos canales: outbox, reintentos, plantillas es/en y métricas)              | sí   |
 | 2026-12-11 06:28  | 20261211-1021-d7d6a74 | d7d6a74 | F1-24 (confirmación previa 24/3 h y sustitución urgente con compensación y penalización)             | sí   |
 | 2026-12-11 05:53  | 20261211-1045-6256f46 | 6256f46 | F1-25 (check-in con código e idempotencia, alerta de retraso, check-out, confirmación y horas extra) | sí   |
+| 2026-12-11 07:28  | 20261211-1120-9fd9fd8 | 9fd9fd8 | F1-26 (bitácora de cuidados: plantillas, cifrado, sincronización idempotente, familia y PDF)         | sí   |
