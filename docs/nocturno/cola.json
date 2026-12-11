@@ -50,10 +50,10 @@
         "Validador con casos reales de formato (\"Calle 23 e/ L y M, Vedado, Plaza de la Revolución\")"
       ],
       "depende": ["F0-01"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Migración 0002_zonas (16 provincias, 15 municipios de La Habana, provincia activable) y paquete @e24/esquemas: dirección cubana, lugar (domicilio u hospital con sala y cama), formato «Calle 23 e/ L y M, Vedado, Plaza de la Revolución», teléfonos +53 y extranjeros.",
+      "actualizado": "2026-12-11T01:11:50.978Z"
     },
     {
       "id": "F0-05",

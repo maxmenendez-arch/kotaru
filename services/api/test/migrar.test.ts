@@ -25,8 +25,18 @@ describe.skipIf(!url)('migraciones', () => {
   it('aplica todo la primera vez y nada la segunda', async () => {
     const primera = await migrar(pool, carpeta);
     expect(primera.aplicadas).toContain('0001_base.sql');
+    expect(primera.aplicadas).toContain('0002_zonas.sql');
     const segunda = await migrar(pool, carpeta);
     expect(segunda.aplicadas).toEqual([]);
+  });
+
+  it('carga las provincias y los municipios de La Habana, con La Habana activa', async () => {
+    const { rows } = await pool.query<{ total: string; activas: string }>(
+      `SELECT count(*) AS total, count(*) FILTER (WHERE activa) AS activas FROM provincia`,
+    );
+    expect(rows[0]).toEqual({ total: '16', activas: '1' });
+    const habana = await pool.query(`SELECT nombre FROM municipio WHERE provincia_codigo = 'HAB' ORDER BY nombre`);
+    expect(habana.rows).toHaveLength(15);
   });
 
   it('encadena la auditoría y no deja modificarla', async () => {

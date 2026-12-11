@@ -24,3 +24,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: no (el motor se conecta a la API en F1-15).
 - Decisiones nuevas: D-14 a D-18.
 - Pendiente: F1-15 conectará el motor a la base de datos, BullMQ y la prueba de concurrencia.
+
+## 2026-12-10 21:00 (La Habana) · F0-04 · hecho (sesión de la tarde)
+
+- Qué se hizo: migración `0002_zonas.sql` (16 provincias, La Habana activa, sus 15 municipios); paquete `@e24/esquemas` con dirección cubana, lugar de servicio (domicilio u hospital con sala y cama), formato de dirección cubano y teléfonos normalizados (+53 y extranjeros). Prueba que la migración coincide con las listas del paquete.
+- Pruebas: 16 de esquemas y 7 de la API en verde.
+- Desplegado: con el siguiente despliegue.
+- Decisiones nuevas: ninguna.
