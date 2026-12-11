@@ -427,10 +427,10 @@
       "objetivo": "Código de 4 dígitos por turno, check-in con ubicación opcional, alerta a 15 min sin check-in, check-out con horas reales y confirmación del cliente o un familiar, horas extra pedidas y aceptadas; clave de idempotencia en todo lo que llega del móvil.",
       "aceptacion": ["Repetir un check-in sin conexión no lo duplica"],
       "depende": ["F1-15"],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 1,
-      "nota": "",
-      "actualizado": "2026-12-11T10:38:01.656Z"
+      "nota": "Check-in con código de 4 dígitos e Idempotency-Key, alerta a 15 min, check-out con horas reales, confirmación del cliente o familiar y horas extra; desplegado 20261211-1045-6256f46",
+      "actualizado": "2026-12-11T10:53:22.221Z"
     },
     {
       "id": "F1-26",
