@@ -1,7 +1,8 @@
 // Uso: (cd apps/admin && pnpm build && npx vite preview --port 4417) y luego
 //   node scripts/recorrido-panel2.mjs <carpeta para capturas>
 // Recorrido del panel 2 (F1-33) a 360 px, normal y con letra al 200 %, con la API simulada y datos sintéticos:
-// la asignación manual sin motivo no envía nada; con motivo envía el cuerpo esperado; sin desbordes.
+// la asignación manual sin motivo no envía nada; con motivo envía el cuerpo esperado; el cambio de estado de un
+// prestador tampoco se envía sin motivo; el catálogo no deja activar sin base legal; sin desbordes.
 /* global document */
 // Playwright no es dependencia del repo: viene instalado en el entorno de las pasadas.
 import { createRequire } from 'node:module';
@@ -60,8 +61,62 @@ const config = [
     modificadoEn: '2026-12-10T10:00:00.000Z',
   },
 ];
+const P = '00000000-0000-4000-8000-0000000000bb';
+const expediente = {
+  id: P,
+  nombre: 'Beatriz Sintética Hernández de la Caridad',
+  tipo: 'enfermeria',
+  estado: 'solicitud',
+  motivoEstado: null,
+  municipios: ['plaza_de_la_revolucion', 'centro_habana'],
+  servicios: ['curas_simples', 'toma_signos_vitales', 'acompanamiento_hospitalario'],
+  certificaciones: ['titulo_enfermeria'],
+  antecedentesVerificados: null,
+  codigoConductaAceptado: true,
+  entrevistaOk: null,
+  pruebaOk: null,
+  documentos: [
+    {
+      id: 'd1',
+      tipo: 'carne_identidad',
+      estado: 'pendiente',
+      tipoMime: 'image/jpeg',
+      tamano: 1,
+      vencimiento: null,
+      borrado: false,
+      nota: null,
+    },
+    {
+      id: 'd2',
+      tipo: 'titulo_enfermeria',
+      estado: 'aprobado',
+      tipoMime: 'application/pdf',
+      tamano: 1,
+      vencimiento: '2030-01-01',
+      borrado: false,
+      nota: 'Legible',
+    },
+  ],
+};
+const catalogo = [
+  {
+    codigo: 'acompanamiento_hospitalario',
+    activo: false,
+    categoria: 'acompanamiento_cuidado',
+    nombre: { 'es-CU': 'Acompañamiento en el hospital', en: 'Hospital companionship' },
+    descripcion: { 'es-CU': 'x', en: 'x' },
+    certificacionesAceptadas: [],
+    modalidades: ['turno'],
+    admiteUrgente: false,
+    admiteEfectivo: true,
+    baseLegal: null,
+    autorizacionNumero: null,
+    autorizacionVence: null,
+  },
+];
 let asignado = false,
-  cuerpoAsignar = null;
+  cuerpoAsignar = null,
+  cuerpoEstado = null;
 const b = await chromium.launch();
 let fallos = 0;
 for (const escala of [1, 2]) {
@@ -73,7 +128,8 @@ for (const escala of [1, 2]) {
     const m = r.request().method();
     const json = (d, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
     if (u.pathname.endsWith('/auth/renovar')) return json({ acceso: 'a', renovacion: 'r' });
-    if (u.pathname.endsWith('/yo')) return json({ usuarioId: 'u', roles: ['coordinador', 'administrador'], mfa: true });
+    if (u.pathname.endsWith('/yo'))
+      return json({ usuarioId: 'u', roles: ['coordinador', 'administrador', 'verificador'], mfa: true });
     if (u.pathname.endsWith(`/solicitudes/${S}/asignacion`))
       return json([{ ...turno, prestadorId: asignado ? 'a' : null, manual: asignado }]);
     if (u.pathname.includes('/turnos/') && m === 'POST') {
@@ -82,13 +138,36 @@ for (const escala of [1, 2]) {
       return json({ estado: 'asignado' });
     }
     if (u.pathname.endsWith('/configuracion')) return json(config);
+    if (u.pathname.endsWith('/verificacion/cola'))
+      return json([
+        {
+          id: P,
+          nombre: expediente.nombre,
+          tipo: 'enfermeria',
+          estado: 'solicitud',
+          creadoEn: '2026-12-10T15:00:00.000Z',
+          documentosPendientes: 1,
+        },
+      ]);
+    if (u.pathname.endsWith('/verificacion/por-vencer'))
+      return json({
+        documentos: [],
+        reverificacion: [{ id: P, nombre: expediente.nombre, reverificarAntes: '2026-12-31' }],
+      });
+    if (u.pathname.endsWith(`/prestadores/${P}/estado`) && m === 'POST') {
+      cuerpoEstado = JSON.parse(r.request().postData());
+      return json({ estado: cuerpoEstado.estado });
+    }
+    if (u.pathname.endsWith(`/prestadores/${P}`)) return json(expediente);
+    if (u.pathname.endsWith('/catalogo/todos')) return json(catalogo);
+    if (u.pathname.endsWith('/catalogo/por-vencer')) return json([]);
     return json({ error: 'no_simulado' }, 503);
   });
   await p.goto('http://localhost:4417/');
   if (escala === 2) await p.addStyleTag({ content: 'html{font-size:200%}' });
-  await p.getByRole('button', { name: 'Asignación' }).click();
+  await p.getByRole('button', { name: 'Asignación', exact: true }).click();
   await p.getByLabel('Identificador de la solicitud').fill(S);
-  await p.getByRole('button', { name: 'Ver' }).click();
+  await p.getByRole('button', { name: 'Ver', exact: true }).click();
   await p.getByText('Ana María Sintética Pérez').first().waitFor();
   // Sin motivo: no se envía nada.
   await p.getByLabel('Quién atiende').selectOption('a');
@@ -118,8 +197,38 @@ for (const escala of [1, 2]) {
   await p.getByLabel('Tasa de cambio (CUP por 1 USD)').waitFor();
   await desborde('configuración');
   await p.screenshot({ path: `${SAL}/configuracion-${escala}.png`, fullPage: true });
+  // Verificación: el cambio de estado sin motivo no se envía; con motivo, sí.
+  await p.getByRole('button', { name: 'Verificación' }).click();
+  await p.getByRole('button', { name: 'Abrir expediente' }).first().click();
+  await p.getByText(`Expediente de ${expediente.nombre}`).waitFor();
+  await p.getByLabel('Nuevo estado').selectOption('entrevista');
+  await p.getByRole('button', { name: 'Cambiar estado' }).click();
+  await p.getByText('Escribe el motivo (al menos 3 caracteres).').waitFor();
+  if (cuerpoEstado) {
+    console.log('FALLO: cambio de estado enviado sin motivo');
+    fallos++;
+  }
+  await desborde('verificación');
+  await p.screenshot({ path: `${SAL}/verificacion-${escala}.png`, fullPage: true });
+  await p.getByLabel(/^Motivo \(obligatorio\)/).fill('Citada a entrevista el lunes');
+  await p.getByRole('button', { name: 'Cambiar estado' }).click();
+  await p.getByText('Estado cambiado').waitFor();
+  if (cuerpoEstado?.estado !== 'entrevista' || cuerpoEstado?.motivo !== 'Citada a entrevista el lunes') {
+    console.log('FALLO cuerpo del estado', cuerpoEstado);
+    fallos++;
+  }
+  // Catálogo: sin base legal, «Activar» está desactivado y lo dice.
+  await p.getByRole('button', { name: 'Catálogo' }).click();
+  await p.getByText('No se puede activar sin base legal registrada.').waitFor();
+  if (!(await p.getByRole('button', { name: 'Activar', exact: true }).isDisabled())) {
+    console.log('FALLO: se puede activar sin base legal');
+    fallos++;
+  }
+  await desborde('catálogo');
+  await p.screenshot({ path: `${SAL}/catalogo-${escala}.png`, fullPage: true });
   asignado = false;
   cuerpoAsignar = null;
+  cuerpoEstado = null;
   await ctx.close();
 }
 await b.close();

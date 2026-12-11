@@ -523,10 +523,10 @@
       "objetivo": "Explicación de cada asignación, asignación manual con motivo obligatorio y auditado, verificación de prestadores, catálogo, configuración y tasa de cambio.",
       "aceptacion": ["Asignación manual sin motivo imposible"],
       "depende": ["F1-32", "F1-09"],
-      "estado": "parcial",
-      "intentos": 1,
+      "estado": "en_curso",
+      "intentos": 2,
       "nota": "Hecho: explicación de la asignación, asignación manual con motivo obligatorio (criterio cumplido) y configuración con tasa y flags. Falta en el panel: verificación de prestadores y catálogo (la API ya existe).",
-      "actualizado": "2026-12-11T06:47:16.263Z"
+      "actualizado": "2026-12-11T07:11:51.650Z"
     },
     {
       "id": "F1-34",

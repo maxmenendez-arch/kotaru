@@ -1,0 +1,195 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { Api } from './api';
+import { FichaServicio } from './Catalogo';
+import {
+  type Expediente,
+  type ServicioCatalogo,
+  cuerpoCambioEstado,
+  cuerpoServicio,
+  motivoNoActivable,
+  puedeEditarCatalogo,
+  puedeVerCatalogo,
+  cuerpoRevision,
+  estadosPermitidos,
+  motivoEstadoValido,
+  puedeRevisarDocumentos,
+  puedeVerVerificacion,
+} from './logica';
+import { vistasPara } from './Panel';
+import { FormularioEstado, VistaExpediente } from './Verificacion';
+
+const expediente = (extra: Partial<Expediente> = {}): Expediente => ({
+  id: '00000000-0000-4000-8000-0000000000aa',
+  nombre: 'Ana Prueba',
+  tipo: 'enfermeria',
+  estado: 'solicitud',
+  motivoEstado: null,
+  municipios: ['plaza'],
+  servicios: ['curas_simples'],
+  certificaciones: [],
+  antecedentesVerificados: null,
+  codigoConductaAceptado: true,
+  entrevistaOk: null,
+  pruebaOk: null,
+  documentos: [
+    {
+      id: 'd1',
+      tipo: 'carne_identidad',
+      estado: 'pendiente',
+      tipoMime: 'image/jpeg',
+      tamano: 1000,
+      vencimiento: null,
+      borrado: false,
+      nota: null,
+    },
+  ],
+  ...extra,
+});
+
+describe('verificación de prestadores en el panel (F1-33)', () => {
+  it('la pestaña la ven verificación y coordinación; solo quien verifica revisa documentos', () => {
+    expect(puedeVerVerificacion(['verificador'])).toBe(true);
+    expect(puedeVerVerificacion(['coordinador'])).toBe(true);
+    expect(puedeVerVerificacion(['soporte'])).toBe(false);
+    expect(puedeVerVerificacion(['finanzas'])).toBe(false);
+    expect(puedeRevisarDocumentos(['verificador'])).toBe(true);
+    expect(puedeRevisarDocumentos(['coordinador'])).toBe(false);
+    expect(vistasPara(['verificador'])).toContain('verificacion');
+    expect(vistasPara(['soporte'])).not.toContain('verificacion');
+  });
+
+  it('estados permitidos como en la API: verificación decide entrevista y aprobación; coordinación además suspende y da de baja', () => {
+    expect(estadosPermitidos(['verificador'])).toEqual(['entrevista', 'aprobado', 'rechazado']);
+    expect(estadosPermitidos(['coordinador'])).toEqual(['entrevista', 'aprobado', 'rechazado', 'suspendido', 'baja']);
+    expect(estadosPermitidos(['soporte'])).toEqual([]);
+  });
+
+  it('el cambio de estado sin motivo no se envía', () => {
+    expect(motivoEstadoValido('  ')).toBe(false);
+    expect(motivoEstadoValido('ok')).toBe(false);
+    expect(motivoEstadoValido('Entrevista hecha')).toBe(true);
+    expect(cuerpoCambioEstado('', '')).toEqual({ faltan: ['faltaEstado', 'faltaMotivoEstado'] });
+    expect(cuerpoCambioEstado('aprobado', ' x ')).toEqual({ faltan: ['faltaMotivoEstado'] });
+    expect(cuerpoCambioEstado('entrevista', '  Citada el lunes  ', { entrevistaOk: false, pruebaOk: true })).toEqual({
+      cuerpo: { estado: 'entrevista', motivo: 'Citada el lunes', pruebaOk: true },
+    });
+  });
+
+  it('la revisión de un documento valida la fecha de vencimiento si se escribe', () => {
+    expect(cuerpoRevision('aprobado', '', '')).toEqual({ decision: 'aprobado' });
+    expect(cuerpoRevision('rechazado', ' borroso ', '')).toEqual({ decision: 'rechazado', nota: 'borroso' });
+    expect(cuerpoRevision('aprobado', '', '2030-01-31')).toEqual({ decision: 'aprobado', vencimiento: '2030-01-31' });
+    expect(cuerpoRevision('aprobado', '', '31/01/2030')).toBeUndefined();
+  });
+
+  it('el expediente muestra documentos y, a quien verifica, los botones de revisión y el cambio de estado', () => {
+    const api = new Api('/api/v1', async () => new Response('{}'));
+    const html = renderToStaticMarkup(
+      <VistaExpediente
+        api={api}
+        idioma="es-CU"
+        expediente={expediente()}
+        roles={['verificador']}
+        alCambiar={() => {}}
+      />,
+    );
+    expect(html).toContain('Expediente de Ana Prueba');
+    expect(html).toContain('carne_identidad');
+    expect(html).toContain('Ver documento');
+    expect(html).toContain('Aprobar');
+    expect(html).toContain('Motivo (obligatorio)');
+    const coord = renderToStaticMarkup(
+      <VistaExpediente api={api} idioma="en" expediente={expediente()} roles={['coordinador']} alCambiar={() => {}} />,
+    );
+    expect(coord).toContain('File of Ana Prueba');
+    expect(coord).not.toContain('Approve</button>');
+    expect(coord).toContain('suspended');
+  });
+
+  it('el formulario de estado ofrece solo los estados del rol', () => {
+    const api = new Api('/api/v1', async () => new Response('{}'));
+    const html = renderToStaticMarkup(
+      <FormularioEstado api={api} idioma="es-CU" prestadorId="x" roles={['verificador']} alCambiar={() => {}} />,
+    );
+    expect(html).toContain('value="aprobado"');
+    expect(html).not.toContain('value="baja"');
+  });
+});
+
+describe('catálogo en el panel (F1-33)', () => {
+  const servicio = (extra: Partial<ServicioCatalogo> = {}): ServicioCatalogo => ({
+    codigo: 'curas_simples',
+    activo: false,
+    categoria: 'enfermeria_basica',
+    nombre: { 'es-CU': 'Curas simples', en: 'Simple wound care' },
+    descripcion: { 'es-CU': 'Curas', en: 'Care' },
+    certificacionesAceptadas: ['titulo_enfermeria'],
+    modalidades: ['visita'],
+    admiteUrgente: true,
+    admiteEfectivo: true,
+    baseLegal: null,
+    autorizacionNumero: null,
+    autorizacionVence: null,
+    ...extra,
+  });
+
+  it('lo ven coordinación y administración; solo la administración lo cambia', () => {
+    expect(puedeVerCatalogo(['coordinador'])).toBe(true);
+    expect(puedeVerCatalogo(['verificador'])).toBe(false);
+    expect(puedeEditarCatalogo(['administrador'])).toBe(true);
+    expect(puedeEditarCatalogo(['coordinador'])).toBe(false);
+  });
+
+  it('no se activa sin base legal ni con la autorización vencida', () => {
+    expect(motivoNoActivable(servicio(), '2026-12-11')).toBe('faltaBaseLegal');
+    expect(motivoNoActivable(servicio({ baseLegal: '   ' }), '2026-12-11')).toBe('faltaBaseLegal');
+    expect(
+      motivoNoActivable(servicio({ baseLegal: 'Resolución X', autorizacionVence: '2026-12-10' }), '2026-12-11'),
+    ).toBe('autorizacionVencida');
+    expect(
+      motivoNoActivable(servicio({ baseLegal: 'Resolución X', autorizacionVence: null }), '2026-12-11'),
+    ).toBeNull();
+  });
+
+  it('el cuerpo del PUT reenvía el servicio con la base legal y la autorización cambiadas', () => {
+    const r = cuerpoServicio(servicio(), {
+      baseLegal: ' Resolución X ',
+      autorizacionNumero: '',
+      autorizacionVence: '2027-06-30',
+    });
+    expect(r).toMatchObject({ baseLegal: 'Resolución X', autorizacionNumero: null, autorizacionVence: '2027-06-30' });
+    expect(r).not.toHaveProperty('codigo');
+    expect(r).not.toHaveProperty('activo');
+    expect(cuerpoServicio(servicio(), { baseLegal: 'abc', autorizacionNumero: '', autorizacionVence: '' })).toEqual({
+      error: 'baseLegalCorta',
+    });
+    expect(
+      cuerpoServicio(servicio(), { baseLegal: '', autorizacionNumero: '', autorizacionVence: '30/06/2027' }),
+    ).toEqual({
+      error: 'fechaInvalida',
+    });
+  });
+
+  it('la ficha marca lo pendiente de validación legal y no deja activar sin base legal', () => {
+    const api = new Api('/api/v1', async () => new Response('{}'));
+    const html = renderToStaticMarkup(
+      <FichaServicio api={api} idioma="es-CU" servicio={servicio()} editable hoy="2026-12-11" alGuardar={() => {}} />,
+    );
+    expect(html).toContain('pendiente de validación legal');
+    expect(html).toContain('No se puede activar sin base legal registrada.');
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>[^<]*(<[^>]+>)*Activar/);
+    const lectura = renderToStaticMarkup(
+      <FichaServicio
+        api={api}
+        idioma="en"
+        servicio={servicio()}
+        editable={false}
+        hoy="2026-12-11"
+        alGuardar={() => {}}
+      />,
+    );
+    expect(lectura).toContain('Simple wound care');
+    expect(lectura).not.toContain('<form');
+  });
+});

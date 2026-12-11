@@ -33,8 +33,17 @@ describe('acceso al panel: solo personal con doble factor', () => {
   it('solo la coordinación ve la pestaña de alta por teléfono', () => {
     expect(puedeDarDeAlta(['coordinador'])).toBe(true);
     expect(vistasPara(['soporte'])).toEqual(['monitor', 'cola']);
-    expect(vistasPara(['coordinador'])).toEqual(['monitor', 'cola', 'alta', 'asignacion', 'configuracion']);
-    expect(vistasPara(['administrador'])).toEqual(['monitor', 'cola', 'asignacion', 'configuracion']);
+    expect(vistasPara(['coordinador'])).toEqual([
+      'monitor',
+      'cola',
+      'alta',
+      'asignacion',
+      'verificacion',
+      'catalogo',
+      'configuracion',
+    ]);
+    expect(vistasPara(['verificador'])).toEqual(['monitor', 'cola', 'verificacion']);
+    expect(vistasPara(['administrador'])).toEqual(['monitor', 'cola', 'asignacion', 'catalogo', 'configuracion']);
     expect(vistasPara(['finanzas'])).toEqual(['monitor', 'cola', 'configuracion']);
   });
 

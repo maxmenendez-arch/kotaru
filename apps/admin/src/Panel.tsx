@@ -3,6 +3,7 @@ import { type ClaveTexto, idiomaPreferido, t } from '@e24/textos';
 import { Boton } from '@e24/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { Acceso } from './Acceso';
+import { Catalogo } from './Catalogo';
 import { Api } from './api';
 import {
   puedeAsignarAMano,
@@ -11,12 +12,16 @@ import {
   puedeVerAsignacion,
   puedeVerConfiguracion,
   puedeVerPanel,
+  puedeEditarCatalogo,
+  puedeVerCatalogo,
+  puedeVerVerificacion,
 } from './logica';
 import { AltaTelefono, Cola, Monitor } from './Operaciones';
 import { Asignacion, Configuracion } from './Panel2';
+import { Verificacion } from './Verificacion';
 
 type Yo = { usuarioId: string; roles: string[]; mfa: boolean };
-type Vista = 'monitor' | 'cola' | 'alta' | 'asignacion' | 'configuracion';
+type Vista = 'monitor' | 'cola' | 'alta' | 'asignacion' | 'verificacion' | 'catalogo' | 'configuracion';
 
 const idiomaNavegador = idiomaPreferido(typeof navigator === 'undefined' ? undefined : navigator.languages);
 
@@ -25,6 +30,8 @@ export function vistasPara(roles: readonly string[]): Vista[] {
   const vistas: Vista[] = ['monitor', 'cola'];
   if (puedeDarDeAlta(roles)) vistas.push('alta');
   if (puedeVerAsignacion(roles)) vistas.push('asignacion');
+  if (puedeVerVerificacion(roles)) vistas.push('verificacion');
+  if (puedeVerCatalogo(roles)) vistas.push('catalogo');
   if (puedeVerConfiguracion(roles)) vistas.push('configuracion');
   return vistas;
 }
@@ -34,6 +41,8 @@ const TITULO: Record<Vista, ClaveTexto> = {
   cola: 'panel.cola',
   alta: 'panel.altaTelefono',
   asignacion: 'panel.asignacion',
+  verificacion: 'panel.verificacion',
+  catalogo: 'panel.catalogo',
   configuracion: 'panel.configuracion',
 };
 
@@ -117,6 +126,12 @@ export function Panel({ api: apiInicial, idioma = idiomaNavegador }: { api?: Api
               puedeAsignar={puedeAsignarAMano(yo.roles)}
               solicitudInicial={solicitudElegida}
             />
+          )}
+          {vista === 'verificacion' && puedeVerVerificacion(yo.roles) && (
+            <Verificacion api={api} idioma={idioma} roles={yo.roles} />
+          )}
+          {vista === 'catalogo' && puedeVerCatalogo(yo.roles) && (
+            <Catalogo api={api} idioma={idioma} editable={puedeEditarCatalogo(yo.roles)} />
           )}
           {vista === 'configuracion' && puedeVerConfiguracion(yo.roles) && (
             <Configuracion api={api} idioma={idioma} editable={puedeEditarConfiguracion(yo.roles)} />

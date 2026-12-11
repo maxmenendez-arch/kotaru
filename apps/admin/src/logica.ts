@@ -252,3 +252,157 @@ export const esFlag = (clave: string) => clave.startsWith('flag.');
 /** Un identificador de solicitud (uuid) pegado del historial o de la cola. */
 export const esUuid = (texto: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(texto.trim());
+
+/* ── Panel 2 (F1-33): verificación de prestadores ───────────────────────────────────────── */
+
+/** Quién ve la cola de verificación (la API exige lo mismo en `/verificacion/*`). */
+export const puedeVerVerificacion = (roles: readonly string[]) =>
+  roles.includes('verificador') || roles.includes('coordinador');
+
+/** Solo quien verifica aprueba o rechaza documentos. */
+export const puedeRevisarDocumentos = (roles: readonly string[]) => roles.includes('verificador');
+
+export type EstadoPrestador = 'entrevista' | 'aprobado' | 'rechazado' | 'suspendido' | 'baja';
+
+/** Estados a los que cada rol puede mover a un prestador (la API lo vuelve a comprobar). */
+export function estadosPermitidos(roles: readonly string[]): EstadoPrestador[] {
+  const coordinacion = roles.includes('coordinador') || roles.includes('administrador');
+  const verifica = roles.includes('verificador') || coordinacion;
+  return [
+    ...(verifica ? (['entrevista', 'aprobado', 'rechazado'] as const) : []),
+    ...(coordinacion ? (['suspendido', 'baja'] as const) : []),
+  ];
+}
+
+/** Mismo límite que la API: el cambio de estado siempre lleva motivo (3 a 500 caracteres). */
+export const motivoEstadoValido = (motivo: string) => {
+  const m = motivo.trim();
+  return m.length >= 3 && m.length <= 500;
+};
+
+export interface CuerpoCambioEstado {
+  estado: EstadoPrestador;
+  motivo: string;
+  entrevistaOk?: true;
+  pruebaOk?: true;
+}
+
+/** Cuerpo del cambio de estado, o lo que falta. Las casillas marcadas se envían; sin marcar, la API conserva lo que había. */
+export function cuerpoCambioEstado(
+  estado: string,
+  motivo: string,
+  marcas: { entrevistaOk?: boolean; pruebaOk?: boolean } = {},
+): { cuerpo: CuerpoCambioEstado } | { faltan: Array<'faltaEstado' | 'faltaMotivoEstado'> } {
+  const faltan: Array<'faltaEstado' | 'faltaMotivoEstado'> = [];
+  if (!estado) faltan.push('faltaEstado');
+  if (!motivoEstadoValido(motivo)) faltan.push('faltaMotivoEstado');
+  if (faltan.length) return { faltan };
+  return {
+    cuerpo: {
+      estado: estado as EstadoPrestador,
+      motivo: motivo.trim(),
+      ...(marcas.entrevistaOk ? { entrevistaOk: true as const } : {}),
+      ...(marcas.pruebaOk ? { pruebaOk: true as const } : {}),
+    },
+  };
+}
+
+/** Cuerpo de la revisión de un documento; la fecha de vencimiento es opcional pero, si se escribe, válida. */
+export function cuerpoRevision(
+  decision: 'aprobado' | 'rechazado',
+  nota: string,
+  vencimiento: string,
+): { decision: 'aprobado' | 'rechazado'; nota?: string; vencimiento?: string } | undefined {
+  const v = vencimiento.trim();
+  if (v && (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(`${v}T00:00:00Z`)))) return undefined;
+  const n = nota.trim().slice(0, 500);
+  return { decision, ...(n ? { nota: n } : {}), ...(v ? { vencimiento: v } : {}) };
+}
+
+export interface CandidatoVerificacion {
+  id: string;
+  nombre: string;
+  tipo: string;
+  estado: string;
+  creadoEn: string;
+  documentosPendientes: number;
+}
+
+export interface DocumentoExpediente {
+  id: string;
+  tipo: string;
+  estado: string;
+  tipoMime: string;
+  tamano: number;
+  vencimiento: string | null;
+  borrado: boolean;
+  nota: string | null;
+}
+
+export interface Expediente {
+  id: string;
+  nombre: string;
+  tipo: string;
+  estado: string;
+  motivoEstado: string | null;
+  municipios: string[];
+  servicios: string[];
+  certificaciones: string[];
+  antecedentesVerificados: boolean | null;
+  codigoConductaAceptado: boolean;
+  entrevistaOk: boolean | null;
+  pruebaOk: boolean | null;
+  documentos: DocumentoExpediente[];
+}
+
+export interface PorVencer {
+  documentos: Array<{ id: string; prestadorId: string; tipo: string; vencimiento: string; nombre?: string }>;
+  reverificacion: Array<{ id: string; nombre: string; reverificarAntes: string }>;
+}
+
+/* ── Panel 2 (F1-33): catálogo ───────────────────────────────────────────────────────────── */
+
+/** Quién ve el catálogo completo; solo la administración lo cambia (la API exige lo mismo). */
+export const puedeVerCatalogo = (roles: readonly string[]) =>
+  roles.includes('administrador') || roles.includes('coordinador');
+export const puedeEditarCatalogo = (roles: readonly string[]) => roles.includes('administrador');
+
+export interface ServicioCatalogo {
+  codigo: string;
+  activo: boolean;
+  categoria: 'enfermeria_basica' | 'acompanamiento_cuidado' | 'otro';
+  nombre: { 'es-CU': string; en?: string };
+  descripcion: { 'es-CU': string; en?: string };
+  certificacionesAceptadas: string[];
+  modalidades: string[];
+  admiteUrgente: boolean;
+  admiteEfectivo: boolean;
+  baseLegal: string | null;
+  autorizacionNumero: string | null;
+  autorizacionVence: string | null;
+}
+
+/** Un servicio solo se puede activar con base legal registrada y autorización no vencida (como en la API). */
+export function motivoNoActivable(s: ServicioCatalogo, hoy: string): 'faltaBaseLegal' | 'autorizacionVencida' | null {
+  if (!s.baseLegal?.trim()) return 'faltaBaseLegal';
+  if (s.autorizacionVence && s.autorizacionVence < hoy) return 'autorizacionVencida';
+  return null;
+}
+
+/**
+ * Cuerpo del `PUT /catalogo/:codigo` al cambiar la base legal y la autorización: se reenvía el resto tal cual.
+ * Vacío = null. La base legal, si se escribe, necesita al menos 5 caracteres; la fecha, formato AAAA-MM-DD.
+ */
+export function cuerpoServicio(
+  s: ServicioCatalogo,
+  cambios: { baseLegal: string; autorizacionNumero: string; autorizacionVence: string },
+): Omit<ServicioCatalogo, 'codigo' | 'activo'> | { error: 'baseLegalCorta' | 'fechaInvalida' } {
+  const base = cambios.baseLegal.trim();
+  const numero = cambios.autorizacionNumero.trim();
+  const vence = cambios.autorizacionVence.trim();
+  if (base && base.length < 5) return { error: 'baseLegalCorta' };
+  if (vence && (!/^\d{4}-\d{2}-\d{2}$/.test(vence) || Number.isNaN(Date.parse(`${vence}T00:00:00Z`))))
+    return { error: 'fechaInvalida' };
+  const { codigo: _c, activo: _a, ...resto } = s;
+  return { ...resto, baseLegal: base || null, autorizacionNumero: numero || null, autorizacionVence: vence || null };
+}
