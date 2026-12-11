@@ -18,3 +18,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-11 02:29  | 20261211-0621-a8adae7 | a8adae7 | F1-32 (panel 1: acceso con 2FA, monitor, cola y alta por teléfono)                | sí   |
 | 2026-12-11 02:49  | 20261211-0646-7e0053d | 7e0053d | F1-33 parcial (panel 2: explicación, asignación manual con motivo, configuración) | sí   |
 | 2026-12-11 03:25  | 20261211-0719-7395365 | 7395365 | F1-33 (panel 2 completo: verificación de prestadores y catálogo)                  | sí   |
+| 2026-12-11 04:24  | 20261211-0816-e54e0b8 | e54e0b8 | F1-35 (app del prestador 1: `GET /prestadores/yo/agenda` en la API)               | sí   |

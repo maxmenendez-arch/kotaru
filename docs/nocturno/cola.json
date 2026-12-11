@@ -547,10 +547,10 @@
       "objetivo": "apps/mobile-prestador con Expo: estructura, acceso con código, tokens en Keychain/Keystore, idiomas, sistema de diseño; ofertas con cuenta atrás y agenda.",
       "aceptacion": ["La app arranca en el simulador web de Expo y pasa sus pruebas"],
       "depende": ["F1-15", "F0-03"],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 2,
-      "nota": "App Expo con acceso, ofertas con cuenta atrás, rechazo con motivo y agenda; arranca en el simulador web y pasa sus pruebas. Falta GET /prestadores/yo/agenda en la API (y desplegarlo).",
-      "actualizado": "2026-12-11T08:11:53.031Z"
+      "nota": "App Expo con acceso, ofertas con cuenta atrás, rechazo con motivo y agenda; GET /prestadores/yo/agenda en la API (desplegada 20261211-0816-e54e0b8); recorrido en el simulador web en verde.",
+      "actualizado": "2026-12-11T08:24:58.433Z"
     },
     {
       "id": "F1-36",
