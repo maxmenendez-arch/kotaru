@@ -122,3 +122,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Pruebas: API 101 en verde, incluidas las de concurrencia (100 aceptaciones simultáneas → una sola asignación).
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: D-26.
+
+## 2026-12-10 23:19 (La Habana) · F0-03 · hecho (sesión de la tarde)
+
+- Qué se hizo: paquete `@e24/ui` con tokens, hoja de estilos generada desde ellos y siete componentes (botón, enlace-botón, campo, selector, tarjeta, aviso, paso a paso, pantalla de una decisión). La web y el panel ya lo usan.
+- Pruebas: 38 en el paquete; contraste AA comprobado para cada par de colores de la hoja.
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: ninguna.

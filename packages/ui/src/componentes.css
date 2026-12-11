@@ -1,0 +1,275 @@
+/* Hoja de estilos de @e24/ui. Los valores salen de las variables --e24-* (tokens.ts). */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  font-family: var(--e24-familia);
+  font-size: var(--e24-letra-base);
+  line-height: var(--e24-interlineado);
+  color: var(--e24-texto);
+  background: var(--e24-fondo);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+}
+a {
+  color: var(--e24-primario);
+  text-underline-offset: 0.15em;
+}
+:focus-visible {
+  outline: var(--e24-grosor-foco) solid var(--e24-foco);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Botones */
+.e24-boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e24-espacio2);
+  min-height: var(--e24-objetivo-tactil);
+  min-width: var(--e24-objetivo-tactil);
+  padding: var(--e24-espacio3) var(--e24-espacio5);
+  border: var(--e24-grosor-borde) solid transparent;
+  border-radius: var(--e24-radio);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.e24-boton--primario {
+  background: var(--e24-primario);
+  color: var(--e24-sobre-primario);
+}
+.e24-boton--primario:hover,
+.e24-boton--primario:active {
+  background: var(--e24-primario-oscuro);
+}
+.e24-boton--secundario {
+  background: var(--e24-superficie);
+  color: var(--e24-primario);
+  border-color: var(--e24-primario);
+}
+.e24-boton--peligro {
+  background: var(--e24-peligro);
+  color: var(--e24-sobre-peligro);
+}
+.e24-boton--texto {
+  background: transparent;
+  color: var(--e24-primario);
+  text-decoration: underline;
+}
+.e24-boton--ancho {
+  display: flex;
+  width: 100%;
+}
+.e24-boton--grande {
+  min-height: var(--e24-objetivo-tactil-grande);
+  font-size: var(--e24-letra-grande);
+}
+.e24-boton:disabled,
+.e24-boton[aria-disabled='true'] {
+  background: var(--e24-deshabilitado-fondo);
+  color: var(--e24-deshabilitado-texto);
+  border-color: transparent;
+  cursor: not-allowed;
+}
+
+/* Campos */
+.e24-campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e24-espacio1);
+  margin-bottom: var(--e24-espacio4);
+}
+.e24-campo__etiqueta {
+  font-weight: 600;
+}
+.e24-campo__obligatorio {
+  font-weight: 400;
+  color: var(--e24-texto-secundario);
+}
+.e24-campo__ayuda {
+  margin: 0;
+  font-size: var(--e24-letra-pequena);
+  color: var(--e24-texto-secundario);
+}
+.e24-campo__control {
+  min-height: var(--e24-objetivo-tactil);
+  padding: var(--e24-espacio2) var(--e24-espacio3);
+  border: var(--e24-grosor-borde) solid var(--e24-borde);
+  border-radius: var(--e24-radio-pequeno);
+  background: var(--e24-superficie);
+  color: var(--e24-texto);
+  font: inherit;
+}
+.e24-campo--error .e24-campo__control {
+  border-color: var(--e24-peligro);
+}
+.e24-campo__error {
+  margin: 0;
+  color: var(--e24-peligro);
+  font-weight: 600;
+}
+
+/* Tarjetas y avisos */
+.e24-tarjeta {
+  background: var(--e24-superficie);
+  border: 1px solid var(--e24-borde-suave);
+  border-radius: var(--e24-radio);
+  padding: var(--e24-espacio4) var(--e24-espacio5);
+  margin-bottom: var(--e24-espacio4);
+}
+.e24-tarjeta__titulo {
+  margin-top: 0;
+  color: var(--e24-primario-oscuro);
+}
+.e24-aviso {
+  border-left: 6px solid;
+  border-radius: var(--e24-radio-pequeno);
+  padding: var(--e24-espacio3) var(--e24-espacio4);
+  margin-bottom: var(--e24-espacio4);
+  color: var(--e24-texto);
+}
+.e24-aviso__titulo {
+  margin: 0 0 var(--e24-espacio1);
+  font-weight: 700;
+}
+.e24-aviso__cuerpo > :first-child {
+  margin-top: 0;
+}
+.e24-aviso__cuerpo > :last-child {
+  margin-bottom: 0;
+}
+.e24-aviso--info {
+  background: var(--e24-info-fondo);
+  border-color: var(--e24-info-borde);
+}
+.e24-aviso--exito {
+  background: var(--e24-exito-fondo);
+  border-color: var(--e24-exito-borde);
+}
+.e24-aviso--atencion {
+  background: var(--e24-atencion-fondo);
+  border-color: var(--e24-atencion-borde);
+}
+.e24-aviso--peligro {
+  background: var(--e24-peligro-fondo);
+  border-color: var(--e24-peligro-borde);
+}
+
+/* Paso a paso */
+.e24-pasos {
+  margin-bottom: var(--e24-espacio4);
+}
+.e24-pasos__resumen {
+  margin: 0 0 var(--e24-espacio2);
+  font-weight: 600;
+}
+.e24-pasos__lista {
+  display: flex;
+  gap: var(--e24-espacio2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--e24-letra-pequena);
+  color: var(--e24-texto-secundario);
+}
+.e24-pasos__paso {
+  flex: 1;
+  padding-top: var(--e24-espacio2);
+  border-top: 4px solid var(--e24-borde-suave);
+}
+.e24-pasos__paso--hecho {
+  border-top-color: var(--e24-primario);
+}
+.e24-pasos__paso--actual {
+  border-top-color: var(--e24-primario);
+  color: var(--e24-texto);
+  font-weight: 700;
+}
+@media (max-width: 30rem) {
+  .e24-pasos__paso:not(.e24-pasos__paso--actual) {
+    font-size: 0;
+  }
+}
+
+/* Pantalla de una decisión */
+.e24-decision {
+  max-width: var(--e24-ancho-lectura);
+  margin: 0 auto;
+}
+.e24-decision__pregunta {
+  font-size: var(--e24-titulo1);
+  color: var(--e24-primario-oscuro);
+}
+.e24-decision__opciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e24-espacio3);
+  margin: var(--e24-espacio5) 0;
+  padding: 0;
+  list-style: none;
+}
+.e24-decision__opcion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--e24-espacio1);
+  width: 100%;
+  min-height: var(--e24-objetivo-tactil-grande);
+  padding: var(--e24-espacio4) var(--e24-espacio5);
+  border: var(--e24-grosor-borde) solid var(--e24-borde);
+  border-radius: var(--e24-radio);
+  background: var(--e24-superficie);
+  color: var(--e24-texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.e24-decision__opcion:hover {
+  border-color: var(--e24-primario);
+}
+.e24-decision__opcion[aria-pressed='true'] {
+  border-color: var(--e24-primario);
+  border-width: 3px;
+  background: var(--e24-info-fondo);
+}
+.e24-decision__etiqueta {
+  font-size: var(--e24-letra-grande);
+  font-weight: 700;
+}
+.e24-decision__detalle {
+  color: var(--e24-texto-secundario);
+}
+
+/* Utilidad: solo para lectores de pantalla */
+.e24-solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -62,18 +62,22 @@ Si la descarga o la verificación fallan, el contenedor sigue con la versión an
 
 ## Monorepo
 
-| Ruta                    | Qué es                                                               |
-| ----------------------- | -------------------------------------------------------------------- |
-| `apps/web`              | Sitio público y web app de cliente (PWA), Vite + React, estático     |
-| `apps/admin`            | Panel de operaciones, Vite + React, estático, servido en `panel.`    |
-| `apps/mobile-prestador` | App del prestador (Expo), sin conexión primero (pendiente)           |
-| `apps/mobile-cliente`   | App del cliente (Expo), fase 2                                       |
-| `services/api`          | API NestJS: toda la lógica de negocio; `src/worker.ts` es el worker  |
-| `packages/config`       | Marca, idiomas y reglas por defecto                                  |
-| `packages/asignacion`   | Motor de asignación justa, puro y probado por simulación (pendiente) |
-| `deploy/`               | Compose del VPS (plantilla sin secretos), Caddyfile, arranque        |
-| `scripts/`              | Empaquetado, publicación, cola nocturna, Postgres local              |
-| `docs/`                 | Especificación, plan, decisiones, arquitectura y el trabajo nocturno |
+| Ruta                    | Qué es                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| `apps/web`              | Sitio público y web app de cliente (PWA), Vite + React, estático                                |
+| `apps/admin`            | Panel de operaciones, Vite + React, estático, servido en `panel.`                               |
+| `apps/mobile-prestador` | App del prestador (Expo), sin conexión primero (pendiente)                                      |
+| `apps/mobile-cliente`   | App del cliente (Expo), fase 2                                                                  |
+| `services/api`          | API NestJS: toda la lógica de negocio; `src/worker.ts` es el worker                             |
+| `packages/config`       | Marca, idiomas, reglas por defecto y hora de La Habana                                          |
+| `packages/asignacion`   | Motor de asignación justa, puro y probado por simulación                                        |
+| `packages/precios`      | Cálculo de precio y de cancelación (en centavos), festivos cubanos                              |
+| `packages/esquemas`     | Validación compartida: provincias, municipios, direcciones, teléfonos                           |
+| `packages/textos`       | Textos en español de Cuba e inglés, con claves comprobadas al compilar                          |
+| `packages/ui`           | Sistema de diseño accesible: tokens, hoja de estilos y componentes React (contraste AA probado) |
+| `deploy/`               | Compose del VPS (plantilla sin secretos), Caddyfile, arranque                                   |
+| `scripts/`              | Empaquetado, publicación, cola nocturna, Postgres local                                         |
+| `docs/`                 | Especificación, plan, decisiones, arquitectura y el trabajo nocturno                            |
 
 ## Módulos del backend (objetivo)
 

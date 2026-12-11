@@ -1,5 +1,6 @@
-import { idiomaPreferido, t } from '@e24/textos';
 import { marca } from '@e24/config';
+import { idiomaPreferido, t } from '@e24/textos';
+import { Aviso, EnlaceBoton, Tarjeta } from '@e24/ui';
 
 const idioma = idiomaPreferido(typeof navigator === 'undefined' ? undefined : navigator.languages);
 
@@ -12,22 +13,19 @@ export function Inicio({ ruta }: { ruta: string }) {
   const enApp = ruta.startsWith('/app');
   return (
     <main className="pagina" lang={idioma}>
-      <p className="aviso" role="note">
-        {t(idioma, 'comun.vistaPrevia')}
-      </p>
+      <Aviso tipo="atencion">{t(idioma, 'comun.vistaPrevia')}</Aviso>
       <h1>{marca.nombre}</h1>
       {enApp ? (
-        <section>
-          <h2>{t(idioma, 'app.titulo')}</h2>
+        <Tarjeta titulo={t(idioma, 'app.titulo')}>
           <p>{t(idioma, 'app.descripcion')}</p>
           <p>{t(idioma, 'comun.enConstruccion')}</p>
-        </section>
+        </Tarjeta>
       ) : (
         <section>
           <p className="entrada">{t(idioma, 'sitio.entrada')}</p>
-          <a className="boton" href="/app">
+          <EnlaceBoton href="/app" grande>
             {t(idioma, 'sitio.entrarApp')}
-          </a>
+          </EnlaceBoton>
         </section>
       )}
       <footer>{t(idioma, 'sitio.pie')}</footer>

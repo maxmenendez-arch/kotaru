@@ -1,4 +1,5 @@
 import { idiomaPreferido, t } from '@e24/textos';
+import { Aviso, Tarjeta } from '@e24/ui';
 import { useEffect, useState } from 'react';
 
 interface Salud {
@@ -35,10 +36,9 @@ export function Panel() {
     <main className="pagina" lang={idioma}>
       <h1>{t(idioma, 'panel.titulo')}</h1>
       <p>{t(idioma, 'panel.descripcion')}</p>
-      <section aria-live="polite">
-        <h2>{t(idioma, 'panel.estadoSistema')}</h2>
-        {error && <p>{t(idioma, 'panel.sinApi')}</p>}
-        {!salud && !error && <p>{t(idioma, 'comun.cargando')}</p>}
+      <Tarjeta titulo={t(idioma, 'panel.estadoSistema')}>
+        {error && <Aviso tipo="peligro">{t(idioma, 'panel.sinApi')}</Aviso>}
+        {!salud && !error && <p role="status">{t(idioma, 'comun.cargando')}</p>}
         {salud && (
           <dl>
             {filas.map(([nombre, valor]) => (
@@ -49,7 +49,7 @@ export function Panel() {
             ))}
           </dl>
         )}
-      </section>
+      </Tarjeta>
     </main>
   );
 }

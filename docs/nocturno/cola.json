@@ -35,10 +35,10 @@
       "objetivo": "Paquete @e24/ui: tokens desde @e24/config, componentes (Botón, Campo, Selector, Tarjeta, Aviso, Paso a paso, Pantalla de una decisión) con letra y botones grandes, foco visible y contraste AA comprobado por prueba.",
       "aceptacion": ["Contraste AA verificado por prueba", "La web y el panel usan @e24/ui"],
       "depende": ["F0-02"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Paquete @e24/ui: tokens (colores de marca desde @e24/config, letra 18 px, objetivos de 48/56 px), hoja de estilos generada desde los tokens (externa: la CSP no permite estilos en línea), componentes Boton/EnlaceBoton, Campo, Selector, Tarjeta, Aviso, PasoAPaso y PantallaDecision. Pruebas: cada par de colores usado cumple AA (23 pares) y una prueba revisa que toda regla con color y fondo use un par comprobado; marcado accesible probado con renderToStaticMarkup. Web y panel usan @e24/ui.",
+      "actualizado": "2026-12-11T03:19:40.102Z"
     },
     {
       "id": "F0-04",
