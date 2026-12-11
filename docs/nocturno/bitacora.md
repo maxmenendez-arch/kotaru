@@ -188,3 +188,12 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: 20261211-0424-f033f3e (`api` healthy y registro «API 20261211-0424-f033f3e (piloto) escuchando»; la comprobación pública de `/api/v1/salud` no se pudo hacer desde esta sesión porque su red no alcanza enfermera24.com). Sigue con la pasarela simulada hasta que haya claves.
 - Decisiones nuevas: D-31.
 - Pendiente para la siguiente pasada: nada de F1-18 hasta que Max ponga las claves de sandbox en hPanel. Entonces: variables al compose (recortar comentarios para no pasar de 8.192 caracteres), recrear el proyecto, pago de prueba con las tarjetas de prueba, grabar respuestas reales y validar lo pendiente de D-31 (importe bruto o neto en movimientos, filtro por referencia, `scope` del token). Mientras tanto la cola sigue con F1-20.
+
+## 2026-12-11 00:55 (La Habana) · F1-29 · hecho (sesión con Max, fuera de turno)
+
+- Por qué este y no F1-20: Max miraba el sitio y veía «Esta parte se está construyendo»; se adelantó la primera parte de la web app de cliente, que ya tenía sus dependencias hechas (F0-03, F1-05).
+- Qué se hizo: `/app` en un fragmento aparte con entrar con código, idioma (es/en), ahorro de datos, personas cuidadas (alta con datos de salud que cifra la API) e invitaciones a familiares observadores, y aceptar invitaciones recibidas. Service worker (la API nunca se cachea). El build mide la primera carga y falla por encima de 300 KB (hoy 73,9 KB). Para probar sin SMS: un email inventado de `@demo.enfermera24.com` muestra el código en pantalla (D-32; nunca con teléfonos o emails reales ni en producción). Arreglo encontrado al probar: la app creaba un cliente de la API en cada render y perdía la sesión.
+- Pruebas: 322 en verde (antes 312): 8 nuevas en la web (presupuesto, cliente de la API, pantallas) y 2 en la API (D-32); recorrido con Playwright a 360 px con letra al 100 % y al 200 % sin desbordes (`scripts/recorrido-app-movil.mjs`).
+- Desplegado: 20261211-0453-8a2af5b (`api` healthy, registro «API 20261211-0453-8a2af5b (piloto) escuchando», worker actualizado).
+- Decisiones nuevas: D-32, D-33.
+- Pendiente para la siguiente pasada: seguir la cola (F1-20). F1-30 (pedir y pagar) ya puede ir cuando toque.

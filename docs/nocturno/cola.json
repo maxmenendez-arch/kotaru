@@ -475,10 +475,10 @@
       "objetivo": "PWA: registro con código, idioma, pacientes y familiares observadores; service worker con caché y modo ahorro de datos; presupuesto de 300 KB comprobado en el build.",
       "aceptacion": ["El build falla si se pasa del presupuesto", "Usable a 360 px y con letra grande"],
       "depende": ["F0-03", "F1-05"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Web app /app: entrar con código (demo con @demo.enfermera24.com), idioma, ahorro de datos, personas cuidadas y familia; SW; presupuesto en el build (73,9 KB). Desplegado 8a2af5b.",
+      "actualizado": "2026-12-11T05:02:20.894Z"
     },
     {
       "id": "F1-30",
