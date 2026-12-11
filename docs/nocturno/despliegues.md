@@ -29,3 +29,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-11 10:28  | 20261211-1420-5cd148c | 5cd148c | F1-28 (incidencias con plazos y suspensión preventiva, SOS con alerta a coordinación, calificaciones mutuas) | sí   |
 | 2026-12-11 11:25  | 20261211-1518-6b62d7f | 6b62d7f | F1-31 parcial (seguimiento: ficha del prestador sin teléfono, código de llegada y SOS en la web del cliente) | sí   |
 | 2026-12-11 12:25  | 20261211-1618-930124a | 930124a | F1-31 parcial (seguimiento 2: chat del turno y confirmar el check-out en la web del cliente)                 | sí   |
+| 2026-12-11 13:23  | 20261211-1716-aed35a0 | aed35a0 | F1-31 parcial (seguimiento 3: calificar el turno terminado y reportar un problema en la web del cliente)     | sí   |
