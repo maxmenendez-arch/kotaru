@@ -175,3 +175,6 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 ## 2026-12-10 23:56 (La Habana) · fin de la sesión de la tarde
 - Hechos en la sesión: 25 de 52 trabajos. En línea y sana: 20261211-0349-1d204a7.
 - Se suelta el bloqueo: la pasada de las 00:07 sigue con la cola (siguiente según cola.mjs: F1-18, adaptador de TropiPay en sandbox).
+
+## 2026-12-11 00:03 (La Habana) · cambio de la contraseña de la vista previa (a petición de Max)
+- La contraseña la eligió Max; está solo en las variables de entorno del proyecto en hPanel (`E24_VISTA_CONTRASENA`), no en el repo. Proyecto vuelto a crear desde a006708: todos los contenedores en marcha, API sana (1d204a7), datos conservados.
