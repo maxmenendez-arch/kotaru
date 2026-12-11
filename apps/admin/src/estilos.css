@@ -29,6 +29,12 @@ dd {
 }
 .pagina--panel {
   max-width: 72rem;
+  overflow-wrap: anywhere;
+}
+.pagina--panel input,
+.pagina--panel select {
+  max-width: 100%;
+  min-width: 0;
 }
 .cabecera-panel {
   display: flex;
@@ -118,8 +124,16 @@ dd {
   max-width: 36rem;
 }
 .formulario--fila {
-  grid-template-columns: 1fr auto;
-  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.formulario--fila > * {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.formulario--fila > button {
+  flex: 0 0 auto;
 }
 .codigos {
   columns: 2;
