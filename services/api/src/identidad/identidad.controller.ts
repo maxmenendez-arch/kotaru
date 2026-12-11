@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Ip, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, type ApiBodyOptions, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { validar } from '../comun/validar';
 import { Autenticado, Publico, Yo } from './acceso';
+import { ContrasenaServicio, entrarConContrasena, fijarContrasena } from './contrasena.servicio';
 import { DobleFactorServicio } from './doble-factor.servicio';
 import { IdentidadServicio } from './identidad.servicio';
 import { SesionesServicio } from './sesiones.servicio';
@@ -32,6 +33,7 @@ export class IdentidadController {
     private readonly identidad: IdentidadServicio,
     private readonly sesiones: SesionesServicio,
     private readonly dobleFactor: DobleFactorServicio,
+    private readonly contrasena: ContrasenaServicio,
   ) {}
 
   /** Envía un código de un solo uso por SMS (teléfono) o email. Misma respuesta exista o no la cuenta. */
@@ -77,6 +79,32 @@ export class IdentidadController {
     };
   }
 
+  /**
+   * Entrar con teléfono o email y contraseña (opcional, ver /yo/contrasena). Misma respuesta que
+   * /auth/verificar: el personal sigue necesitando /auth/2fa para usar sus roles.
+   */
+  @Post('entrar')
+  @HttpCode(200)
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['identificador', 'contrasena'],
+      properties: { identificador: { type: 'string' }, contrasena: { type: 'string', format: 'password' } },
+    },
+  })
+  async entrar(@Body() cuerpo: unknown) {
+    const { identificador, contrasena } = validar(entrarConContrasena, cuerpo);
+    const usuario = await this.contrasena.entrar(identificador, contrasena);
+    const personal = usuario.roles.some((rol) => ROLES_PERSONAL.includes(rol));
+    return {
+      usuario,
+      nuevo: false,
+      requiere2fa: personal,
+      tiene2fa: personal ? await this.dobleFactor.configurado(usuario.id) : false,
+      ...(await this.sesiones.abrir(usuario.id, usuario.roles)),
+    };
+  }
+
   /** Segundo paso del personal: código TOTP o de recuperación → sesión con doble factor (12 h). */
   @Post('2fa')
   @HttpCode(200)
@@ -109,7 +137,26 @@ export class IdentidadController {
 @ApiBearerAuth()
 @Controller('yo')
 export class YoController {
-  constructor(private readonly dobleFactor: DobleFactorServicio) {}
+  constructor(
+    private readonly dobleFactor: DobleFactorServicio,
+    private readonly contrasena: ContrasenaServicio,
+  ) {}
+
+  /** Fija o cambia la contraseña: pida antes un código (/auth/codigo) a su propio teléfono o email. */
+  @Post('contrasena')
+  @HttpCode(200)
+  @Autenticado()
+  fijarContrasena(@Yo() yo: Identidad, @Body() cuerpo: unknown, @Ip() ip: string) {
+    return this.contrasena.fijar(yo, validar(fijarContrasena, cuerpo), ip);
+  }
+
+  /** Quita la contraseña: vuelve a entrar solo con código de un solo uso. */
+  @Delete('contrasena')
+  @HttpCode(200)
+  @Autenticado()
+  quitarContrasena(@Yo() yo: Identidad, @Ip() ip: string) {
+    return this.contrasena.quitar(yo, ip);
+  }
 
   /** Empieza a configurar el doble factor: secreto y dirección otpauth:// para el QR. */
   @Post('2fa/iniciar')

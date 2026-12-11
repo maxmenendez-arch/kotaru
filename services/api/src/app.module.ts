@@ -17,6 +17,7 @@ import { ConfiguracionServicio } from './configuracion/configuracion.servicio';
 import { ALMACEN, CIFRADOR, ENLACES, ENTORNO, FIRMA_TOKENS, NOTIFICADOR, PG_POOL, REDIS } from './db/tokens';
 import { GuardiaAcceso } from './identidad/acceso';
 import { IdentidadController, YoController } from './identidad/identidad.controller';
+import { ContrasenaServicio } from './identidad/contrasena.servicio';
 import { DobleFactorServicio } from './identidad/doble-factor.servicio';
 import { IdentidadServicio } from './identidad/identidad.servicio';
 import { SesionesServicio } from './identidad/sesiones.servicio';
@@ -88,6 +89,7 @@ export class AppModule {
       IdentidadServicio,
       SesionesServicio,
       DobleFactorServicio,
+      ContrasenaServicio,
       ConfiguracionServicio,
       CatalogoServicio,
       PacientesServicio,

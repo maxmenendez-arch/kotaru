@@ -135,10 +135,10 @@
         "El personal sigue necesitando 2FA aunque entre con contraseña"
       ],
       "depende": ["F1-03"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Contraseña opcional con Argon2id (@node-rs/argon2 2.2.2, binario precompilado; OWASP m=19456 t=2 p=1). POST/DELETE /yo/contrasena (fijar exige código reciente de un destino propio; auditado), POST /auth/entrar con teléfono o email (5 fallos/15 min por cuenta, huella HMAC del identificador, tiempo parecido exista o no la cuenta). El personal sigue con requiere2fa y sus roles cerrados sin 2FA. Migración 0013. D-28.",
+      "actualizado": "2026-12-11T03:38:15.245Z"
     },
     {
       "id": "F1-04",

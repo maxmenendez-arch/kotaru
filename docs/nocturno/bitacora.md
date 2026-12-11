@@ -150,3 +150,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Pruebas: 23 en la web (guion y marcado); recorrido de principio a fin con Playwright en un teléfono de 360 px.
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: ninguna.
+
+## 2026-12-10 23:38 (La Habana) · F1-03b · hecho (sesión de la tarde)
+
+- Qué se hizo: contraseña opcional con Argon2id (fijar con código reciente, quitar, entrar con contraseña y límite de intentos).
+- Pruebas: 6 nuevas (hash y parámetros, entrada, destino propio y contraseñas débiles, bloqueo, 2FA del personal, quitar).
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: D-28.
