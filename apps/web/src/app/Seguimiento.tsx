@@ -1,8 +1,9 @@
 import type { Idioma } from '@e24/config';
 import type { ClaveTexto } from '@e24/textos';
-import { Aviso, Boton, Tarjeta } from '@e24/ui';
+import { Aviso, Boton, Campo, Tarjeta } from '@e24/ui';
 import { useEffect, useState } from 'react';
 import type { Api } from './api';
+import { ChatTurno, chatDisponible } from './ChatTurno';
 import { fechaHabana } from './pedido';
 
 type T = (clave: ClaveTexto, vars?: Record<string, string | number>) => string;
@@ -23,12 +24,17 @@ export interface TurnoSeguimiento {
   fin: string;
   estado: string;
   prestador: FichaPrestador | null;
+  /** Hora del check-out del prestador; `null` mientras no lo haga. */
+  checkoutEn?: string | null;
+  /** Ya lo confirmó la clienta, un familiar o la coordinación. */
+  checkoutConfirmado?: boolean;
 }
 
 export interface DetalleSolicitud {
   id: string;
   estado: string;
   servicio: string;
+  pacienteId?: string;
   turnos: TurnoSeguimiento[];
 }
 
@@ -40,6 +46,10 @@ interface Emergencias {
 
 /** Turnos en los que la clienta puede pedir el código de llegada o pulsar SOS. */
 export const turnoActivo = (estado: string) => ['asignado', 'confirmado', 'en_curso'].includes(estado);
+
+/** El prestador hizo el check-out y nadie lo ha confirmado aún. */
+export const necesitaConfirmar = (t: Pick<TurnoSeguimiento, 'estado' | 'checkoutEn' | 'checkoutConfirmado'>) =>
+  t.estado === 'completado' && !!t.checkoutEn && !t.checkoutConfirmado;
 
 /** Calificación con una cifra decimal, en el formato del idioma. */
 export const notaLegible = (nota: number, idioma: Idioma) =>
@@ -233,6 +243,88 @@ export function TarjetaTurno({
           )}
         </>
       )}
+      {p && necesitaConfirmar(turno) && (
+        <ConfirmarSalida api={api} t={t} turnoId={turno.id} nombre={p.nombre} error={aError} />
+      )}
+      {p && chatDisponible(turno.estado, true) && (
+        <ChatTurno api={api} t={t} idioma={idioma} turnoId={turno.id} nombrePrestador={p.nombre} error={aError} />
+      )}
     </Tarjeta>
+  );
+}
+
+/**
+ * Confirmación del check-out (`POST /turnos/:id/confirmar-checkout`, F1-25): «todo bien» o
+ * «hubo un problema» con un comentario que revisa la coordinación.
+ */
+export function ConfirmarSalida({
+  api,
+  t,
+  turnoId,
+  nombre,
+  error: aError,
+}: {
+  api: Api;
+  t: T;
+  turnoId: string;
+  nombre: string;
+  error: (e: unknown) => string;
+}) {
+  const [paso, setPaso] = useState<'pregunta' | 'problema' | 'conforme' | 'revision'>('pregunta');
+  const [comentario, setComentario] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [fallo, setFallo] = useState<string | null>(null);
+
+  const confirmar = async (conforme: boolean) => {
+    setFallo(null);
+    setOcupado(true);
+    try {
+      const nota = comentario.trim();
+      await api.pedir('POST', `/turnos/${turnoId}/confirmar-checkout`, {
+        conforme,
+        ...(nota ? { comentario: nota } : {}),
+      });
+      setPaso(conforme ? 'conforme' : 'revision');
+    } catch (e) {
+      setFallo(aError(e));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  if (paso === 'conforme') return <Aviso tipo="exito">{t('seguimiento.salidaGracias')}</Aviso>;
+  if (paso === 'revision') return <Aviso tipo="info">{t('seguimiento.salidaRevision')}</Aviso>;
+  return (
+    <div className="seguimiento-salida">
+      <p>
+        <strong>{t('seguimiento.salidaPregunta', { nombre })}</strong>
+      </p>
+      {fallo && <Aviso tipo="peligro">{fallo}</Aviso>}
+      {paso === 'pregunta' ? (
+        <>
+          <Boton ancho cargando={ocupado} onClick={() => void confirmar(true)}>
+            {t('seguimiento.salidaSi')}
+          </Boton>
+          <Boton variante="secundario" ancho onClick={() => setPaso('problema')}>
+            {t('seguimiento.salidaNo')}
+          </Boton>
+        </>
+      ) : (
+        <>
+          <Campo
+            etiqueta={t('seguimiento.salidaComentario')}
+            value={comentario}
+            maxLength={1000}
+            onChange={(e) => setComentario(e.target.value)}
+          />
+          <Boton ancho cargando={ocupado} onClick={() => void confirmar(false)}>
+            {t('seguimiento.salidaEnviar')}
+          </Boton>
+          <Boton variante="texto" ancho onClick={() => setPaso('pregunta')}>
+            {t('cliente.cancelar')}
+          </Boton>
+        </>
+      )}
+    </div>
   );
 }

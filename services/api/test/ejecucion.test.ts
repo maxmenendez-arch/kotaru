@@ -239,6 +239,9 @@ describe.skipIf(!url)('check-in y check-out (con Postgres)', () => {
       antecedentesVerificados: true,
     });
     expect(JSON.stringify(det.turnos)).not.toMatch(/telefono|email|@/);
+    // La bitácora de la vista de seguimiento necesita el paciente; el check-out aún no existe.
+    expect(det.pacienteId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(turno).toMatchObject({ checkoutEn: null, checkoutConfirmado: false });
   });
 
   it('más de 15 min sin check-in: alerta a la coordinación y aviso al cliente, una sola vez', async () => {
@@ -320,6 +323,11 @@ describe.skipIf(!url)('check-in y check-out (con Postgres)', () => {
     expect(await estadoSolicitud(sid)).toBe('completada');
     expect(await transiciones(sid, 'completada')).toBe(1);
     expect(await avisos(id.ana!, 'checkoutCliente')).toEqual(['push']);
+    // La web del cliente ve el check-out pendiente de confirmar en el detalle (F1-31).
+    const pendiente = (await pedir('GET', `/solicitudes/${sid}`, 'ana')).json();
+    const tPend = pendiente.turnos.find((x: { id: string }) => x.id === turnoId);
+    expect(tPend.checkoutEn).not.toBeNull();
+    expect(tPend.checkoutConfirmado).toBe(false);
 
     // Confirma un familiar activo del paciente; un observador ajeno no puede.
     expect(
@@ -334,6 +342,8 @@ describe.skipIf(!url)('check-in y check-out (con Postgres)', () => {
     expect(f.minutos_reales).toBe(540);
     expect(f.checkout_conforme).toBe(true);
     expect(f.checkout_confirmado_en).not.toBeNull();
+    const hecho = (await pedir('GET', `/solicitudes/${sid}`, 'ana')).json();
+    expect(hecho.turnos.find((x: { id: string }) => x.id === turnoId).checkoutConfirmado).toBe(true);
     expect(
       (await pedir('POST', `/turnos/${turnoId}/confirmar-checkout`, 'ana', { conforme: false })).json(),
     ).toMatchObject({

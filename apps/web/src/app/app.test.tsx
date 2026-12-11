@@ -7,7 +7,24 @@ import { App, DOMINIO_DEMO, Entrar, FormularioPaciente, preferenciasIniciales } 
 import { t as traducir } from '@e24/textos';
 import { MisSolicitudes, PagoVuelta, Pedir } from './Pedir';
 import { pedidoNuevo } from './pedido';
-import { type FichaPrestador, notaLegible, Seguimiento, TarjetaTurno, turnoActivo } from './Seguimiento';
+import {
+  ConfirmarSalida,
+  type FichaPrestador,
+  necesitaConfirmar,
+  notaLegible,
+  Seguimiento,
+  TarjetaTurno,
+  turnoActivo,
+} from './Seguimiento';
+import {
+  autorMensaje,
+  ChatTurno,
+  chatDisponible,
+  horaMensaje,
+  idLocalNuevo,
+  ListaMensajes,
+  type MensajeChat,
+} from './ChatTurno';
 
 /** Texto casi incompresible: gzip apenas lo reduce, así se puede pasar del presupuesto a propósito. */
 const aleatorio = (kb: number) => randomBytes(kb * 1024).toString('base64');
@@ -252,16 +269,25 @@ describe('seguimiento (F1-31)', () => {
     serviciosCompletados: 12,
     antecedentesVerificados: true,
   };
-  const turno = (estado: string, prestador: FichaPrestador | null = ficha) => ({
+  const turno = (
+    estado: string,
+    prestador: FichaPrestador | null = ficha,
+    salida: { checkoutEn?: string | null; checkoutConfirmado?: boolean } = {},
+  ) => ({
     id: 't1',
     inicio: '2026-12-12T12:00:00Z',
     fin: '2026-12-12T16:00:00Z',
     estado,
     prestador,
+    ...salida,
   });
-  const tarjeta = (estado: string, prestador: FichaPrestador | null = ficha) =>
+  const tarjeta = (
+    estado: string,
+    prestador: FichaPrestador | null = ficha,
+    salida: { checkoutEn?: string | null; checkoutConfirmado?: boolean } = {},
+  ) =>
     renderToStaticMarkup(
-      <TarjetaTurno api={sinRed} t={t} idioma="es-CU" turno={turno(estado, prestador)} error={() => 'error'} />,
+      <TarjetaTurno api={sinRed} t={t} idioma="es-CU" turno={turno(estado, prestador, salida)} error={() => 'error'} />,
     );
 
   it('«Ver seguimiento» solo en solicitudes ya pagadas o en marcha', () => {
@@ -323,6 +349,100 @@ describe('seguimiento (F1-31)', () => {
     expect(html).toContain('Seguimiento · Cuidados básicos');
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('Volver a tus solicitudes');
+  });
+
+  it('chat del turno: botón para abrirlo con prestador asignado, nunca sin asignar ni cancelado', () => {
+    expect(tarjeta('confirmado')).toContain('Abrir el chat');
+    expect(tarjeta('completado')).toContain('Abrir el chat');
+    expect(tarjeta('pendiente', null)).not.toContain('chat');
+    expect(tarjeta('cancelado')).not.toContain('Abrir el chat');
+    const abierto = renderToStaticMarkup(
+      <ChatTurno
+        api={sinRed}
+        t={t}
+        idioma="es-CU"
+        turnoId="t1"
+        nombrePrestador="Mayra"
+        error={() => 'error'}
+        abiertoAlInicio
+      />,
+    );
+    expect(abierto).toContain('Chat del turno');
+    expect(abierto).toContain('Aquí hablan tú, Mayra y la coordinación');
+    expect(abierto).toContain('aria-busy="true"');
+    expect(abierto).toContain('Ver mensajes nuevos');
+  });
+
+  it('mensajes del chat: autor, hora de La Habana, propios a la derecha y aviso de datos ocultos', () => {
+    const mensajes: MensajeChat[] = [
+      { id: 'm1', autorRol: 'cliente', propio: true, texto: 'Hola', oculto: false, creadoEn: '2026-12-12T13:05:00Z' },
+      {
+        id: 'm2',
+        autorRol: 'prestador',
+        propio: false,
+        texto: 'Llámame al [•••]',
+        oculto: true,
+        creadoEn: '2026-12-12T13:06:00Z',
+      },
+      {
+        id: 'm3',
+        autorRol: 'coordinacion',
+        propio: false,
+        texto: 'Usen el chat, por favor',
+        oculto: false,
+        creadoEn: '2026-12-12T13:07:00Z',
+      },
+    ];
+    const html = renderToStaticMarkup(
+      <ListaMensajes mensajes={mensajes} t={t} idioma="es-CU" nombrePrestador="Mayra" />,
+    );
+    expect(html).toContain('chat-mensaje--propio');
+    expect(html.match(/chat-mensaje--propio/g)).toHaveLength(1);
+    expect(html).toContain('Tú · <time dateTime="2026-12-12T13:05:00Z">12 dic, 9:05</time>');
+    expect(html).toContain('Mayra · ');
+    expect(html).toContain('Coordinación · ');
+    expect(html).toContain('Llámame al [•••]');
+    expect(html.match(/Se ocultaron datos de contacto/g)).toHaveLength(1);
+    expect(renderToStaticMarkup(<ListaMensajes mensajes={[]} t={t} idioma="es-CU" nombrePrestador="M" />)).toContain(
+      'Aún no hay mensajes',
+    );
+    const ten = (c: Parameters<typeof traducir>[1], v?: Record<string, string | number>) => traducir('en', c, v);
+    expect(autorMensaje({ ...mensajes[0]!, propio: false }, 'Mayra', ten)).toBe('Client');
+    expect(horaMensaje('2026-12-12T13:05:00Z', 'en')).toBe('Dec 12, 9:05 AM');
+  });
+
+  it('confirmar el check-out: solo terminado, con check-out y sin confirmar', () => {
+    const conSalida = { checkoutEn: '2026-12-12T16:02:00Z', checkoutConfirmado: false };
+    const html = tarjeta('completado', ficha, conSalida);
+    expect(html).toContain('Mayra marcó el turno como terminado. ¿Todo salió bien?');
+    expect(html).toContain('Sí, todo bien');
+    expect(html).toContain('No, hubo un problema');
+    expect(tarjeta('completado', ficha, { ...conSalida, checkoutConfirmado: true })).not.toContain('¿Todo salió bien?');
+    expect(tarjeta('completado')).not.toContain('¿Todo salió bien?');
+    expect(tarjeta('en_curso', ficha, conSalida)).not.toContain('¿Todo salió bien?');
+    expect(necesitaConfirmar({ estado: 'completado', ...conSalida })).toBe(true);
+    expect(necesitaConfirmar({ estado: 'completado', checkoutEn: null })).toBe(false);
+    const en = renderToStaticMarkup(
+      <ConfirmarSalida
+        api={sinRed}
+        t={(c, v) => traducir('en', c, v)}
+        turnoId="t1"
+        nombre="Mayra"
+        error={() => 'error'}
+      />,
+    );
+    expect(en).toContain('Mayra marked the shift as finished. Did everything go well?');
+  });
+
+  it('reglas del chat: estados con chat e idLocal válido para la API', () => {
+    expect(['asignado', 'confirmado', 'en_curso', 'completado'].every((e) => chatDisponible(e, true))).toBe(true);
+    expect(chatDisponible('confirmado', false)).toBe(false);
+    expect(['pendiente', 'cancelado', 'no_presentado'].some((e) => chatDisponible(e, true))).toBe(false);
+    const id = idLocalNuevo('chat', 1_765_500_000_000, 0.5);
+    expect(id).toMatch(/^[A-Za-z0-9_.:-]{8,100}$/);
+    expect(id).toBe(idLocalNuevo('chat', 1_765_500_000_000, 0.5));
+    expect(idLocalNuevo('chat', 1_765_500_000_000, 0)).not.toBe(id);
+    expect(idLocalNuevo('chat', 1, 0)).toMatch(/^chat-1-0{6}$/);
   });
 
   it('reglas: turnos activos y nota con un decimal', () => {

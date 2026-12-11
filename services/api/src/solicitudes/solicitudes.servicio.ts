@@ -364,6 +364,7 @@ export class SolicitudesServicio {
       // certificaciones verificadas, calificación publicada y servicios; nunca teléfono ni email.
       this.pool.query(
         `SELECT t.id, t.inicio, t.fin, t.estado, t.prestador_id AS "prestadorId",
+                t.checkout_en AS "checkoutEn", t.checkout_confirmado_en IS NOT NULL AS "checkoutConfirmado",
                 CASE WHEN p.usuario_id IS NULL THEN NULL ELSE json_build_object(
                   'nombre', split_part(trim(p.nombre), ' ', 1), 'tipo', p.tipo,
                   'certificaciones', p.certificaciones, 'calificacionMedia', p.calificacion_media::float8,
@@ -382,6 +383,7 @@ export class SolicitudesServicio {
       id: s.id,
       estado: s.estado,
       servicio: s.servicio,
+      pacienteId: s.paciente_id,
       modalidad: s.modalidad,
       urgente: s.urgente,
       formaPago: s.forma_pago,

@@ -166,3 +166,42 @@
   letter-spacing: 0.3em;
   font-variant-numeric: tabular-nums;
 }
+.seguimiento-salida,
+.chat {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.chat form {
+  display: grid;
+  gap: 0.5rem;
+}
+.chat-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.chat-mensaje {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--e24-fondo);
+  border: 1px solid var(--e24-borde-suave);
+  margin-right: 2rem;
+}
+.chat-mensaje--propio {
+  margin-right: 0;
+  margin-left: 2rem;
+  background: var(--e24-info-fondo);
+}
+.chat-autor {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.chat-texto {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
