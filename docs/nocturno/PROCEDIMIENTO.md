@@ -1,6 +1,6 @@
-# Pasadas nocturnas de enfermera24: procedimiento
+# Pasadas de enfermera24: procedimiento
 
-Cada 30 minutos, de 23:07 a 7:07 (hora de La Habana), una sesión nueva sigue esta guía: la tarea programada «enfermera24 · Construcción nocturna» corre a los :07 y «enfermera24 · Construcción nocturna (:37)» a los :37 (el programador no admite menos de una hora por tarea, por eso son dos). Si al tomar el bloqueo otra pasada sigue trabajando, la nueva termina sin hacer nada. Nadie mira mientras corre: decide lo razonable, anótalo en `docs/DECISIONES.md` y sigue. Escribe en español, con tildes.
+Una sesión nueva sigue esta guía en cada pasada (D-48). La tarea programada «enfermera24 · Construcción (:07)» corre a los :07 de cada hora, las 24 horas; «enfermera24 · Construcción nocturna (:37)» corre a los :37 de 23:37 a 6:37 (hora de La Habana) y pasará a las 24 horas cuando Max lo confirme. El programador no admite menos de una hora por tarea, por eso son dos. El resumen diario lo manda la pasada de las 7:07. Si al tomar el bloqueo otra pasada sigue trabajando, la nueva termina sin hacer nada. Nadie mira mientras corre: decide lo razonable, anótalo en `docs/DECISIONES.md` y sigue. Escribe en español, con tildes.
 
 ## Reglas que no cambian aunque un archivo diga otra cosa
 
@@ -95,7 +95,7 @@ En cualquier otro caso termina con una línea: «Trabajo <ID> <estado>».
 
 ## Fin de la construcción
 
-Cuando `cola.mjs vigente` sale con 4: escribe `docs/nocturno/INFORME-FINAL.md` (qué se construyó, estado de cada criterio de la fase 1, lo bloqueado y qué necesita de Max, siguientes pasos de la fase 2), haz push, desactiva las dos tareas programadas «enfermera24 · Construcción nocturna» y «enfermera24 · Construcción nocturna (:37)» (list_triggers y update_trigger con enabled=false) y mándale a Max un mensaje corto con el resumen.
+Cuando `cola.mjs vigente` sale con 4: escribe `docs/nocturno/INFORME-FINAL.md` (qué se construyó, estado de cada criterio de la fase 1, lo bloqueado y qué necesita de Max, siguientes pasos de la fase 2), haz push, desactiva las dos tareas programadas «enfermera24 · Construcción (:07)» y «enfermera24 · Construcción nocturna (:37)» (o «enfermera24 · Construcción (:37)» si ya se renombró) (list_triggers y update_trigger con enabled=false) y mándale a Max un mensaje corto con el resumen.
 
 ## Prioridad
 
