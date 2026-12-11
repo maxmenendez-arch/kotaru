@@ -31,6 +31,8 @@ import { NotificacionesController } from './notificaciones/notificaciones.contro
 import { NotificacionesServicio } from './notificaciones/notificaciones.servicio';
 import { BitacoraController } from './bitacora/bitacora.controller';
 import { BitacoraServicio } from './bitacora/bitacora.servicio';
+import { ChatController } from './chat/chat.controller';
+import { ChatServicio } from './chat/chat.servicio';
 import { EjecucionController } from './ejecucion/ejecucion.controller';
 import { EjecucionServicio } from './ejecucion/ejecucion.servicio';
 import { SustitucionController } from './sustitucion/sustitucion.controller';
@@ -148,6 +150,7 @@ export class AppModule {
       SustitucionServicio,
       EjecucionServicio,
       BitacoraServicio,
+      ChatServicio,
     ];
     return {
       module: AppModule,
@@ -176,6 +179,7 @@ export class AppModule {
         SustitucionController,
         EjecucionController,
         BitacoraController,
+        ChatController,
         ...(opciones.controladoresExtra ?? []),
       ],
       providers: [...proveedores, ...servicios, { provide: APP_GUARD, useClass: GuardiaAcceso }],
