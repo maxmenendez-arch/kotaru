@@ -25,6 +25,14 @@ import {
   ListaMensajes,
   type MensajeChat,
 } from './ChatTurno';
+import {
+  Calificar,
+  ETIQUETAS_CLIENTE,
+  plazoRespuestaHoras,
+  puedeReportar,
+  ReportarIncidencia,
+  TIPOS_INCIDENCIA,
+} from './TrasElTurno';
 
 /** Texto casi incompresible: gzip apenas lo reduce, así se puede pasar del presupuesto a propósito. */
 const aleatorio = (kb: number) => randomBytes(kb * 1024).toString('base64');
@@ -443,6 +451,43 @@ describe('seguimiento (F1-31)', () => {
     expect(id).toBe(idLocalNuevo('chat', 1_765_500_000_000, 0.5));
     expect(idLocalNuevo('chat', 1_765_500_000_000, 0)).not.toBe(id);
     expect(idLocalNuevo('chat', 1, 0)).toMatch(/^chat-1-0{6}$/);
+  });
+
+  it('calificar y reportar un problema: solo con prestador y en sus estados', () => {
+    expect(tarjeta('completado')).toContain('Calificar a Mayra');
+    expect(tarjeta('en_curso')).not.toContain('Calificar a Mayra');
+    expect(tarjeta('completado', null)).not.toContain('Calificar');
+    for (const e of ['asignado', 'confirmado', 'en_curso', 'completado']) {
+      expect(tarjeta(e)).toContain('Reportar un problema');
+    }
+    expect(tarjeta('cancelado')).not.toContain('Reportar un problema');
+    expect(tarjeta('pendiente', null)).not.toContain('Reportar un problema');
+    expect(['pendiente', 'cancelado', 'no_presentado'].some(puedeReportar)).toBe(false);
+    const en = (c: Parameters<typeof traducir>[1], v?: Record<string, string | number>) => traducir('en', c, v);
+    expect(
+      renderToStaticMarkup(<Calificar api={sinRed} t={en} turnoId="t1" nombre="Mayra" error={() => 'error'} />),
+    ).toContain('Rate Mayra');
+    expect(
+      renderToStaticMarkup(<ReportarIncidencia api={sinRed} t={en} turnoId="t1" error={() => 'error'} />),
+    ).toContain('Report a problem');
+  });
+
+  it('reglas de incidencias y calificaciones: plazos de D-50 y textos para cada tipo y etiqueta', () => {
+    expect(plazoRespuestaHoras('acoso', false)).toBe(2);
+    expect(plazoRespuestaHoras('seguridad', false)).toBe(2);
+    expect(plazoRespuestaHoras('retraso', true)).toBe(2);
+    expect(plazoRespuestaHoras('retraso', false)).toBe(24);
+    expect(TIPOS_INCIDENCIA).toHaveLength(7);
+    for (const idioma of ['es-CU', 'en'] as const) {
+      for (const x of TIPOS_INCIDENCIA) {
+        const clave = `incidencia.t_${x}` as Parameters<typeof traducir>[1];
+        expect(traducir(idioma, clave)).not.toBe(clave);
+      }
+      for (const x of ETIQUETAS_CLIENTE) {
+        const clave = `calificar.e_${x}` as Parameters<typeof traducir>[1];
+        expect(traducir(idioma, clave)).not.toBe(clave);
+      }
+    }
   });
 
   it('reglas: turnos activos y nota con un decimal', () => {
