@@ -1,4 +1,4 @@
-import type { MotivoDescarte, Prestador, ReglasAsignacion, Solicitud } from './tipos';
+import type { Intervalo, MotivoDescarte, Prestador, ReglasAsignacion, Solicitud } from './tipos';
 import { DIA, HORA, cubre, distanciaKm, horas, horasDentro, solapan } from './utiles';
 
 /**
@@ -36,29 +36,7 @@ export function evaluarFiltros(p: Prestador, s: Solicitud, reglas: ReglasAsignac
 
   // 5. Disponible en todo el intervalo, sin solapes, con descanso y sin superar el máximo semanal.
   if (!cubre(p.disponibilidad, intervalo)) motivos.push('no_disponible');
-  const largo = (h: number) => h >= reglas.umbralTurnoLargoHoras;
-  const descanso = reglas.descansoMinimoHorasTrasTurnoLargo * HORA;
-  let solapa = false;
-  let sinDescanso = false;
-  for (const t of p.turnos) {
-    if (solapan(t, intervalo)) solapa = true;
-    else if (t.fin <= intervalo.inicio && largo(horas(t)) && intervalo.inicio - t.fin < descanso) sinDescanso = true;
-    else if (t.inicio >= intervalo.fin && largo(horas(intervalo)) && t.inicio - intervalo.fin < descanso)
-      sinDescanso = true;
-  }
-  if (solapa) motivos.push('solapa_turno');
-  if (sinDescanso) motivos.push('sin_descanso');
-  const semana = 7 * DIA;
-  const nuevas = horas(intervalo);
-  const ventanas: Array<[number, number]> = [
-    [intervalo.fin - semana, intervalo.fin],
-    [intervalo.inicio, intervalo.inicio + semana],
-  ];
-  const supera = ventanas.some(([desde, hasta]) => {
-    const previas = p.turnos.reduce((suma, t) => suma + horasDentro(t, desde, hasta), 0);
-    return previas + nuevas > reglas.maxHorasSemana;
-  });
-  if (supera) motivos.push('supera_maximo_semanal');
+  motivos.push(...conflictosDeHorario(p.turnos, intervalo, reglas));
 
   // 6. Requisitos extra que el cliente marcó como obligatorios.
   if (!s.requisitosObligatorios.every((r) => p.capacidades.includes(r))) motivos.push('no_cumple_requisitos');
@@ -78,5 +56,42 @@ export function evaluarFiltros(p: Prestador, s: Solicitud, reglas: ReglasAsignac
   //    en efectivo hasta saldarla (los de tarjeta siguen y le sirven para saldarla). D-14.
   if (s.efectivo && p.deudaEfectivoUsd >= reglas.limiteDeudaEfectivoUsd) motivos.push('deuda_efectivo');
 
+  return motivos;
+}
+
+/**
+ * Conflictos de horario de un intervalo con los turnos que la persona ya tiene: solape, falta de
+ * descanso tras un turno largo y máximo semanal (en cualquier ventana de 7 días que lo contenga).
+ * Se usa al filtrar candidatos y otra vez al ACEPTAR, con los turnos frescos de la base.
+ */
+export function conflictosDeHorario(
+  turnos: readonly Intervalo[],
+  intervalo: Intervalo,
+  reglas: Pick<ReglasAsignacion, 'umbralTurnoLargoHoras' | 'descansoMinimoHorasTrasTurnoLargo' | 'maxHorasSemana'>,
+): Array<Extract<MotivoDescarte, 'solapa_turno' | 'sin_descanso' | 'supera_maximo_semanal'>> {
+  const motivos: Array<Extract<MotivoDescarte, 'solapa_turno' | 'sin_descanso' | 'supera_maximo_semanal'>> = [];
+  const largo = (h: number) => h >= reglas.umbralTurnoLargoHoras;
+  const descanso = reglas.descansoMinimoHorasTrasTurnoLargo * HORA;
+  let solapa = false;
+  let sinDescanso = false;
+  for (const t of turnos) {
+    if (solapan(t, intervalo)) solapa = true;
+    else if (t.fin <= intervalo.inicio && largo(horas(t)) && intervalo.inicio - t.fin < descanso) sinDescanso = true;
+    else if (t.inicio >= intervalo.fin && largo(horas(intervalo)) && t.inicio - intervalo.fin < descanso)
+      sinDescanso = true;
+  }
+  if (solapa) motivos.push('solapa_turno');
+  if (sinDescanso) motivos.push('sin_descanso');
+  const semana = 7 * DIA;
+  const nuevas = horas(intervalo);
+  const ventanas: Array<[number, number]> = [
+    [intervalo.fin - semana, intervalo.fin],
+    [intervalo.inicio, intervalo.inicio + semana],
+  ];
+  const supera = ventanas.some(([desde, hasta]) => {
+    const previas = turnos.reduce((suma, t) => suma + horasDentro(t, desde, hasta), 0);
+    return previas + nuevas > reglas.maxHorasSemana;
+  });
+  if (supera) motivos.push('supera_maximo_semanal');
   return motivos;
 }

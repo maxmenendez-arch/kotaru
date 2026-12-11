@@ -23,6 +23,8 @@ export const es = {
   app: {
     titulo: 'Web app de cliente',
     descripcion: 'Aquí podrás pedir una enfermera, un enfermero o un cuidador para tu familiar en menos de 3 minutos.',
+    volverAPedir: 'Volver a pedir a {nombre}',
+    aceptarPlan: 'Aceptar todos los turnos del plan',
   },
   panel: {
     titulo: 'Panel de operaciones · {marca}',

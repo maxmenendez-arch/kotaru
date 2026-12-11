@@ -20,6 +20,8 @@ export const en: Textos = {
   app: {
     titulo: 'Client web app',
     descripcion: 'Here you will be able to book a nurse or a caregiver for your relative in under 3 minutes.',
+    volverAPedir: 'Book {nombre} again',
+    aceptarPlan: 'Accept every shift in the plan',
   },
   panel: {
     titulo: 'Operations panel · {marca}',

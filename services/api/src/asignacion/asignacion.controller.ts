@@ -26,6 +26,14 @@ export class OfertasController {
     return this.asignacion.aceptar(yo, id);
   }
 
+  /** Acepta todos los turnos ofrecidos de un plan; los que ya no caben pasan a otra persona. */
+  @Post('plan/:solicitudId/aceptar')
+  @HttpCode(200)
+  @Roles('prestador')
+  aceptarPlan(@Yo() yo: Identidad, @Param('solicitudId') solicitudId: string) {
+    return this.asignacion.aceptarPlan(yo, solicitudId);
+  }
+
   /** Rechazar consume tu turno en el ciclo; enfermedad y emergencia no cuentan para la revisión de cuenta. */
   @Post(':id/rechazar')
   @HttpCode(200)

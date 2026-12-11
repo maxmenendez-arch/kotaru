@@ -13,6 +13,8 @@ import { type Actor, type EstadoSolicitud, ESTADOS, puedeTransitar } from './maq
 const HORA = 3_600_000;
 const DURACION_TURNO: Record<string, number> = { turno_8: 8, turno_12: 12, turno_24: 24 };
 const DIAS_PLAN: Record<string, number> = { plan_7: 7, plan_15: 15, plan_30: 30 };
+/** En un plan nadie cubre más de 12 h de un mismo día: lo que pase de ahí exige rotación. */
+export const MAX_HORAS_POR_PERSONA_Y_DIA = 12;
 
 export const nuevaSolicitud = z
   .object({
@@ -44,11 +46,17 @@ export function turnosDe(
   const inicio = Date.parse(s.inicio);
   if (s.modalidad === 'visita') return [{ inicio, fin: inicio + (s.duracionHoras ?? 1) * HORA }];
   if (DURACION_TURNO[s.modalidad]) return [{ inicio, fin: inicio + DURACION_TURNO[s.modalidad]! * HORA }];
+  // Planes: un bloque diario. Más de 12 h al día se parte en bloques de 12 h como máximo, que el
+  // motor nunca da seguidos a la misma persona (descanso tras turno largo): rotación de dos o más.
   const horas = s.turnoHoras ?? 12;
-  return Array.from({ length: DIAS_PLAN[s.modalidad]! }, (_, d) => ({
-    inicio: inicio + d * 24 * HORA,
-    fin: inicio + d * 24 * HORA + horas * HORA,
-  }));
+  const bloques = Math.ceil(horas / MAX_HORAS_POR_PERSONA_Y_DIA);
+  const largo = (horas / bloques) * HORA;
+  return Array.from({ length: DIAS_PLAN[s.modalidad]! }, (_, d) =>
+    Array.from({ length: bloques }, (_, b) => ({
+      inicio: inicio + d * 24 * HORA + b * largo,
+      fin: inicio + d * 24 * HORA + (b + 1) * largo,
+    })),
+  ).flat();
 }
 
 /**
@@ -63,6 +71,26 @@ export class SolicitudesServicio {
     private readonly configuracion: ConfiguracionServicio,
     private readonly catalogo: CatalogoServicio,
   ) {}
+
+  /**
+   * «Volver a pedir a [nombre]»: quienes atendieron a este cliente en el último año, siguen
+   * aprobados y no están bloqueados por él. Solo el nombre de pila. Es la única forma de elegir
+   * favorito: así nadie puede pedir a una persona concreta que no conoce.
+   */
+  async prestadoresAnteriores(yo: Identidad) {
+    const { rows } = await this.pool.query<{ prestadorId: string; nombre: string; ultimaVez: Date; turnos: number }>(
+      `SELECT p.usuario_id AS "prestadorId", split_part(trim(p.nombre), ' ', 1) AS nombre,
+              max(t.fin) AS "ultimaVez", count(*)::int AS turnos
+         FROM turno t JOIN solicitud s ON s.id = t.solicitud_id JOIN prestador p ON p.usuario_id = t.prestador_id
+         LEFT JOIN cliente cl ON cl.usuario_id = s.cliente_id
+        WHERE s.cliente_id = $1 AND t.estado IN ('asignado', 'confirmado', 'en_curso', 'completado')
+          AND t.inicio > now() - interval '365 days' AND p.estado = 'aprobado'
+          AND NOT (p.usuario_id = ANY (coalesce(cl.prestadores_bloqueados, '{}')))
+        GROUP BY p.usuario_id, p.nombre ORDER BY max(t.fin) DESC LIMIT 10`,
+      [yo.usuarioId],
+    );
+    return rows;
+  }
 
   async crear(yo: Identidad, d: NuevaSolicitud, ahora = Date.now()) {
     const paciente = await this.pool.query(
@@ -85,6 +113,9 @@ export class SolicitudesServicio {
       [d.lugar.direccion.municipio, d.lugar.direccion.provincia],
     );
     if (!municipio.rows[0]) throw new UnprocessableEntityException({ error: 'zona_sin_servicio' });
+
+    if (d.favoritoId && !(await this.prestadoresAnteriores(yo)).some((p) => p.prestadorId === d.favoritoId))
+      throw new UnprocessableEntityException({ error: 'favorito_no_valido' });
 
     const turnos = turnosDe(d);
     const precios = await this.configuracion.obtener('precios');

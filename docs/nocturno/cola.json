@@ -312,10 +312,10 @@
       "objetivo": "Turnos recurrentes de planes de 7, 15 y 30 días con el mismo motor; quien acepta el primer turno tiene preferencia en los siguientes; más de 12 h al día exige rotación de dos o más prestadores; «Volver a pedir a [nombre]».",
       "aceptacion": ["Un plan de 15 días se asigna completo en prueba"],
       "depende": ["F1-15"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Planes: bloques diarios; más de 12 h/día se parte en bloques de 12 h que el motor no da seguidos (rotación). Solo se ofrece el primer turno hasta que alguien lo acepta; después el resto va primero a esa persona (continuidad por franja horaria), que puede aceptar el plan entero (POST /ofertas/plan/:id/aceptar). Al aceptar se revisan solape, descanso y máximo semanal (conflictosDeHorario en @e24/asignacion). «Volver a pedir a [nombre]»: GET /solicitudes/prestadores-anteriores y favorito limitado a quien ya atendió al cliente. Prueba: un plan de 15 días se asigna completo (D-27).",
+      "actualizado": "2026-12-11T03:25:29.347Z"
     },
     {
       "id": "F1-17",

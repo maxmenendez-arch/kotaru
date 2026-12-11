@@ -49,6 +49,13 @@ export class SolicitudesController {
     return this.solicitudes.cancelar(yo, id, validar(conMotivo, cuerpo).motivo);
   }
 
+  /** Para el botón «Volver a pedir a [nombre]». */
+  @Get('prestadores-anteriores')
+  @Roles('cliente')
+  prestadoresAnteriores(@Yo() yo: Identidad) {
+    return this.solicitudes.prestadoresAnteriores(yo);
+  }
+
   @Get()
   @Roles('cliente')
   listar(@Yo() yo: Identidad) {

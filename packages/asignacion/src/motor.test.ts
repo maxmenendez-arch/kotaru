@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluarFiltros } from './filtros';
+import { conflictosDeHorario, evaluarFiltros } from './filtros';
 import { asignar, reglasAsignacionPorDefecto } from './motor';
 import type { Prestador, Solicitud } from './tipos';
 import { DIA, HORA } from './utiles';
@@ -249,5 +249,27 @@ describe('paso 2: orden por turno justo', () => {
     expect(r.descartes).toEqual([{ prestadorId: 'b', motivos: ['cuenta_inactiva'] }]);
     expect(r.orden[0]).toMatchObject({ prestadorId: 'a', horasVentana: 0, esFavorito: false });
     expect(JSON.parse(JSON.stringify(r))).toEqual(r); // serializable para registro_asignacion
+  });
+});
+
+describe('conflictosDeHorario (también se usa al aceptar)', () => {
+  const H = 3_600_000;
+  const reglas = { umbralTurnoLargoHoras: 12, descansoMinimoHorasTrasTurnoLargo: 8, maxHorasSemana: 60 };
+  const dia = (d: number, desde: number, horas: number) => ({
+    inicio: (d * 24 + desde) * H,
+    fin: (d * 24 + desde + horas) * H,
+  });
+
+  it('dos bloques de 12 h seguidos el mismo día exigen rotación (sin descanso)', () => {
+    expect(conflictosDeHorario([dia(0, 8, 12)], dia(0, 20, 12), reglas)).toEqual(['sin_descanso']);
+    expect(conflictosDeHorario([dia(0, 20, 12)], dia(0, 8, 12), reglas)).toEqual(['sin_descanso']);
+    expect(conflictosDeHorario([dia(0, 8, 12)], dia(1, 8, 12), reglas)).toEqual([]);
+  });
+
+  it('cinco días de 12 h llenan la semana: el sexto excede; tras dos días libres vuelve a caber', () => {
+    const cinco = [0, 1, 2, 3, 4].map((d) => dia(d, 8, 12));
+    expect(conflictosDeHorario(cinco, dia(5, 8, 12), reglas)).toEqual(['supera_maximo_semanal']);
+    expect(conflictosDeHorario(cinco, dia(7, 8, 12), reglas)).toEqual([]);
+    expect(conflictosDeHorario(cinco, dia(2, 9, 2), reglas)).toContain('solapa_turno');
   });
 });

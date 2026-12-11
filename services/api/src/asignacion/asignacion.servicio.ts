@@ -1,5 +1,11 @@
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { type Prestador, type ReglasAsignacion, asignar } from '@e24/asignacion';
+import {
+  type Prestador,
+  type ReglasAsignacion,
+  asignar,
+  conflictosDeHorario,
+  reglasAsignacionPorDefecto,
+} from '@e24/asignacion';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import type { ValorConfiguracion } from '../configuracion/claves';
@@ -49,13 +55,28 @@ export class AsignacionServicio {
   /** Lo que corre el worker cada minuto: vence ofertas y ofrece los turnos que esperan. */
   async procesar(ahora = Date.now()): Promise<{ vencidas: number; ofrecidas: number; escaladas: number }> {
     const vencidas = await this.vencerOfertas(ahora);
+    return { vencidas, ...(await this.ofrecerPendientes(ahora)) };
+  }
+
+  /**
+   * Ofrece los turnos sin persona ni oferta pendiente. En un plan, mientras nadie tenga el PRIMER
+   * turno no se ofrece el resto: así quien acepta el primero recibe primero los siguientes
+   * (continuidad). Con `solicitudId` se limita a una solicitud (p. ej. justo tras aceptar).
+   */
+  async ofrecerPendientes(ahora = Date.now(), solicitudId?: string): Promise<{ ofrecidas: number; escaladas: number }> {
     const { rows } = await this.pool.query<{ id: string }>(
       `SELECT t.id FROM turno t JOIN solicitud s ON s.id = t.solicitud_id
         WHERE s.estado IN ('buscando', 'ofertada', 'asignada', 'confirmada') AND t.estado = 'pendiente'
           AND t.prestador_id IS NULL AND t.escalado_en IS NULL AND t.inicio > $1
+          AND ($2::uuid IS NULL OR s.id = $2)
           AND NOT EXISTS (SELECT 1 FROM oferta o WHERE o.turno_id = t.id AND o.respuesta IS NULL)
-        ORDER BY t.inicio LIMIT 50`,
-      [new Date(ahora)],
+          AND (s.modalidad NOT LIKE 'plan\\_%' OR NOT EXISTS (
+                SELECT 1 FROM (SELECT t0.id, t0.prestador_id, t0.escalado_en, t0.estado, t0.inicio FROM turno t0
+                                WHERE t0.solicitud_id = s.id ORDER BY t0.inicio LIMIT 1) primero
+                 WHERE primero.id <> t.id AND primero.prestador_id IS NULL AND primero.escalado_en IS NULL
+                   AND primero.estado = 'pendiente' AND primero.inicio > $1))
+        ORDER BY t.inicio LIMIT 100`,
+      [new Date(ahora), solicitudId ?? null],
     );
     let ofrecidas = 0;
     let escaladas = 0;
@@ -64,7 +85,7 @@ export class AsignacionServicio {
       if (r.resultado === 'ofertada') ofrecidas++;
       if (r.resultado === 'escalada') escaladas++;
     }
-    return { vencidas, ofrecidas, escaladas };
+    return { ofrecidas, escaladas };
   }
 
   /** Ofrece el turno al siguiente candidato (o escala). Seguro ante llamadas simultáneas. */
@@ -172,7 +193,7 @@ export class AsignacionServicio {
 
   async misOfertas(yo: Identidad) {
     const { rows } = await this.pool.query(
-      `SELECT o.id, o.vence_en AS "venceEn", t.inicio, t.fin, s.servicio, s.modalidad, s.municipio, s.urgente,
+      `SELECT o.id, s.id AS "solicitudId", o.vence_en AS "venceEn", t.inicio, t.fin, s.servicio, s.modalidad, s.municipio, s.urgente,
               s.requisitos, p.sexo AS "sexoPaciente", extract(year FROM now())::int - p.anio_nacimiento AS "edadPaciente"
          FROM oferta o JOIN turno t ON t.id = o.turno_id JOIN solicitud s ON s.id = t.solicitud_id JOIN paciente p ON p.id = s.paciente_id
         WHERE o.prestador_id = $1 AND o.respuesta IS NULL AND o.vence_en > now() ORDER BY o.vence_en`,
@@ -186,27 +207,36 @@ export class AsignacionServicio {
    * no tenga otro turno que se solape. Así, aunque lleguen 100 aceptaciones a la vez, cada turno
    * queda con un solo prestador y cada prestador sin solapes.
    */
-  async aceptar(yo: Identidad, ofertaId: string, ahora = Date.now()) {
+  async aceptar(yo: Identidad, ofertaId: string, ahora = Date.now(), { ofrecerResto = true } = {}) {
+    const reglas = { ...reglasAsignacionPorDefecto, ...(await this.configuracion.obtener('asignacion')) };
     const c = await this.pool.connect();
     let siguienteTurno: string | null = null;
+    let restoDelPlan: string | null = null;
     try {
       await c.query('BEGIN');
       const o = await this.ofertaPendiente(c, yo, ofertaId, ahora);
       const turno = await this.turno(c, o.turno_id, true);
       await c.query('SELECT 1 FROM prestador WHERE usuario_id = $1 FOR UPDATE', [yo.usuarioId]);
-      const solape = await c.query(
-        `SELECT 1 FROM turno WHERE prestador_id = $1 AND estado IN ('asignado', 'confirmado', 'en_curso')
-            AND inicio < $3 AND fin > $2 LIMIT 1`,
-        [yo.usuarioId, turno.inicio, turno.fin],
+      // Se vuelve a comprobar con sus turnos de ahora: solape, descanso y máximo semanal (otras
+      // ofertas aceptadas desde que se le ofreció este turno pueden haberlo vuelto imposible).
+      const propios = await c.query<{ inicio: Date; fin: Date }>(
+        `SELECT inicio, fin FROM turno WHERE prestador_id = $1 AND estado IN ('asignado', 'confirmado', 'en_curso')
+            AND inicio < $3 AND fin > $2`,
+        [yo.usuarioId, new Date(turno.inicio.getTime() - 8 * DIA), new Date(turno.fin.getTime() + 8 * DIA)],
       );
-      if (turno.prestador_id || solape.rows[0]) {
+      const conflictos = conflictosDeHorario(
+        propios.rows.map((t) => ({ inicio: t.inicio.getTime(), fin: t.fin.getTime() })),
+        { inicio: turno.inicio.getTime(), fin: turno.fin.getTime() },
+        reglas,
+      );
+      if (turno.prestador_id || conflictos.length) {
         await c.query(
           `UPDATE oferta SET respuesta = 'anulada', respondida_en = $2, motivo = 'conflicto_de_horario' WHERE id = $1`,
           [ofertaId, new Date(ahora)],
         );
         await c.query('COMMIT');
         siguienteTurno = turno.prestador_id ? null : turno.id;
-        throw new ConflictException({ error: 'conflicto_de_horario' });
+        throw new ConflictException({ error: 'conflicto_de_horario', motivos: conflictos });
       }
       await c.query(`UPDATE oferta SET respuesta = 'aceptada', respondida_en = $2 WHERE id = $1`, [
         ofertaId,
@@ -217,7 +247,11 @@ export class AsignacionServicio {
         yo.usuarioId,
         new Date(ahora),
       ]);
-      const s = await c.query<{ estado: string }>('SELECT estado FROM solicitud WHERE id = $1', [turno.solicitud_id]);
+      const s = await c.query<{ estado: string; modalidad: string }>(
+        'SELECT estado, modalidad FROM solicitud WHERE id = $1',
+        [turno.solicitud_id],
+      );
+      if (s.rows[0]!.modalidad.startsWith('plan_') && ofrecerResto) restoDelPlan = turno.solicitud_id;
       if (s.rows[0]!.estado === 'ofertada') {
         await this.solicitudes.transitar(
           c,
@@ -236,7 +270,36 @@ export class AsignacionServicio {
     } finally {
       c.release();
       if (siguienteTurno) await this.ofrecerSiguiente(siguienteTurno, ahora).catch(() => undefined);
+      if (restoDelPlan) await this.ofrecerPendientes(ahora, restoDelPlan).catch(() => undefined);
     }
+  }
+
+  /**
+   * Acepta de una vez todas las ofertas pendientes de un plan, en orden de fecha. Las que ya no
+   * caben (máximo semanal, descanso) se anulan y pasan a otra persona: el plan se cubre en rotación.
+   */
+  async aceptarPlan(yo: Identidad, solicitudId: string, ahora = Date.now()) {
+    if (!z.uuid().safeParse(solicitudId).success) throw new NotFoundException({ error: 'sin_ofertas' });
+    const { rows } = await this.pool.query<{ id: string }>(
+      `SELECT o.id FROM oferta o JOIN turno t ON t.id = o.turno_id
+        WHERE o.prestador_id = $1 AND t.solicitud_id = $2 AND o.respuesta IS NULL AND o.vence_en > $3
+        ORDER BY t.inicio`,
+      [yo.usuarioId, solicitudId, new Date(ahora)],
+    );
+    if (!rows.length) throw new NotFoundException({ error: 'sin_ofertas' });
+    let aceptados = 0;
+    let noCaben = 0;
+    for (const o of rows) {
+      try {
+        await this.aceptar(yo, o.id, ahora, { ofrecerResto: false });
+        aceptados++;
+      } catch (error) {
+        if (!(error instanceof ConflictException)) throw error;
+        noCaben++;
+      }
+    }
+    await this.ofrecerPendientes(ahora, solicitudId);
+    return { aceptados, noCaben };
   }
 
   async rechazar(yo: Identidad, ofertaId: string, r: z.infer<typeof respuestaRechazo>, ahora = Date.now()) {
@@ -390,10 +453,14 @@ export class AsignacionServicio {
     const s = (
       await c.query(
         `SELECT s.*, sc.certificaciones_aceptadas, cl.prestadores_bloqueados,
-                (SELECT t2.prestador_id FROM turno t2 WHERE t2.solicitud_id = s.id AND t2.prestador_id IS NOT NULL ORDER BY t2.inicio LIMIT 1) AS continuidad
+                -- Continuidad: quien tiene en el plan el bloque de la misma hora del día más cercano.
+                (SELECT t2.prestador_id FROM turno t2
+                  WHERE t2.solicitud_id = s.id AND t2.prestador_id IS NOT NULL AND t2.id <> $2
+                    AND mod(round(extract(epoch FROM t2.inicio - $3::timestamptz))::bigint, 86400) = 0
+                  ORDER BY abs(extract(epoch FROM t2.inicio - $3::timestamptz)) LIMIT 1) AS continuidad
            FROM solicitud s JOIN servicio_catalogo sc ON sc.codigo = s.servicio JOIN cliente cl ON cl.usuario_id = s.cliente_id
           WHERE s.id = $1`,
-        [turno.solicitud_id],
+        [turno.solicitud_id, turno.id, turno.inicio],
       )
     ).rows[0];
     const reglasMotor: Partial<ReglasAsignacion> = { ...asig, limiteDeudaEfectivoUsd: limiteDeuda };

@@ -129,3 +129,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Pruebas: 38 en el paquete; contraste AA comprobado para cada par de colores de la hoja.
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: ninguna.
+
+## 2026-12-10 23:25 (La Habana) · F1-16 · hecho (sesión de la tarde)
+
+- Qué se hizo: planes de 7, 15 y 30 días con continuidad y rotación; aceptar un plan entero; «Volver a pedir a [nombre]».
+- Pruebas: plan de 15 días asignado completo sin superar el máximo semanal; plan de 24 h/día cubierto en rotación sin bloques seguidos; favorito no válido rechazado.
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: D-27.
