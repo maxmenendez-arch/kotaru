@@ -98,6 +98,25 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2))
 
+  packages/asignacion:
+    dependencies:
+      '@e24/config':
+        specifier: workspace:*
+        version: link:../config
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(@swc/core@1.16.30)(postcss@8.5.34)(typescript@6.0.3)
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2))
+
   packages/config:
     devDependencies:
       tsup:

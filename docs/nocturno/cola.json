@@ -11,10 +11,10 @@
         "El flujo de CI corre en push a enfermera24 y no toca otras ramas de kotaru"
       ],
       "depende": [],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 1,
-      "nota": "",
-      "actualizado": "2026-12-11T01:00:14.266Z"
+      "nota": "ESLint, Prettier, pnpm verificar y CI en GitHub Actions (solo rama enfermera24, con PostGIS de servicio). TypeScript 6 (D-19).",
+      "actualizado": "2026-12-11T01:09:46.463Z"
     },
     {
       "id": "F0-02",
@@ -246,10 +246,10 @@
       "objetivo": "Paquete puro @e24/asignacion con los 9 filtros obligatorios de la especificación, cada descarte con su motivo.",
       "aceptacion": ["Un caso de prueba por filtro", "Cero dependencias de base de datos"],
       "depende": ["F0-01"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Paquete puro @e24/asignacion: 9 filtros con todos los motivos de descarte; pruebas por filtro.",
+      "actualizado": "2026-12-11T01:09:46.525Z"
     },
     {
       "id": "F1-13",
@@ -258,10 +258,10 @@
       "objetivo": "Orden por horas asignadas en 30 días, luego más tiempo desde la última asignación, luego menor distancia, luego sorteo con semilla registrada; los nuevos entran con la mediana del grupo; modo alternativo proporcional a la disponibilidad; favorito primero y exclusiones.",
       "aceptacion": ["El sorteo es reproducible con la semilla", "La calidad nunca da prioridad, solo filtra"],
       "depende": ["F1-12"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Orden por horas (D-15), última asignación, distancia y sorteo con semilla; mediana para nuevos; modo proporcional; favorito; ciclo de rechazo (D-17).",
+      "actualizado": "2026-12-11T01:09:46.579Z"
     },
     {
       "id": "F1-14",
@@ -270,10 +270,10 @@
       "objetivo": "Prueba automática: 1.000 solicitudes y 50 prestadores con igual disponibilidad; la diferencia de horas entre el que más y el que menos recibe no supera el 15 %. Función de informe mensual de equidad con alerta si alguien elegible queda más de un 30 % por debajo de la media.",
       "aceptacion": ["Simulación en verde dentro de la batería de pruebas"],
       "depende": ["F1-13"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Simulación 1.000/50 en 5 semillas ≤ 13 % (D-16); informe de equidad con alerta > 30 %.",
+      "actualizado": "2026-12-11T01:09:46.638Z"
     },
     {
       "id": "F1-15",

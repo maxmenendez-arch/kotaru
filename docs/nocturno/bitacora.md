@@ -9,3 +9,18 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: 20261210-2157-99436a8, sana (api, db y redis healthy; /api/v1/salud ok en piloto).
 - Decisiones nuevas: D-01 a D-13.
 - Pendiente para la siguiente pasada: F0-01 (calidad del monorepo y CI).
+
+## 2026-12-10 20:35 (La Habana) · F0-01 · hecho (sesión de la tarde)
+
+- Qué se hizo: ESLint (typescript-eslint, react-hooks) y Prettier en todo el monorepo; `pnpm verificar` (formato, lint, build, tipos y pruebas con Postgres local); CI en GitHub Actions solo para la rama enfermera24 con PostGIS como servicio. TypeScript 6 (D-19).
+- Pruebas: 11 en verde.
+- Desplegado: no (sin cambios de ejecución).
+- Decisiones nuevas: D-19.
+
+## 2026-12-10 20:40 (La Habana) · F1-12, F1-13, F1-14 · hecho (sesión de la tarde)
+
+- Qué se hizo: paquete puro `@e24/asignacion`: los 9 filtros obligatorios con todos los motivos de descarte; orden por turno justo (horas en 30 días incluidos turnos futuros, última asignación, distancia, sorteo con semilla registrada); mediana para nuevos; modo proporcional; favorito primero; exclusiones; ciclo de rechazo; resultado serializable para `registro_asignacion`; informe de equidad con alertas; simulador.
+- Pruebas: 42 del motor en verde. Simulación 1.000 solicitudes / 50 prestadores: diferencia ≤ 13 % en 5 semillas (meta 15 %).
+- Desplegado: no (el motor se conecta a la API en F1-15).
+- Decisiones nuevas: D-14 a D-18.
+- Pendiente: F1-15 conectará el motor a la base de datos, BullMQ y la prueba de concurrencia.
