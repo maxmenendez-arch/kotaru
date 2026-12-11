@@ -379,10 +379,10 @@
       "objetivo": "Aplicación de la política de cancelación con compensación al prestador; reembolsos totales o parciales con doble aprobación por encima de un umbral; todo auditado.",
       "aceptacion": ["Casos de las tres franjas probados", "Doble aprobación obligatoria sobre el umbral"],
       "depende": ["F1-19"],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 1,
-      "nota": "",
-      "actualizado": "2026-12-11T08:38:06.449Z"
+      "nota": "Cancelación con reembolso y compensación en el libro (tres franjas); reembolsos manuales con doble aprobación sobre el umbral (D-42). Pendiente: orden de devolución a TropiPay real.",
+      "actualizado": "2026-12-11T08:45:20.721Z"
     },
     {
       "id": "F1-22",
