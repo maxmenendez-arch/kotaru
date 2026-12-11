@@ -17,7 +17,7 @@ El piloto corre en el VPS de vigía (Hostinger, VM `2241473`, `179.67.231.155`) 
 
 Nadie fuera del VPS conoce los secretos (D-13). El servicio `secretos` crea, si faltan, `db_clave`, `redis_clave`, `clave_datos`, `secreto_jwt` y `app.env` en el volumen `secretos`; `api` y `worker` cargan `app.env` al arrancar.
 
-La contraseña de la vista previa (usuario `vista`) la genera el contenedor `web` la primera vez y la escribe una sola vez en su registro: hPanel → VPS → Docker Manager → `enfermera24` → contenedor `web` → registros. Para cambiarla, borra `/data/vista.txt` del volumen `caddy_datos` y reinicia (sale una nueva en el registro).
+La contraseña de la vista previa (usuario `vista`) la genera el contenedor `web` la primera vez y la escribe una sola vez en su registro: hPanel → VPS → Docker Manager → `enfermera24` → contenedor `web` → registros. Para fijar una concreta, pon `E24_VISTA_CONTRASENA=<la que quieras>` en las variables de entorno del proyecto `enfermera24` en hPanel (nunca en el repo) y vuelve a desplegar el proyecto; el contenedor `web` la guarda en `/data/vista.txt`. Si quitas la variable se mantiene la última. Para volver a una aleatoria, quita la variable, borra `/data/vista.txt` del volumen `caddy_datos` y reinicia (sale una nueva en el registro).
 
 Pendientes de que Max las consiga: claves de TropiPay (sandbox y luego producción) y proveedor de SMS. Cuando existan, se añadirán como archivos del volumen `secretos` con un procedimiento que no los haga pasar por el chat (trabajo F1-18).
 

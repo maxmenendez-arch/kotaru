@@ -63,7 +63,7 @@ services:
   web:
     image: caddy:2
     command: ["sh", "/web.sh"]
-    environment: {E24_DOMINIO: "${E24_DOMINIO:-enfermera24.com}", E24_VISTA_USUARIO: vista}
+    environment: {E24_DOMINIO: "${E24_DOMINIO:-enfermera24.com}", E24_VISTA_USUARIO: vista, E24_VISTA_CONTRASENA: "${E24_VISTA_CONTRASENA:-}"}
     configs: [{source: web, target: /web.sh}]
     volumes: [codigo:/opt/e24:ro, caddy_datos:/data]
     depends_on: {api: {condition: service_healthy}}
@@ -102,6 +102,8 @@ configs:
     content: |
       #!/bin/sh
       set -eu
+      # Contrasena elegida por Max: llega por el entorno del proyecto en hPanel, nunca por el repo.
+      if [ -n "$${E24_VISTA_CONTRASENA:-}" ]; then (umask 077; printf '%s' "$$E24_VISTA_CONTRASENA" > /data/vista.txt); fi
       if [ ! -s /data/vista.txt ]; then
         (umask 077; head -c 24 /dev/urandom | base64 | tr -d '/+=' | cut -c1-20 > /data/vista.txt)
         echo "VISTA PREVIA de enfermera24 -> usuario: vista  contrasena: $$(cat /data/vista.txt)"
