@@ -300,6 +300,10 @@ export const en: Textos = {
   avisos: {
     recordatorioConfirmar:
       '{marca}: you have a shift on {fecha} in {municipio}. Confirm it in the app before {limite} or it will go to someone else.',
+    checkinCliente: '{marca}: the carer has arrived and started the service ({hora}).',
+    checkoutCliente: '{marca}: the service has ended ({horas} h). Please confirm it in the app.',
+    retrasoCliente: '{marca}: the carer for the service on {fecha} has not arrived yet. Our coordinators are on it.',
+    horasExtraPrestador: '{marca}: the client asks for {minutos} more minutes. Accept or decline in the app.',
     recordatorioTurno: '{marca}: your shift on {fecha} in {municipio} starts soon. Thanks for confirming.',
     sustitucionCliente: '{marca}: we are finding someone else for the service on {fecha}. We will send you their name.',
     sustitucionPrestador: '{marca}: the shift on {fecha} has gone to someone else. Details in the app.',

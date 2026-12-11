@@ -54,6 +54,8 @@ export const TRANSICIONES: Tabla = {
   },
   asignada: {
     confirmada: ['prestador'],
+    // Check-in de un turno aceptado dentro del plazo de confirmación, antes de que el worker lo confirme (D-46).
+    en_curso: ['prestador', 'coordinador'],
     buscando: ['sistema', 'coordinador'],
     no_presentado: ['sistema', 'coordinador'],
     ...CANCELAR,

@@ -6,6 +6,7 @@ import { Redis } from 'ioredis';
 import { Pool } from 'pg';
 import { AppModule } from './app.module';
 import { AsignacionServicio } from './asignacion/asignacion.servicio';
+import { EjecucionServicio } from './ejecucion/ejecucion.servicio';
 import { SustitucionServicio } from './sustitucion/sustitucion.servicio';
 import { ConciliacionServicio, ayerHabana } from './conciliacion/conciliacion.servicio';
 import { leerEntorno } from './config/entorno';
@@ -29,6 +30,7 @@ async function arrancar(): Promise<void> {
   });
   const asignacion = app.get(AsignacionServicio);
   const sustitucion = app.get(SustitucionServicio);
+  const ejecucion = app.get(EjecucionServicio);
   const conciliacion = app.get(ConciliacionServicio);
   const notificaciones = app.get(NotificacionesServicio);
 
@@ -51,6 +53,9 @@ async function arrancar(): Promise<void> {
         const p = await sustitucion.procesar();
         if (p.recordatorios || p.autoconfirmados || p.sustituidos)
           console.log(`confirmación previa: ${JSON.stringify(p)}`);
+        // Más de 15 min sin check-in: alerta a la coordinación y aviso al cliente (F1-25).
+        const retrasos = await ejecucion.alertarRetrasos();
+        if (retrasos.alertas) console.warn(`ALERTA check-in: ${retrasos.alertas} turno(s) con retraso sin check-in`);
         const r = await asignacion.procesar();
         if (r.vencidas || r.ofrecidas || r.escaladas) console.log(`asignación: ${JSON.stringify(r)}`);
       }

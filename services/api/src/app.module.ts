@@ -29,6 +29,8 @@ import { FirmaTokens } from './identidad/tokens';
 import { type Notificador, NotificadorSimulado } from './notificaciones/notificador';
 import { NotificacionesController } from './notificaciones/notificaciones.controller';
 import { NotificacionesServicio } from './notificaciones/notificaciones.servicio';
+import { EjecucionController } from './ejecucion/ejecucion.controller';
+import { EjecucionServicio } from './ejecucion/ejecucion.servicio';
 import { SustitucionController } from './sustitucion/sustitucion.controller';
 import { SustitucionServicio } from './sustitucion/sustitucion.servicio';
 import { InvitacionesController, PacientesController } from './pacientes/pacientes.controller';
@@ -142,6 +144,7 @@ export class AppModule {
       LiquidacionesServicio,
       NotificacionesServicio,
       SustitucionServicio,
+      EjecucionServicio,
     ];
     return {
       module: AppModule,
@@ -168,6 +171,7 @@ export class AppModule {
         OfertasController,
         AsignacionController,
         SustitucionController,
+        EjecucionController,
         ...(opciones.controladoresExtra ?? []),
       ],
       providers: [...proveedores, ...servicios, { provide: APP_GUARD, useClass: GuardiaAcceso }],
