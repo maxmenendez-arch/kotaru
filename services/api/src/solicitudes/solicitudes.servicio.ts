@@ -98,7 +98,16 @@ export class SolicitudesServicio {
     return rows;
   }
 
-  async crear(yo: Identidad, d: NuevaSolicitud, ahora = Date.now()) {
+  /**
+   * Crea la solicitud en borrador. `porTelefono`: la coordinación la da de alta en nombre del
+   * cliente (F1-32); se aplican las reglas del cliente y el historial dice quién la creó.
+   */
+  async crear(
+    yo: Identidad,
+    d: NuevaSolicitud,
+    ahora = Date.now(),
+    porTelefono?: { coordinadorId: string; motivo: string },
+  ) {
     const paciente = await this.pool.query(
       'SELECT id FROM paciente WHERE id = $1 AND cliente_id = $2 AND archivado_en IS NULL',
       [d.pacienteId, yo.usuarioId],
@@ -182,8 +191,10 @@ export class SolicitudesServicio {
         ]);
       }
       await c.query(
-        `INSERT INTO transicion_solicitud (solicitud_id, de, a, actor_tipo, actor_id, motivo) VALUES ($1, NULL, 'borrador', 'cliente', $2, 'creada')`,
-        [id, yo.usuarioId],
+        `INSERT INTO transicion_solicitud (solicitud_id, de, a, actor_tipo, actor_id, motivo) VALUES ($1, NULL, 'borrador', $2, $3, $4)`,
+        porTelefono
+          ? [id, 'coordinador', porTelefono.coordinadorId, `creada por teléfono: ${porTelefono.motivo}`]
+          : [id, 'cliente', yo.usuarioId, 'creada'],
       );
       return {
         id,

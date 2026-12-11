@@ -43,6 +43,8 @@ import { DiagnosticoController } from './diagnostico/diagnostico.controller';
 import { EfectivoController } from './efectivo/efectivo.controller';
 import { EfectivoServicio } from './efectivo/efectivo.servicio';
 import { DiagnosticoServicio } from './diagnostico/diagnostico.servicio';
+import { PanelController } from './panel/panel.controller';
+import { PanelServicio } from './panel/panel.servicio';
 import { SolicitudesController } from './solicitudes/solicitudes.controller';
 import { SolicitudesServicio } from './solicitudes/solicitudes.servicio';
 
@@ -124,11 +126,13 @@ export class AppModule {
       PagosServicio,
       ContabilidadServicio,
       EfectivoServicio,
+      PanelServicio,
     ];
     return {
       module: AppModule,
       controllers: [
         SaludController,
+        PanelController,
         IdentidadController,
         YoController,
         ConfiguracionController,

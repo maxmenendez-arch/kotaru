@@ -57,7 +57,7 @@ const cotizacion = {
     uploadThroughput: (400 * 1024) / 8,
   });
   // Ya entró antes (renovación guardada): se mide pedir y pagar, no el código de acceso.
-  await ctx.addInitScript(() => window.localStorage.setItem('e24.renovacion', 'r'));
+  await ctx.addInitScript(() => globalThis.localStorage.setItem('e24.renovacion', 'r'));
   const pedidas = [];
   await page.route('**/api/v1/**', async (route) => {
     const u = new URL(route.request().url());

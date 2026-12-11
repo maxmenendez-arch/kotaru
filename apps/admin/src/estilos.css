@@ -27,3 +27,104 @@ dt {
 dd {
   margin: 0;
 }
+.pagina--panel {
+  max-width: 72rem;
+}
+.cabecera-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e24-espacio3);
+}
+.pestanas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e24-espacio2);
+  margin: var(--e24-espacio4) 0;
+  border-bottom: var(--e24-grosor-borde) solid var(--e24-borde-suave);
+}
+.pestana {
+  min-height: var(--e24-objetivo-tactil);
+  padding: 0 var(--e24-espacio4);
+  font: inherit;
+  font-weight: 600;
+  color: var(--e24-texto);
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+}
+.pestana--activa {
+  color: var(--e24-primario-oscuro);
+  border-bottom-color: var(--e24-primario);
+}
+.pestana:focus-visible {
+  outline: var(--e24-grosor-foco) solid var(--e24-foco);
+}
+.monitor {
+  display: grid;
+  gap: var(--e24-espacio4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.grupo--activo {
+  border-left: 4px solid var(--e24-peligro);
+}
+.lista-monitor {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fila-monitor {
+  padding: var(--e24-espacio2) 0;
+  border-top: 1px solid var(--e24-borde-suave);
+  overflow-wrap: anywhere;
+}
+.detalle,
+.vacio {
+  color: var(--e24-texto-secundario);
+  font-size: var(--e24-letra-pequena);
+}
+.etiqueta {
+  display: inline-block;
+  margin-right: var(--e24-espacio2);
+  padding: 0 0.4rem;
+  border-radius: var(--e24-radio-pequeno);
+  font-size: var(--e24-letra-pequena);
+  font-weight: 700;
+}
+.etiqueta--urgente {
+  color: var(--e24-sobre-peligro);
+  background: var(--e24-peligro);
+}
+.tabla-envoltura {
+  overflow-x: auto;
+}
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--e24-letra-pequena);
+}
+.tabla th,
+.tabla td {
+  padding: var(--e24-espacio2);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--e24-borde-suave);
+}
+.formulario {
+  display: grid;
+  gap: var(--e24-espacio3);
+  max-width: 36rem;
+}
+.formulario--fila {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+}
+.codigos {
+  columns: 2;
+  font-size: 1.1rem;
+}
+.clave {
+  overflow-wrap: anywhere;
+}

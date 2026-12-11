@@ -511,10 +511,10 @@
       "objetivo": "Acceso con 2FA, monitor en tiempo real (sin asignar, sin confirmar, check-ins tardíos, incidencias abiertas), cola de solicitudes y alta de solicitudes por teléfono en nombre del cliente.",
       "aceptacion": ["Solo personal con 2FA entra"],
       "depende": ["F1-03", "F1-15"],
-      "estado": "pendiente",
-      "intentos": 0,
+      "estado": "en_curso",
+      "intentos": 1,
       "nota": "",
-      "actualizado": null
+      "actualizado": "2026-12-11T06:11:43.412Z"
     },
     {
       "id": "F1-33",
