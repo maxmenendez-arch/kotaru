@@ -10,14 +10,14 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Decisiones nuevas: D-01 a D-13.
 - Pendiente para la siguiente pasada: F0-01 (calidad del monorepo y CI).
 
-## 2026-12-10 20:35 (La Habana) · F0-01 · hecho (sesión de la tarde)
+## 2026-12-10 21:01 (La Habana) · F0-01 · hecho (sesión de la tarde)
 
 - Qué se hizo: ESLint (typescript-eslint, react-hooks) y Prettier en todo el monorepo; `pnpm verificar` (formato, lint, build, tipos y pruebas con Postgres local); CI en GitHub Actions solo para la rama enfermera24 con PostGIS como servicio. TypeScript 6 (D-19).
 - Pruebas: 11 en verde.
 - Desplegado: no (sin cambios de ejecución).
 - Decisiones nuevas: D-19.
 
-## 2026-12-10 20:40 (La Habana) · F1-12, F1-13, F1-14 · hecho (sesión de la tarde)
+## 2026-12-10 21:10 (La Habana) · F1-12, F1-13, F1-14 · hecho (sesión de la tarde)
 
 - Qué se hizo: paquete puro `@e24/asignacion`: los 9 filtros obligatorios con todos los motivos de descarte; orden por turno justo (horas en 30 días incluidos turnos futuros, última asignación, distancia, sorteo con semilla registrada); mediana para nuevos; modo proporcional; favorito primero; exclusiones; ciclo de rechazo; resultado serializable para `registro_asignacion`; informe de equidad con alertas; simulador.
 - Pruebas: 42 del motor en verde. Simulación 1.000 solicitudes / 50 prestadores: diferencia ≤ 13 % en 5 semillas (meta 15 %).
@@ -25,14 +25,14 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Decisiones nuevas: D-14 a D-18.
 - Pendiente: F1-15 conectará el motor a la base de datos, BullMQ y la prueba de concurrencia.
 
-## 2026-12-10 21:00 (La Habana) · F0-04 · hecho (sesión de la tarde)
+## 2026-12-10 21:12 (La Habana) · F0-04 · hecho (sesión de la tarde)
 
 - Qué se hizo: migración `0002_zonas.sql` (16 provincias, La Habana activa, sus 15 municipios); paquete `@e24/esquemas` con dirección cubana, lugar de servicio (domicilio u hospital con sala y cama), formato de dirección cubano y teléfonos normalizados (+53 y extranjeros). Prueba que la migración coincide con las listas del paquete.
 - Pruebas: 16 de esquemas y 7 de la API en verde.
 - Desplegado: con el siguiente despliegue.
 - Decisiones nuevas: ninguna.
 
-## 2026-12-10 21:35 (La Habana) · F1-04 y F1-01 · hecho (sesión de la tarde)
+## 2026-12-10 21:15 (La Habana) · F1-04 y F1-01 · hecho (sesión de la tarde)
 
 - Qué se hizo: cifrado por campo con sobre (clave de datos por valor envuelta con la clave maestra, contexto como dato asociado, rotación sin descifrar); identidad: migración `0003_identidad.sql`, `POST /api/v1/auth/codigo` y `POST /api/v1/auth/verificar` con código de 6 dígitos solo guardado como HMAC, caducidad 10 min, 5 intentos, 3 códigos por destino cada 15 min, misma respuesta exista o no la cuenta; notificador simulado que enmascara el destino y nunca registra el código.
 - Pruebas: API 25 en verde (cifrado 8, identidad 10 con Postgres).
