@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agruparAgenda } from './agenda';
+import { agruparAgenda, nombreServicio } from './agenda';
 import { cuentaAtras, ofertasVigentes, type Oferta } from './ofertas';
 import { almacenEnMemoria, almacenTolerante } from './sesion';
 
@@ -72,6 +72,16 @@ describe('agenda', () => {
     ]);
     expect(dias[0]!.turnos[0]).toMatchObject({ desde: '12:00', hasta: '16:00' });
     expect(dias[0]!.turnos[1]).toMatchObject({ desde: '23:30', hasta: '03:30' });
+  });
+
+  it('muestra el nombre del servicio en el idioma de la app y, si no viene, el código', () => {
+    const t = { servicio: 'acompanamiento', servicioNombre: { 'es-CU': 'Acompañamiento', en: 'Companionship' } };
+    expect(nombreServicio(t, 'es-CU')).toBe('Acompañamiento');
+    expect(nombreServicio(t, 'en')).toBe('Companionship');
+    expect(nombreServicio({ servicio: 'acompanamiento', servicioNombre: { 'es-CU': 'Acompañamiento' } }, 'en')).toBe(
+      'Acompañamiento',
+    );
+    expect(nombreServicio({ servicio: 'acompanamiento' }, 'es-CU')).toBe('acompanamiento');
   });
 });
 

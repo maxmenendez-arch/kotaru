@@ -90,7 +90,9 @@ for (const zoom of [1, 2]) {
           inicio: new Date(ahora + 2 * 3600_000).toISOString(),
           fin: new Date(ahora + 6 * 3600_000).toISOString(),
           servicio: 'acompanamiento',
+          servicioNombre: { 'es-CU': 'Acompañamiento de prueba', en: 'Test companionship' },
           estado: 'confirmado',
+          municipio: 'Plaza de la Revolución',
           direccion: 'Calle Ficticia 123, Vedado',
         },
         {
@@ -152,6 +154,10 @@ for (const zoom of [1, 2]) {
   await pag.getByRole('button', { name: 'Agenda' }).click();
   await pag.getByText('Calle Ficticia 123, Vedado').waitFor();
   comprobar((await pag.getByText('Hoy', { exact: true }).count()) === 1, `zoom ${zoom}: la agenda agrupa por día`);
+  comprobar(
+    (await pag.getByText('Acompañamiento de prueba', { exact: true }).count()) === 1,
+    `zoom ${zoom}: la agenda muestra el nombre del servicio`,
+  );
   await pag.screenshot({ path: `${SAL}/prestador-agenda-${zoom}.png`, fullPage: true });
   const dAgenda = await desborda();
   comprobar(dAgenda.length === 0, `zoom ${zoom}: agenda sin desbordes ${dAgenda.join(' | ')}`);

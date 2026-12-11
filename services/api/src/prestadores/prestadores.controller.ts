@@ -61,6 +61,13 @@ export class PrestadoresController {
     return this.prestadores.aceptarCodigoConducta(yo);
   }
 
+  /** Turnos propios de los próximos 14 días (asignados, confirmados o en curso), con la dirección. */
+  @Get('yo/agenda')
+  @Roles('prestador')
+  agenda(@Yo() yo: Identidad) {
+    return this.prestadores.agenda(yo);
+  }
+
   @Get('yo')
   @Autenticado()
   yo(@Yo() yo: Identidad) {

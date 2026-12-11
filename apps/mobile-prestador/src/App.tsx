@@ -5,7 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { agruparAgenda, type DiaAgenda, type TurnoAgenda } from './agenda';
+import { agruparAgenda, type DiaAgenda, nombreServicio, type TurnoAgenda } from './agenda';
 import { Api, ErrorApi, type Sesion } from './api';
 import { cuentaAtras, MOTIVOS_RECHAZO, ofertasVigentes, type MotivoRechazo, type Oferta } from './ofertas';
 import { almacenEnMemoria, almacenTolerante, type AlmacenSeguro } from './sesion';
@@ -266,7 +266,7 @@ function Agenda({ api, idioma, t, alPerderSesion }: Props & { alPerderSesion: ()
               <Text style={e.cuenta}>
                 {x.desde}–{x.hasta}
               </Text>
-              <Text style={e.texto}>{x.servicio}</Text>
+              <Text style={e.texto}>{nombreServicio(x, idioma)}</Text>
               {x.direccion && <Text style={e.texto}>{x.direccion}</Text>}
             </View>
           ))}

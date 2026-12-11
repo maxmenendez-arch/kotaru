@@ -6,6 +6,8 @@ export interface TurnoAgenda {
   inicio: string;
   fin: string;
   servicio: string;
+  /** Nombre del servicio en cada idioma del catálogo ({"es-CU": …, "en": …}). */
+  servicioNombre?: Record<string, string> | null;
   estado: string;
   municipio?: string;
   direccion?: string | null;
@@ -43,4 +45,10 @@ export function agruparAgenda(turnos: readonly TurnoAgenda[], ahora: number): Di
     dias.set(fecha, dia);
   }
   return [...dias.values()];
+}
+
+/** Nombre del servicio en el idioma de la app; si la API no lo trae, el código. */
+export function nombreServicio(t: Pick<TurnoAgenda, 'servicio' | 'servicioNombre'>, idioma: string): string {
+  const n = t.servicioNombre;
+  return (idioma.startsWith('en') ? n?.en : undefined) ?? n?.['es-CU'] ?? t.servicio;
 }

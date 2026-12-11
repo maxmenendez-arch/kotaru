@@ -9,7 +9,7 @@ import {
   PayloadTooLargeException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { MUNICIPIOS_LA_HABANA } from '@e24/esquemas';
+import { type LugarServicio, MUNICIPIOS_LA_HABANA, formatearLugar } from '@e24/esquemas';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { type Almacen, type Enlaces, TAMANO_MAXIMO, detectarTipo } from '../archivos/almacen';
@@ -130,6 +130,42 @@ export class PrestadoresServicio {
       yo.usuarioId,
     ]);
     return { aceptado: true };
+  }
+
+  /**
+   * Agenda del prestador (F1-35): sus turnos asignados, confirmados o en curso que aún no han
+   * terminado y empiezan en los próximos `dias` días, en orden. Solo aparecen turnos que ya son
+   * suyos (oferta aceptada o asignación de la coordinación), así que llevan la dirección en una
+   * línea; las ofertas pendientes siguen sin ella (`GET /ofertas`).
+   */
+  async agenda(yo: Identidad, ahora = Date.now(), dias = 14) {
+    const { rows } = await this.pool.query<{
+      id: string;
+      solicitudId: string;
+      inicio: Date;
+      fin: Date;
+      servicio: string;
+      servicioNombre: Record<string, string> | null;
+      modalidad: string;
+      estado: string;
+      urgente: boolean;
+      municipio: string;
+      lugar_cifrado: string;
+    }>(
+      `SELECT t.id, s.id AS "solicitudId", t.inicio, t.fin, s.servicio, c.nombre AS "servicioNombre", s.modalidad, t.estado,
+              s.urgente, s.municipio, s.lugar_cifrado
+         FROM turno t JOIN solicitud s ON s.id = t.solicitud_id LEFT JOIN servicio_catalogo c ON c.codigo = s.servicio
+        WHERE t.prestador_id = $1 AND t.estado IN ('asignado', 'confirmado', 'en_curso')
+          AND t.fin > $2 AND t.inicio < $3
+        ORDER BY t.inicio`,
+      [yo.usuarioId, new Date(ahora), new Date(ahora + dias * 86_400_000)],
+    );
+    return rows.map(({ lugar_cifrado, ...t }) => ({
+      ...t,
+      direccion: formatearLugar(
+        this.cifrador.descifrarJson<LugarServicio>(lugar_cifrado, contextoCampo('solicitud', t.solicitudId, 'lugar')),
+      ),
+    }));
   }
 
   async miPerfil(yo: Identidad) {

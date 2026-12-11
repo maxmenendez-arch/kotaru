@@ -296,4 +296,49 @@ describe.skipIf(!url)('oferta secuencial, explicación y concurrencia (con Postg
     const registro = await pool.query('SELECT descartes FROM registro_asignacion WHERE turno_id = $1', [turno]);
     expect(JSON.stringify(registro.rows)).toContain('deuda_efectivo');
   }, 60_000);
+
+  it('agenda del prestador: sus turnos de los próximos 14 días con la dirección; nadie más los ve', async () => {
+    // La que aceptó el primer turno (dentro de 3 días) lo ve con la dirección en una línea.
+    const quien = nombreDe(id.asignada!);
+    const r = await pedir('GET', '/prestadores/yo/agenda', quien);
+    expect(r.statusCode).toBe(200);
+    const agenda: Array<Record<string, unknown>> = r.json();
+    const t1 = agenda.find((x) => x.id === id.t1);
+    expect(t1).toMatchObject({
+      solicitudId: id.s1,
+      servicio: 'cuidados_basicos_enfermeria',
+      estado: 'asignado',
+      municipio: 'Plaza de la Revolución',
+      direccion: 'Línea No. 502, Plaza de la Revolución',
+    });
+    expect(Object.keys(t1!)).not.toContain('lugar_cifrado');
+    expect((t1!.servicioNombre as Record<string, string>)['es-CU']).toBeTypeOf('string');
+    // Fuera de la agenda: lo que empieza dentro de más de 14 días, lo ya terminado y lo cancelado.
+    const base = (await pool.query('SELECT inicio FROM turno WHERE id = $1', [id.t1])).rows[0].inicio as Date;
+    const extra = async (inicioMs: number, estado: string) =>
+      (
+        await pool.query<{ id: string }>(
+          `INSERT INTO turno (solicitud_id, inicio, fin, prestador_id, estado) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+          [id.s1, new Date(inicioMs), new Date(inicioMs + 12 * HORA), id.asignada, estado],
+        )
+      ).rows[0]!.id;
+    const lejos = await extra(Date.now() + 15 * 24 * HORA, 'asignado');
+    const pasado = await extra(Date.now() - 30 * HORA, 'asignado');
+    const cancelado = await extra(base.getTime() + 24 * HORA, 'cancelado');
+    const enCurso = await extra(Date.now() - 2 * HORA, 'en_curso');
+    const ids = (
+      (await pedir('GET', '/prestadores/yo/agenda', quien)).json() as Array<{ id: string; inicio: string }>
+    ).map((x) => x.id);
+    expect(ids).toContain(id.t1);
+    expect(ids).toContain(enCurso); // empezó hace 2 h y aún no termina
+    for (const fuera of [lejos, pasado, cancelado]) expect(ids).not.toContain(fuera);
+    expect(ids.indexOf(enCurso)).toBeLessThan(ids.indexOf(id.t1!)); // en orden de inicio
+    // Otra prestadora no ve los turnos ajenos; un cliente no tiene agenda de prestador.
+    const otra = ['mayra', 'yanet', 'odalys'].find((n) => id[n] !== id.asignada)!;
+    const ajena = (await pedir('GET', '/prestadores/yo/agenda', otra)).json() as Array<{ id: string }>;
+    expect(ajena.map((x) => x.id)).not.toContain(id.t1);
+    expect((await pedir('GET', '/prestadores/yo/agenda', 'ana')).statusCode).toBe(403);
+    expect((await pedir('GET', '/prestadores/yo/agenda')).statusCode).toBe(401);
+    await pool.query('DELETE FROM turno WHERE id = ANY($1)', [[lejos, pasado, cancelado, enCurso]]);
+  });
 });
