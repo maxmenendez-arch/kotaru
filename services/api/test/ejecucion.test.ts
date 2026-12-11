@@ -227,6 +227,18 @@ describe.skipIf(!url)('check-in y check-out (con Postgres)', () => {
     const r = await pedir('POST', `/prestadores/yo/turnos/${turnoId}/checkin`, 'yanet', { codigo }, 'yanet-asig-0001');
     expect(r.statusCode).toBe(200);
     expect(await estadoSolicitud(sid)).toBe('en_curso');
+    // Seguimiento del cliente (F1-31): ficha del prestador asignado sin teléfono ni email.
+    const det = (await pedir('GET', `/solicitudes/${sid}`, 'ana')).json();
+    const turno = det.turnos.find((x: { id: string }) => x.id === turnoId);
+    expect(turno.prestador).toEqual({
+      nombre: 'yanet',
+      tipo: 'enfermeria',
+      certificaciones: ['titulo_enfermeria'],
+      calificacionMedia: null,
+      serviciosCompletados: 0,
+      antecedentesVerificados: true,
+    });
+    expect(JSON.stringify(det.turnos)).not.toMatch(/telefono|email|@/);
   });
 
   it('más de 15 min sin check-in: alerta a la coordinación y aviso al cliente, una sola vez', async () => {

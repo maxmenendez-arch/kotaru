@@ -499,10 +499,10 @@
       "objetivo": "Ficha del prestador asignado (sin teléfono), check-in visible, bitácora, chat, incidencia y SOS; al terminar: calificación, propina y «Volver a pedir»; historial y favoritos.",
       "aceptacion": ["Recorrido completo en prueba de extremo a extremo"],
       "depende": ["F1-30", "F1-26", "F1-27", "F1-28"],
-      "estado": "pendiente",
-      "intentos": 0,
+      "estado": "en_curso",
+      "intentos": 1,
       "nota": "",
-      "actualizado": null
+      "actualizado": "2026-12-11T15:11:55.326Z"
     },
     {
       "id": "F1-32",

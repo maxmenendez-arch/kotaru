@@ -155,3 +155,14 @@
 .pedir-estado {
   font-weight: 700;
 }
+.seguimiento-ficha ul {
+  padding-left: 1.25rem;
+}
+.seguimiento-nota {
+  color: var(--e24-texto-secundario, inherit);
+}
+.seguimiento-codigo {
+  font-size: 2rem;
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+}

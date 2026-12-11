@@ -3,6 +3,7 @@ import type { ClaveTexto } from '@e24/textos';
 import { Aviso, Boton, Campo, PantallaDecision, PasoAPaso, Selector, Tarjeta } from '@e24/ui';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { type Api, ErrorApi } from './api';
+import { Seguimiento } from './Seguimiento';
 import {
   DURACIONES_VISITA,
   HORAS_TURNO_PLAN,
@@ -563,7 +564,22 @@ export function MisSolicitudes({
       setOcupado(null);
     }
   };
+  const [siguiendo, setSiguiendo] = useState<string | null>(null);
+  const nombreServicio = (codigo: string) => catalogo.find((c) => c.codigo === codigo)?.nombre ?? codigo;
   if (solicitudes.length === 0) return <p>{t('pedir.sinSolicitudes')}</p>;
+  const seguida = solicitudes.find((s) => s.id === siguiendo);
+  if (seguida)
+    return (
+      <Seguimiento
+        api={api}
+        t={t}
+        idioma={idioma}
+        solicitudId={seguida.id}
+        nombreServicio={nombreServicio(seguida.servicio)}
+        volver={() => setSiguiendo(null)}
+        error={aError}
+      />
+    );
   return (
     <>
       {fallo && <Aviso tipo="peligro">{fallo}</Aviso>}
@@ -571,7 +587,7 @@ export function MisSolicitudes({
         {solicitudes.map((s) => (
           <li key={s.id}>
             <span>
-              <strong>{catalogo.find((c) => c.codigo === s.servicio)?.nombre ?? s.servicio}</strong>
+              <strong>{nombreServicio(s.servicio)}</strong>
               <br />
               {s.paciente}
               {s.inicio && ` · ${fechaHabana(s.inicio, idioma)}`}
@@ -582,6 +598,11 @@ export function MisSolicitudes({
             {s.estado === 'pendiente_pago' && s.formaPago === 'tarjeta' && (
               <Boton cargando={ocupado === s.id} onClick={() => void pagar(s.id)}>
                 {t('pedir.pagar')}
+              </Boton>
+            )}
+            {s.estado !== 'borrador' && s.estado !== 'pendiente_pago' && (
+              <Boton variante="secundario" onClick={() => setSiguiendo(s.id)}>
+                {t('seguimiento.ver')}
               </Boton>
             )}
           </li>

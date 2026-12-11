@@ -7,6 +7,7 @@ import { App, DOMINIO_DEMO, Entrar, FormularioPaciente, preferenciasIniciales } 
 import { t as traducir } from '@e24/textos';
 import { MisSolicitudes, PagoVuelta, Pedir } from './Pedir';
 import { pedidoNuevo } from './pedido';
+import { type FichaPrestador, notaLegible, Seguimiento, TarjetaTurno, turnoActivo } from './Seguimiento';
 
 /** Texto casi incompresible: gzip apenas lo reduce, así se puede pasar del presupuesto a propósito. */
 const aleatorio = (kb: number) => randomBytes(kb * 1024).toString('base64');
@@ -237,5 +238,97 @@ describe('pedir y pagar (F1-30)', () => {
     expect(html).toContain('Falta el pago');
     expect(html).toContain('Buscando prestador');
     expect(html.match(/Pagar ahora/g)).toHaveLength(1);
+  });
+});
+
+describe('seguimiento (F1-31)', () => {
+  const sinRed = new Api('/api/v1', (async () => new Response('{}')) as unknown as typeof fetch);
+  const t = (c: Parameters<typeof traducir>[1], v?: Record<string, string | number>) => traducir('es-CU', c, v);
+  const ficha: FichaPrestador = {
+    nombre: 'Mayra',
+    tipo: 'enfermeria',
+    certificaciones: ['titulo_enfermeria'],
+    calificacionMedia: 4.75,
+    serviciosCompletados: 12,
+    antecedentesVerificados: true,
+  };
+  const turno = (estado: string, prestador: FichaPrestador | null = ficha) => ({
+    id: 't1',
+    inicio: '2026-12-12T12:00:00Z',
+    fin: '2026-12-12T16:00:00Z',
+    estado,
+    prestador,
+  });
+  const tarjeta = (estado: string, prestador: FichaPrestador | null = ficha) =>
+    renderToStaticMarkup(
+      <TarjetaTurno api={sinRed} t={t} idioma="es-CU" turno={turno(estado, prestador)} error={() => 'error'} />,
+    );
+
+  it('«Ver seguimiento» solo en solicitudes ya pagadas o en marcha', () => {
+    const base = { paciente: 'Caridad', inicio: '2026-12-12T12:00:00Z', precioCentavos: 2000, modalidad: 'visita' };
+    const html = renderToStaticMarkup(
+      <MisSolicitudes
+        api={sinRed}
+        t={t}
+        idioma="es-CU"
+        catalogo={[]}
+        error={() => 'error'}
+        solicitudes={[
+          { ...base, id: 's1', servicio: 'a', estado: 'asignada', formaPago: 'tarjeta' },
+          { ...base, id: 's2', servicio: 'b', estado: 'pendiente_pago', formaPago: 'tarjeta' },
+        ]}
+      />,
+    );
+    expect(html.match(/Ver seguimiento/g)).toHaveLength(1);
+    expect(html).toContain('Pagar ahora');
+  });
+
+  it('ficha del prestador asignado: nombre, tipo, nota, servicios y verificación; sin teléfono', () => {
+    const html = tarjeta('confirmado');
+    expect(html).toContain('<strong>Mayra</strong>');
+    expect(html).toContain('Enfermera o enfermero');
+    expect(html).toContain('4,8 de 5');
+    expect(html).toContain('12 servicios hechos');
+    expect(html).toContain('Antecedentes verificados');
+    expect(html).toContain('no compartimos teléfonos');
+    expect(html).toContain('Ver código de llegada');
+    expect(html).toContain('SOS: emergencia');
+    expect(html).not.toMatch(/tel:/);
+  });
+
+  it('sin nota publicada dice «Nuevo»; sin asignar no hay código ni SOS; en curso ya no pide código', () => {
+    expect(tarjeta('asignado', { ...ficha, calificacionMedia: null })).toContain('Nuevo en enfermera24');
+    const libre = tarjeta('pendiente', null);
+    expect(libre).toContain('Aún sin asignar');
+    expect(libre).not.toContain('SOS');
+    const enCurso = tarjeta('en_curso');
+    expect(enCurso).toContain('En curso');
+    expect(enCurso).not.toContain('Ver código de llegada');
+    expect(enCurso).toContain('SOS: emergencia');
+    expect(tarjeta('completado')).not.toContain('SOS');
+  });
+
+  it('la vista carga el detalle y ofrece volver', () => {
+    const html = renderToStaticMarkup(
+      <Seguimiento
+        api={sinRed}
+        t={t}
+        idioma="es-CU"
+        solicitudId="s1"
+        nombreServicio="Cuidados básicos"
+        volver={() => undefined}
+        error={() => 'error'}
+      />,
+    );
+    expect(html).toContain('Seguimiento · Cuidados básicos');
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain('Volver a tus solicitudes');
+  });
+
+  it('reglas: turnos activos y nota con un decimal', () => {
+    expect(['asignado', 'confirmado', 'en_curso'].every(turnoActivo)).toBe(true);
+    expect(['pendiente', 'completado', 'cancelado', 'no_presentado'].some(turnoActivo)).toBe(false);
+    expect(notaLegible(4.75, 'en')).toBe('4.8');
+    expect(notaLegible(5, 'es-CU')).toBe('5');
   });
 });

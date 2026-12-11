@@ -360,8 +360,17 @@ export class SolicitudesServicio {
     const personal = yo.roles.some((r) => ROLES_PERSONAL.includes(r)) && yo.mfa;
     if (s.cliente_id !== yo.usuarioId && !personal) throw new NotFoundException({ error: 'solicitud_no_encontrada' });
     const [turnos, historial] = await Promise.all([
+      // Ficha del prestador para el seguimiento del cliente (F1-31): nombre de pila, tipo,
+      // certificaciones verificadas, calificación publicada y servicios; nunca teléfono ni email.
       this.pool.query(
-        `SELECT id, inicio, fin, estado, prestador_id AS "prestadorId" FROM turno WHERE solicitud_id = $1 ORDER BY inicio`,
+        `SELECT t.id, t.inicio, t.fin, t.estado, t.prestador_id AS "prestadorId",
+                CASE WHEN p.usuario_id IS NULL THEN NULL ELSE json_build_object(
+                  'nombre', split_part(trim(p.nombre), ' ', 1), 'tipo', p.tipo,
+                  'certificaciones', p.certificaciones, 'calificacionMedia', p.calificacion_media::float8,
+                  'serviciosCompletados', p.servicios_completados,
+                  'antecedentesVerificados', coalesce(p.antecedentes_verificados, false)) END AS prestador
+           FROM turno t LEFT JOIN prestador p ON p.usuario_id = t.prestador_id
+          WHERE t.solicitud_id = $1 ORDER BY t.inicio`,
         [id],
       ),
       this.pool.query(

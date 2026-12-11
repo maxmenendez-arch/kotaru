@@ -1,0 +1,238 @@
+import type { Idioma } from '@e24/config';
+import type { ClaveTexto } from '@e24/textos';
+import { Aviso, Boton, Tarjeta } from '@e24/ui';
+import { useEffect, useState } from 'react';
+import type { Api } from './api';
+import { fechaHabana } from './pedido';
+
+type T = (clave: ClaveTexto, vars?: Record<string, string | number>) => string;
+
+/** Ficha pública del prestador asignado (F1-31): nunca trae teléfono ni email. */
+export interface FichaPrestador {
+  nombre: string;
+  tipo: 'enfermeria' | 'cuidado';
+  certificaciones: string[];
+  calificacionMedia: number | null;
+  serviciosCompletados: number;
+  antecedentesVerificados: boolean;
+}
+
+export interface TurnoSeguimiento {
+  id: string;
+  inicio: string;
+  fin: string;
+  estado: string;
+  prestador: FichaPrestador | null;
+}
+
+export interface DetalleSolicitud {
+  id: string;
+  estado: string;
+  servicio: string;
+  turnos: TurnoSeguimiento[];
+}
+
+interface Emergencias {
+  verificados: boolean;
+  numeros: { servicio: 'ambulancia' | 'bomberos' | 'policia'; numero: string }[];
+  protocolo: { es: string; en: string };
+}
+
+/** Turnos en los que la clienta puede pedir el código de llegada o pulsar SOS. */
+export const turnoActivo = (estado: string) => ['asignado', 'confirmado', 'en_curso'].includes(estado);
+
+/** Calificación con una cifra decimal, en el formato del idioma. */
+export const notaLegible = (nota: number, idioma: Idioma) =>
+  new Intl.NumberFormat(idioma === 'en' ? 'en-US' : 'es-ES', { maximumFractionDigits: 1 }).format(nota);
+
+export function Seguimiento({
+  api,
+  t,
+  idioma,
+  solicitudId,
+  nombreServicio,
+  volver,
+  error: aError,
+}: {
+  api: Api;
+  t: T;
+  idioma: Idioma;
+  solicitudId: string;
+  nombreServicio: string;
+  volver: () => void;
+  error: (e: unknown) => string;
+}) {
+  const [detalle, setDetalle] = useState<DetalleSolicitud | null>(null);
+  const [fallo, setFallo] = useState<string | null>(null);
+
+  useEffect(() => {
+    let vivo = true;
+    api
+      .pedir<DetalleSolicitud>('GET', `/solicitudes/${solicitudId}`)
+      .then((d) => vivo && setDetalle(d))
+      .catch((e: unknown) => vivo && setFallo(aError(e)));
+    return () => {
+      vivo = false;
+    };
+  }, [api, solicitudId, aError]);
+
+  return (
+    <section aria-labelledby="seguimiento-titulo" className="seguimiento">
+      <h2 id="seguimiento-titulo">
+        {t('seguimiento.titulo')} · {nombreServicio}
+      </h2>
+      {detalle && (
+        <p>
+          <span className={`pedir-estado pedir-estado--${detalle.estado}`}>
+            {t(`estados.${detalle.estado}` as ClaveTexto)}
+          </span>
+        </p>
+      )}
+      {fallo && <Aviso tipo="peligro">{fallo}</Aviso>}
+      {!detalle && !fallo && <p aria-busy="true">…</p>}
+      {detalle?.turnos.map((turno) => (
+        <TarjetaTurno key={turno.id} api={api} t={t} idioma={idioma} turno={turno} error={aError} />
+      ))}
+      {detalle && <p className="seguimiento-nota">{t('seguimiento.proximamente')}</p>}
+      <Boton variante="texto" ancho onClick={volver}>
+        {t('seguimiento.volver')}
+      </Boton>
+    </section>
+  );
+}
+
+export function TarjetaTurno({
+  api,
+  t,
+  idioma,
+  turno,
+  error: aError,
+}: {
+  api: Api;
+  t: T;
+  idioma: Idioma;
+  turno: TurnoSeguimiento;
+  error: (e: unknown) => string;
+}) {
+  const [codigo, setCodigo] = useState<string | null>(null);
+  const [preguntaSos, setPreguntaSos] = useState(false);
+  const [emergencias, setEmergencias] = useState<Emergencias | null>(null);
+  const [ocupado, setOcupado] = useState<'codigo' | 'sos' | null>(null);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const p = turno.prestador;
+
+  const verCodigo = async () => {
+    setFallo(null);
+    setOcupado('codigo');
+    try {
+      setCodigo((await api.pedir<{ codigo: string }>('GET', `/turnos/${turno.id}/codigo-checkin`)).codigo);
+    } catch (e) {
+      setFallo(aError(e));
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  const sos = async () => {
+    setFallo(null);
+    setOcupado('sos');
+    try {
+      const idLocal = `sos-${turno.id}-${Date.now()}`;
+      setEmergencias(
+        (await api.pedir<{ emergencias: Emergencias }>('POST', `/turnos/${turno.id}/sos`, { idLocal })).emergencias,
+      );
+      setPreguntaSos(false);
+    } catch (e) {
+      setFallo(aError(e));
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  return (
+    <Tarjeta titulo={t('seguimiento.turno', { fecha: fechaHabana(turno.inicio, idioma) })} nivel={3}>
+      <p>
+        <span className={`pedir-estado pedir-estado--${turno.estado}`}>
+          {t(`estadosTurno.${turno.estado}` as ClaveTexto)}
+        </span>
+      </p>
+      {p ? (
+        <div className="seguimiento-ficha">
+          <p>
+            {t('seguimiento.quienAtiende')}: <strong>{p.nombre}</strong>
+            <br />
+            {t(p.tipo === 'enfermeria' ? 'seguimiento.enfermeria' : 'seguimiento.cuidado')}
+          </p>
+          <ul>
+            <li>
+              {p.calificacionMedia === null
+                ? t('seguimiento.nuevo')
+                : t('seguimiento.calificacion', { nota: notaLegible(p.calificacionMedia, idioma) })}
+            </li>
+            <li>{t('seguimiento.servicios', { n: p.serviciosCompletados })}</li>
+            {p.antecedentesVerificados && <li>{t('seguimiento.verificado')}</li>}
+            {p.certificaciones.length > 0 && (
+              <li>{t('seguimiento.certificaciones', { n: p.certificaciones.length })}</li>
+            )}
+          </ul>
+          <p className="seguimiento-nota">{t('seguimiento.sinTelefono')}</p>
+        </div>
+      ) : (
+        <p>{t('seguimiento.sinAsignar')}</p>
+      )}
+      {fallo && <Aviso tipo="peligro">{fallo}</Aviso>}
+      {p && turnoActivo(turno.estado) && (
+        <>
+          {codigo ? (
+            <Aviso tipo="info">
+              <strong>
+                {t('seguimiento.codigoTitulo')}: <span className="seguimiento-codigo">{codigo}</span>
+              </strong>
+              <br />
+              {t('seguimiento.codigoAyuda')}
+            </Aviso>
+          ) : (
+            turno.estado !== 'en_curso' && (
+              <Boton variante="secundario" ancho cargando={ocupado === 'codigo'} onClick={() => void verCodigo()}>
+                {t('seguimiento.codigoVer')}
+              </Boton>
+            )
+          )}
+          {emergencias ? (
+            <Aviso tipo="peligro">
+              <strong>{t('seguimiento.sosEnviado')}</strong>
+              <br />
+              {emergencias.protocolo[idioma === 'en' ? 'en' : 'es']}
+              <ul>
+                {emergencias.numeros.map((n) => (
+                  <li key={n.numero}>
+                    <a href={`tel:${n.numero}`}>
+                      {t('seguimiento.llamar', { numero: n.numero, servicio: t(`seguimiento.${n.servicio}`) })}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              {!emergencias.verificados && <small>{t('seguimiento.numerosSinVerificar')}</small>}
+            </Aviso>
+          ) : preguntaSos ? (
+            <div role="alertdialog" aria-label={t('seguimiento.sos')}>
+              <p>
+                <strong>{t('seguimiento.sosConfirmar')}</strong>
+              </p>
+              <Boton variante="peligro" ancho grande cargando={ocupado === 'sos'} onClick={() => void sos()}>
+                {t('seguimiento.sosSi')}
+              </Boton>
+              <Boton variante="texto" ancho onClick={() => setPreguntaSos(false)}>
+                {t('cliente.cancelar')}
+              </Boton>
+            </div>
+          ) : (
+            <Boton variante="peligro" ancho onClick={() => setPreguntaSos(true)}>
+              {t('seguimiento.sos')}
+            </Boton>
+          )}
+        </>
+      )}
+    </Tarjeta>
+  );
+}
