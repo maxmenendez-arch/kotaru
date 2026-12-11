@@ -535,10 +535,10 @@
       "objetivo": "Incidencias y disputas, finanzas (pagos, reembolsos con doble aprobación, conciliación, liquidaciones, deudas de efectivo), auditoría e indicadores clave.",
       "aceptacion": ["Indicadores de la especificación visibles con datos de prueba"],
       "depende": ["F1-33", "F1-22", "F1-28"],
-      "estado": "en_curso",
+      "estado": "parcial",
       "intentos": 1,
-      "nota": "",
-      "actualizado": "2026-12-11T22:11:54.639Z"
+      "nota": "Parte 1 (D-58): indicadores clave en API y panel. Faltan pestañas Incidencias, Finanzas y Auditoría.",
+      "actualizado": "2026-12-11T22:25:47.056Z"
     },
     {
       "id": "F1-35",
