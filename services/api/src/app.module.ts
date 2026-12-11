@@ -13,6 +13,8 @@ import { Cifrador } from './cripto/cifrado';
 import { CatalogoController } from './catalogo/catalogo.controller';
 import { ConciliacionController } from './conciliacion/conciliacion.controller';
 import { ConciliacionServicio } from './conciliacion/conciliacion.servicio';
+import { LiquidacionesController } from './liquidaciones/liquidaciones.controller';
+import { LiquidacionesServicio } from './liquidaciones/liquidaciones.servicio';
 import { CatalogoServicio } from './catalogo/catalogo.servicio';
 import { ConfiguracionController } from './configuracion/configuracion.controller';
 import { ConfiguracionServicio } from './configuracion/configuracion.servicio';
@@ -133,6 +135,7 @@ export class AppModule {
       PanelServicio,
       ReembolsosServicio,
       ConciliacionServicio,
+      LiquidacionesServicio,
     ];
     return {
       module: AppModule,
@@ -141,6 +144,7 @@ export class AppModule {
         PanelController,
         ReembolsosController,
         ConciliacionController,
+        LiquidacionesController,
         IdentidadController,
         YoController,
         ConfiguracionController,
