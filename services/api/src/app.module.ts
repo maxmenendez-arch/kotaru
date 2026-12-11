@@ -11,6 +11,8 @@ import { AsignacionServicio } from './asignacion/asignacion.servicio';
 import type { Entorno } from './config/entorno';
 import { Cifrador } from './cripto/cifrado';
 import { CatalogoController } from './catalogo/catalogo.controller';
+import { ConciliacionController } from './conciliacion/conciliacion.controller';
+import { ConciliacionServicio } from './conciliacion/conciliacion.servicio';
 import { CatalogoServicio } from './catalogo/catalogo.servicio';
 import { ConfiguracionController } from './configuracion/configuracion.controller';
 import { ConfiguracionServicio } from './configuracion/configuracion.servicio';
@@ -130,6 +132,7 @@ export class AppModule {
       EfectivoServicio,
       PanelServicio,
       ReembolsosServicio,
+      ConciliacionServicio,
     ];
     return {
       module: AppModule,
@@ -137,6 +140,7 @@ export class AppModule {
         SaludController,
         PanelController,
         ReembolsosController,
+        ConciliacionController,
         IdentidadController,
         YoController,
         ConfiguracionController,

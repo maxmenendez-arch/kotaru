@@ -6,11 +6,13 @@ import { Redis } from 'ioredis';
 import { Pool } from 'pg';
 import { AppModule } from './app.module';
 import { AsignacionServicio } from './asignacion/asignacion.servicio';
+import { ConciliacionServicio, ayerHabana } from './conciliacion/conciliacion.servicio';
 import { leerEntorno } from './config/entorno';
 
 /**
  * Worker de tareas asíncronas (BullMQ). Cada minuto: latido y paso de asignación (vencer
- * ofertas, ofrecer turnos que esperan, escalar). Usa los mismos servicios que la API.
+ * ofertas, ofrecer turnos que esperan, escalar). Cada día a las 4:00 de La Habana, conciliación
+ * del día anterior contra la pasarela. Usa los mismos servicios que la API.
  */
 const COLA = 'e24-tareas';
 
@@ -23,10 +25,16 @@ async function arrancar(): Promise<void> {
     logger: ['warn', 'error'],
   });
   const asignacion = app.get(AsignacionServicio);
+  const conciliacion = app.get(ConciliacionServicio);
 
   const cola = new Queue(COLA, { connection: conexion });
   await cola.upsertJobScheduler('latido-minuto', { every: 60_000 }, { name: 'latido', data: {} });
   await cola.upsertJobScheduler('asignacion-minuto', { every: 60_000 }, { name: 'asignacion', data: {} });
+  await cola.upsertJobScheduler(
+    'conciliacion-diaria',
+    { pattern: '0 4 * * *', tz: 'America/Havana' },
+    { name: 'conciliacion', data: {} },
+  );
   new Worker(
     COLA,
     async (trabajo) => {
@@ -35,6 +43,12 @@ async function arrancar(): Promise<void> {
       if (trabajo.name === 'asignacion') {
         const r = await asignacion.procesar();
         if (r.vencidas || r.ofrecidas || r.escaladas) console.log(`asignación: ${JSON.stringify(r)}`);
+      }
+      if (trabajo.name === 'conciliacion') {
+        const r = await conciliacion.conciliar(ayerHabana(Date.now()));
+        const linea = `conciliación ${r.fecha}: ${r.revisados} pago(s), ${r.diferencias} diferencia(s)`;
+        if (r.diferencias) console.warn(`ALERTA ${linea}`);
+        else console.log(linea);
       }
     },
     { connection: conexion, concurrency: 1 },

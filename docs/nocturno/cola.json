@@ -391,10 +391,10 @@
       "objetivo": "Conciliación diaria automática (worker) contra el proveedor de pagos; liquidación semanal asistida con comprobante en PDF; certificado de ingresos descargable.",
       "aceptacion": ["Diferencias de conciliación generan alerta", "Comprobante PDF generado en prueba"],
       "depende": ["F1-20", "F1-21"],
-      "estado": "pendiente",
-      "intentos": 0,
+      "estado": "en_curso",
+      "intentos": 1,
       "nota": "",
-      "actualizado": null
+      "actualizado": "2026-12-11T09:11:44.938Z"
     },
     {
       "id": "F1-23",
