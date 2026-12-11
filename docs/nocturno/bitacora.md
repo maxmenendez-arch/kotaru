@@ -157,3 +157,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Pruebas: 6 nuevas (hash y parámetros, entrada, destino propio y contraseñas débiles, bloqueo, 2FA del personal, quitar).
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: D-28.
+
+## 2026-12-10 23:43 (La Habana) · F1-17 · hecho (sesión de la tarde)
+
+- Qué se hizo: pagos con tarjeta detrás de la interfaz ProveedorPago, con pasarela simulada (sin dinero real) mientras llegan las claves de TropiPay.
+- Pruebas: 10 nuevas (incluye «la redirección sola no paga» y «repetir una notificación no duplica el cobro»).
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: D-29.

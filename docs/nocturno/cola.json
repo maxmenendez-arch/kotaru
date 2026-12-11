@@ -327,10 +327,10 @@
         "Repetir una notificación no duplica el cobro"
       ],
       "depende": ["F1-11"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Interfaz ProveedorPago y pasarela simulada (enlace, página de pago de mentira, notificación firmada HMAC-SHA256, consulta de estado; prohibida en producción). POST /solicitudes/:id/pago (idempotente), GET /pagos/:id (ignora la redirección; consulta a la pasarela si sigue pendiente), POST /pagos/notificacion/:proveedor (firma, eventos únicos). Cobro → solicitud a «buscando» y ofertas. Migración 0014. Pruebas: redirección sola no paga, notificación repetida o 10 simultáneas = 1 cobro, firma falsa 401, importe distinto, rechazo y reintento con clave nueva, doble enlace → duplicado. D-29.",
+      "actualizado": "2026-12-11T03:43:19.626Z"
     },
     {
       "id": "F1-18",

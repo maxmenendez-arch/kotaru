@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type DynamicModule, Global, Module, type Provider, type Type } from '@nestjs/common';
@@ -33,6 +33,10 @@ import {
 import { DisponibilidadServicio } from './prestadores/disponibilidad.servicio';
 import { PrestadoresServicio } from './prestadores/prestadores.servicio';
 import { SaludController } from './salud/salud.controller';
+import { PagosController } from './pagos/pagos.controller';
+import { PagosServicio } from './pagos/pagos.servicio';
+import { PROVEEDOR_PAGO } from './pagos/proveedor';
+import { ProveedorPagoSimulado } from './pagos/simulado';
 import { DiagnosticoController } from './diagnostico/diagnostico.controller';
 import { DiagnosticoServicio } from './diagnostico/diagnostico.servicio';
 import { SolicitudesController } from './solicitudes/solicitudes.controller';
@@ -82,6 +86,14 @@ export class AppModule {
       { provide: FIRMA_TOKENS, useValue: new FirmaTokens(secreto) },
       { provide: ALMACEN, useValue: new Almacen(dirArchivos, cifrador) },
       { provide: ENLACES, useValue: new Enlaces(secreto) },
+      {
+        provide: PROVEEDOR_PAGO,
+        useValue: new ProveedorPagoSimulado(
+          pool,
+          createHmac('sha256', secreto).update('pasarela-simulada').digest('hex'),
+          entorno.E24_URL_PUBLICA,
+        ),
+      },
       { provide: NOTIFICADOR, useValue: opciones.notificador ?? new NotificadorSimulado(entorno.NODE_ENV === 'test') },
       ...(redis ? [{ provide: REDIS, useValue: redis }] : []),
     ];
@@ -98,6 +110,7 @@ export class AppModule {
       SolicitudesServicio,
       AsignacionServicio,
       DiagnosticoServicio,
+      PagosServicio,
     ];
     return {
       module: AppModule,
@@ -114,6 +127,7 @@ export class AppModule {
         DocumentosController,
         SolicitudesController,
         DiagnosticoController,
+        PagosController,
         OfertasController,
         AsignacionController,
         ...(opciones.controladoresExtra ?? []),
