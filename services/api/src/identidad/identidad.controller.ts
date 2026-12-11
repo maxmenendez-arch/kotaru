@@ -52,7 +52,8 @@ export class IdentidadController {
   async pedir(@Body() cuerpo: unknown) {
     const { destino, idioma } = validar(pedirCodigo, cuerpo);
     const r = await this.identidad.solicitarCodigo(destino, idioma);
-    return { enviado: true, canal: r.canal, expiraEnSegundos: r.expiraEnSegundos };
+    // codigoDemo solo existe para direcciones de demostración fuera de producción (D-32).
+    return { enviado: true, canal: r.canal, expiraEnSegundos: r.expiraEnSegundos, codigoDemo: r.codigoDemo };
   }
 
   /** Comprueba el código, crea la cuenta de cliente la primera vez y abre sesión (acceso 15 min + renovación rotativa). */

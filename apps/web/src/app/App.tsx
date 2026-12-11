@@ -1,0 +1,459 @@
+import { type Idioma, marca } from '@e24/config';
+import { type ClaveTexto, idiomaPreferido, t as traducir, textoError } from '@e24/textos';
+import { Aviso, Boton, Campo, Selector, Tarjeta } from '@e24/ui';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { almacen, Api, ErrorApi, type Sesion } from './api';
+import './app.css';
+
+/** Dominio de las direcciones de demostración (D-32): el código se ve en pantalla solo con ellas. */
+export const DOMINIO_DEMO = 'demo.enfermera24.com';
+
+export interface Preferencias {
+  idioma: Idioma;
+  ahorro: boolean;
+}
+
+export function preferenciasIniciales(): Preferencias {
+  const idioma = almacen.leer('e24.idioma');
+  const ahorro = almacen.leer('e24.ahorro');
+  const nav = typeof navigator === 'undefined' ? undefined : navigator;
+  const ahorroNavegador = Boolean((nav as { connection?: { saveData?: boolean } } | undefined)?.connection?.saveData);
+  return {
+    idioma: idioma === 'en' || idioma === 'es-CU' ? idioma : idiomaPreferido(nav?.languages),
+    ahorro: ahorro === null ? ahorroNavegador : ahorro === '1',
+  };
+}
+
+type T = (clave: ClaveTexto, vars?: Record<string, string | number>) => string;
+
+const mensajeError = (idioma: Idioma, e: unknown) =>
+  e instanceof ErrorApi && e.codigo === 'sin_conexion'
+    ? traducir(idioma, 'comun.sinConexion')
+    : textoError(idioma, e instanceof ErrorApi ? e.codigo : undefined);
+
+export function App(props: { api?: Api }) {
+  // Una sola instancia por pestaña: crearla en cada render perdería el acceso y forzaría
+  // renovaciones repetidas (que la API trata como reutilización y cierran la sesión).
+  const [api] = useState(() => props.api ?? new Api());
+  const [prefs, setPrefs] = useState<Preferencias>(preferenciasIniciales);
+  const [dentro, setDentro] = useState(api.conSesion);
+  const t: T = (clave, vars) => traducir(prefs.idioma, clave, vars);
+
+  const cambiar = (p: Partial<Preferencias>) => {
+    const nuevas = { ...prefs, ...p };
+    setPrefs(nuevas);
+    almacen.escribir('e24.idioma', nuevas.idioma);
+    almacen.escribir('e24.ahorro', nuevas.ahorro ? '1' : '0');
+  };
+
+  useEffect(() => {
+    document.documentElement.lang = prefs.idioma;
+  }, [prefs.idioma]);
+
+  return (
+    <main className="pagina app" lang={prefs.idioma}>
+      <Aviso tipo="atencion">{t('comun.vistaPrevia')}</Aviso>
+      <h1>{marca.nombre}</h1>
+      {dentro ? (
+        <Inicio
+          api={api}
+          t={t}
+          idioma={prefs.idioma}
+          ahorro={prefs.ahorro}
+          salir={() => api.salir().then(() => setDentro(false))}
+          sesionCaducada={() => setDentro(false)}
+        />
+      ) : (
+        <Entrar api={api} t={t} idioma={prefs.idioma} entrar={() => setDentro(true)} />
+      )}
+      <PanelPreferencias prefs={prefs} cambiar={cambiar} t={t} />
+      <footer>{t('sitio.pie')}</footer>
+    </main>
+  );
+}
+
+function PanelPreferencias({
+  prefs,
+  cambiar,
+  t,
+}: {
+  prefs: Preferencias;
+  cambiar: (p: Partial<Preferencias>) => void;
+  t: T;
+}) {
+  return (
+    <section className="app-preferencias" aria-label={`${t('cliente.idioma')} · ${t('cliente.ahorroDatos')}`}>
+      <Selector
+        etiqueta={t('cliente.idioma')}
+        value={prefs.idioma}
+        onChange={(e) => cambiar({ idioma: e.target.value as Idioma })}
+        opciones={[
+          { valor: 'es-CU', etiqueta: 'Español' },
+          { valor: 'en', etiqueta: 'English' },
+        ]}
+      />
+      <label className="app-interruptor">
+        <input type="checkbox" checked={prefs.ahorro} onChange={(e) => cambiar({ ahorro: e.target.checked })} />
+        <span>
+          <strong>{t('cliente.ahorroDatos')}</strong>
+          <br />
+          {t('cliente.ahorroDatosAyuda')}
+        </span>
+      </label>
+    </section>
+  );
+}
+
+// ——— Entrar con código ———
+
+export function Entrar({ api, t, idioma, entrar }: { api: Api; t: T; idioma: Idioma; entrar: () => void }) {
+  const [destino, setDestino] = useState('');
+  const [enviado, setEnviado] = useState<{ codigoDemo?: string } | null>(null);
+  const [codigo, setCodigo] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+
+  const pedirCodigo = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setOcupado(true);
+    try {
+      const r = await api.publica<{ codigoDemo?: string }>('POST', '/auth/codigo', { destino, idioma });
+      setEnviado(r);
+      setCodigo('');
+    } catch (err) {
+      setError(mensajeError(idioma, err));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const verificar = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setOcupado(true);
+    try {
+      api.abrir(await api.publica<Sesion>('POST', '/auth/verificar', { destino, codigo: codigo.trim() }));
+      entrar();
+    } catch (err) {
+      setError(mensajeError(idioma, err));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  if (!enviado)
+    return (
+      <form onSubmit={pedirCodigo} noValidate>
+        <Aviso tipo="info">{t('cliente.demoAviso', { dominio: DOMINIO_DEMO })}</Aviso>
+        <Campo
+          etiqueta={t('acceso.tuTelefonoOEmail')}
+          value={destino}
+          onChange={(e) => setDestino(e.target.value)}
+          autoComplete="username"
+          inputMode="email"
+          required
+          marcaObligatorio={t('cliente.obligatorio')}
+          error={error ?? undefined}
+        />
+        <Boton type="submit" ancho grande cargando={ocupado} disabled={destino.trim().length < 3}>
+          {t('acceso.enviarCodigo')}
+        </Boton>
+      </form>
+    );
+
+  return (
+    <form onSubmit={verificar} noValidate>
+      <p>{t('acceso.codigoEnviado')}</p>
+      {enviado.codigoDemo && <Aviso tipo="info">{t('cliente.codigoDemo', { codigo: enviado.codigoDemo })}</Aviso>}
+      <Campo
+        etiqueta={t('acceso.escribeCodigo')}
+        value={codigo}
+        onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        autoComplete="one-time-code"
+        inputMode="numeric"
+        required
+        marcaObligatorio={t('cliente.obligatorio')}
+        error={error ?? undefined}
+      />
+      <Boton type="submit" ancho grande cargando={ocupado} disabled={codigo.length !== 6}>
+        {t('acceso.entrar')}
+      </Boton>
+      <Boton variante="texto" ancho onClick={() => setEnviado(null)}>
+        {t('cliente.otroDestino')}
+      </Boton>
+    </form>
+  );
+}
+
+// ——— Inicio: personas cuidadas y familia ———
+
+interface Paciente {
+  id: string;
+  nombre: string;
+  anioNacimiento: number | null;
+  sexo: string;
+}
+
+interface Invitacion {
+  id: string;
+  paciente: string;
+}
+
+function Inicio({
+  api,
+  t,
+  idioma,
+  ahorro,
+  salir,
+  sesionCaducada,
+}: {
+  api: Api;
+  t: T;
+  idioma: Idioma;
+  ahorro: boolean;
+  salir: () => void;
+  sesionCaducada: () => void;
+}) {
+  const [pacientes, setPacientes] = useState<Paciente[] | null>(null);
+  const [invitaciones, setInvitaciones] = useState<Invitacion[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [anadiendo, setAnadiendo] = useState(false);
+
+  const fallo = useCallback(
+    (e: unknown) => {
+      if (e instanceof ErrorApi && e.estado === 401) return sesionCaducada();
+      setError(mensajeError(idioma, e));
+    },
+    [idioma, sesionCaducada],
+  );
+
+  const cargar = useCallback(async () => {
+    try {
+      const [p, i] = await Promise.all([
+        api.pedir<Paciente[]>('GET', '/pacientes'),
+        api.pedir<Invitacion[]>('GET', '/invitaciones'),
+      ]);
+      setPacientes(p);
+      setInvitaciones(i);
+      setError(null);
+    } catch (e) {
+      fallo(e);
+    }
+  }, [api, fallo]);
+
+  useEffect(() => {
+    void cargar();
+    if (ahorro) return;
+    // Sin ahorro de datos, la lista se pone al día al volver a la pestaña.
+    const alVolver = () => document.visibilityState === 'visible' && void cargar();
+    document.addEventListener('visibilitychange', alVolver);
+    return () => document.removeEventListener('visibilitychange', alVolver);
+  }, [cargar, ahorro]);
+
+  const aceptar = async (inv: Invitacion) => {
+    try {
+      await api.pedir('POST', `/invitaciones/${inv.id}/aceptar`);
+      setAviso(t('cliente.aceptada', { nombre: inv.paciente }));
+      await cargar();
+    } catch (e) {
+      fallo(e);
+    }
+  };
+
+  return (
+    <>
+      <p className="entrada">{t('cliente.bienvenida')}</p>
+      {aviso && <Aviso tipo="exito">{aviso}</Aviso>}
+      {error && (
+        <Aviso tipo="peligro">
+          {error}{' '}
+          <Boton variante="texto" onClick={() => void cargar()}>
+            {t('comun.reintentar')}
+          </Boton>
+        </Aviso>
+      )}
+      {invitaciones.length > 0 && (
+        <Tarjeta titulo={t('cliente.invitaciones')}>
+          <ul className="app-lista">
+            {invitaciones.map((inv) => (
+              <li key={inv.id}>
+                <span>{inv.paciente}</span>
+                <Boton onClick={() => void aceptar(inv)}>{t('cliente.aceptar')}</Boton>
+              </li>
+            ))}
+          </ul>
+        </Tarjeta>
+      )}
+      <h2>{t('cliente.tusPacientes')}</h2>
+      {pacientes === null && !error && <p role="status">{t('comun.cargando')}</p>}
+      {pacientes?.length === 0 && !anadiendo && <p>{t('cliente.sinPacientes')}</p>}
+      {pacientes?.map((p) => (
+        <TarjetaPaciente key={p.id} p={p} api={api} t={t} fallo={fallo} />
+      ))}
+      {anadiendo ? (
+        <FormularioPaciente
+          api={api}
+          t={t}
+          idioma={idioma}
+          cerrar={(guardado) => {
+            setAnadiendo(false);
+            if (guardado) {
+              setAviso(t('cliente.guardado'));
+              void cargar();
+            }
+          }}
+        />
+      ) : (
+        <Boton ancho grande onClick={() => setAnadiendo(true)}>
+          {t('cliente.anadirPaciente')}
+        </Boton>
+      )}
+      <Aviso tipo="info">{t('cliente.pedirPronto')}</Aviso>
+      <Boton variante="secundario" ancho onClick={salir}>
+        {t('cliente.salir')}
+      </Boton>
+    </>
+  );
+}
+
+function TarjetaPaciente({ p, api, t, fallo }: { p: Paciente; api: Api; t: T; fallo: (e: unknown) => void }) {
+  const [destino, setDestino] = useState('');
+  const [invitado, setInvitado] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+
+  const invitar = async (e: FormEvent) => {
+    e.preventDefault();
+    setOcupado(true);
+    try {
+      await api.pedir('POST', `/pacientes/${p.id}/familiares`, { destino });
+      setInvitado(true);
+      setDestino('');
+    } catch (err) {
+      fallo(err);
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  return (
+    <Tarjeta titulo={p.nombre}>
+      {p.anioNacimiento && (
+        <p>
+          {t('cliente.anioNacimiento')}: {p.anioNacimiento}
+        </p>
+      )}
+      <form onSubmit={invitar} noValidate className="app-familia">
+        <h3>{t('cliente.familia')}</h3>
+        <p className="app-ayuda">{t('cliente.familiaAyuda')}</p>
+        <Campo
+          etiqueta={t('cliente.destinoFamiliar')}
+          value={destino}
+          onChange={(e) => {
+            setDestino(e.target.value);
+            setInvitado(false);
+          }}
+          inputMode="email"
+          autoComplete="off"
+        />
+        <Boton type="submit" variante="secundario" cargando={ocupado} disabled={destino.trim().length < 3}>
+          {t('cliente.invitar')}
+        </Boton>
+        {invitado && <Aviso tipo="exito">{t('cliente.invitado')}</Aviso>}
+      </form>
+    </Tarjeta>
+  );
+}
+
+const MOVILIDAD = ['autonomo', 'con_ayuda', 'silla_de_ruedas', 'encamado'] as const;
+
+export function FormularioPaciente({
+  api,
+  t,
+  idioma,
+  cerrar,
+}: {
+  api: Api;
+  t: T;
+  idioma: Idioma;
+  cerrar: (guardado: boolean) => void;
+}) {
+  const [f, setF] = useState({ nombre: '', anio: '', sexo: '', movilidad: '', alergias: '', notas: '' });
+  const [error, setError] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const campo = (k: keyof typeof f) => ({
+    value: f[k],
+    onChange: (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value }),
+  });
+  const listo = f.nombre.trim().length >= 2 && f.sexo && f.movilidad;
+
+  const guardar = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setOcupado(true);
+    try {
+      await api.pedir('POST', '/pacientes', {
+        nombre: f.nombre.trim(),
+        ...(f.anio ? { anioNacimiento: Number(f.anio) } : {}),
+        sexo: f.sexo,
+        salud: {
+          movilidad: f.movilidad,
+          ...(f.alergias.trim() ? { alergias: f.alergias.trim() } : {}),
+          ...(f.notas.trim() ? { notas: f.notas.trim() } : {}),
+        },
+      });
+      cerrar(true);
+    } catch (err) {
+      setError(mensajeError(idioma, err));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const obligatorio = t('cliente.obligatorio');
+  return (
+    <form onSubmit={guardar} noValidate className="app-formulario">
+      <h2>{t('cliente.anadirPaciente')}</h2>
+      <Campo
+        etiqueta={t('cliente.nombre')}
+        required
+        marcaObligatorio={obligatorio}
+        autoComplete="off"
+        {...campo('nombre')}
+      />
+      <Campo
+        etiqueta={`${t('cliente.anioNacimiento')} ${t('cliente.opcional')}`}
+        inputMode="numeric"
+        maxLength={4}
+        {...campo('anio')}
+      />
+      <Selector
+        etiqueta={t('cliente.sexo')}
+        required
+        marcaObligatorio={obligatorio}
+        textoVacio="—"
+        opciones={(['mujer', 'hombre', 'otro'] as const).map((v) => ({ valor: v, etiqueta: t(`cliente.${v}`) }))}
+        {...campo('sexo')}
+      />
+      <Selector
+        etiqueta={t('cliente.movilidad')}
+        required
+        marcaObligatorio={obligatorio}
+        textoVacio="—"
+        opciones={MOVILIDAD.map((v) => ({ valor: v, etiqueta: t(`cliente.${v}`) }))}
+        {...campo('movilidad')}
+      />
+      <Campo etiqueta={`${t('cliente.alergias')} ${t('cliente.opcional')}`} {...campo('alergias')} />
+      <Campo etiqueta={`${t('cliente.notas')} ${t('cliente.opcional')}`} {...campo('notas')} />
+      <p className="app-ayuda">{t('cliente.saludCifrada')}</p>
+      {error && <Aviso tipo="peligro">{error}</Aviso>}
+      <Boton type="submit" ancho grande cargando={ocupado} disabled={!listo}>
+        {t('cliente.guardar')}
+      </Boton>
+      <Boton variante="texto" ancho onClick={() => cerrar(false)}>
+        {t('cliente.cancelar')}
+      </Boton>
+    </form>
+  );
+}

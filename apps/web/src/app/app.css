@@ -1,0 +1,76 @@
+/* Web app de cliente: lo propio de esta pantalla. La base (letra, foco, botones) viene de @e24/ui. */
+.app h2 {
+  margin: var(--e24-espacio5) 0 var(--e24-espacio3);
+}
+.app h3 {
+  margin: var(--e24-espacio3) 0 var(--e24-espacio1);
+}
+.app form > * + *,
+.app-formulario > * + * {
+  margin-top: var(--e24-espacio3);
+}
+.app .e24-tarjeta,
+.app .e24-aviso {
+  margin-block: var(--e24-espacio3);
+}
+.app-ayuda {
+  color: var(--e24-texto-secundario);
+  font-size: var(--e24-letra-pequena);
+}
+.app-lista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.app-lista li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e24-espacio2);
+  align-items: center;
+  justify-content: space-between;
+}
+.app-familia {
+  border-top: var(--e24-grosor-borde) solid var(--e24-borde-suave);
+  margin-top: var(--e24-espacio3);
+  padding-top: var(--e24-espacio2);
+}
+.app-preferencias {
+  margin-top: var(--e24-espacio6);
+  padding-top: var(--e24-espacio4);
+  border-top: var(--e24-grosor-borde) solid var(--e24-borde-suave);
+}
+.app-interruptor {
+  display: flex;
+  gap: var(--e24-espacio2);
+  align-items: flex-start;
+  margin-top: var(--e24-espacio3);
+  min-height: var(--e24-objetivo-tactil);
+}
+.app-interruptor input {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  margin-top: 0.15rem;
+}
+/*
+ * Letra grande (hasta 200 %) a 360 px: márgenes laterales en px (no crecen con la letra),
+ * título que se ajusta al ancho y palabras partidas solo si no caben enteras.
+ */
+.pagina.app {
+  padding-inline: 12px;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.app h1 {
+  font-size: min(2.25rem, 11vw);
+}
+.app .e24-tarjeta,
+.app .e24-aviso {
+  padding-inline: 12px;
+}
+.app .e24-tarjeta .e24-aviso {
+  padding-inline: 8px;
+}
+.app .e24-tarjeta__titulo {
+  font-size: 1.25rem;
+}

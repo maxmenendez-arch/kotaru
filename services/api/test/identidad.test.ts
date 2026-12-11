@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearAplicacion } from '../src/aplicacion';
 import { leerEntorno } from '../src/config/entorno';
 import { migrar } from '../src/db/migrar';
-import { normalizarDestino } from '../src/identidad/identidad.servicio';
+import { IdentidadServicio, esDestinoDemo, normalizarDestino } from '../src/identidad/identidad.servicio';
 import { NotificadorSimulado, enmascarar } from '../src/notificaciones/notificador';
 
 describe('normalizar destino', () => {
@@ -71,6 +71,30 @@ describe.skipIf(!url)('acceso con código de un solo uso (con Postgres)', () => 
     await pedir(TEL);
     const otra = await verificar(TEL, ultimoCodigo(TEL));
     expect(otra.json()).toMatchObject({ nuevo: false, usuario: { id: v.json().usuario.id } });
+  });
+
+  it('D-32: el código solo se muestra a direcciones de demo.enfermera24.com', async () => {
+    const demo = await pedir('ana@demo.enfermera24.com');
+    expect(demo.json().codigoDemo).toBe(ultimoCodigo('ana@demo.enfermera24.com'));
+    const real = await pedir('ana@ejemplo.com');
+    expect(real.json()).not.toHaveProperty('codigoDemo');
+    const tel = await pedir(TEL);
+    expect(tel.json()).not.toHaveProperty('codigoDemo');
+  });
+
+  it('D-32: nunca en producción ni con un notificador real', () => {
+    const base = { E24_SECRETO_JWT: 'x'.repeat(40) };
+    const visible = (entorno: string, n: { nombre: string }) =>
+      (
+        new IdentidadServicio({} as never, n as never, { ...base, E24_ENTORNO: entorno } as never) as never as {
+          codigoVisibleDemo: boolean;
+        }
+      ).codigoVisibleDemo;
+    expect(visible('piloto', notificador)).toBe(true);
+    expect(visible('produccion', notificador)).toBe(false);
+    expect(visible('piloto', { nombre: 'sms-real' })).toBe(false);
+    expect(esDestinoDemo('x@DEMO.enfermera24.com')).toBe(true);
+    expect(esDestinoDemo('x@demo.enfermera24.com.evil.com')).toBe(false);
   });
 
   it('el código es de un solo uso y nunca se guarda en claro', async () => {

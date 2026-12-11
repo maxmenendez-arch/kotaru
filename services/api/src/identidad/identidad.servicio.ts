@@ -53,15 +53,28 @@ export function normalizarDestino(entrada: string): Destino | null {
  * - Máximo 3 códigos por destino cada 15 minutos.
  * - La respuesta a «pedir código» es la misma exista o no la cuenta (no revela quién está registrado).
  */
+/**
+ * Direcciones de demostración (D-32): cualquier email de `demo.enfermera24.com`, un dominio
+ * propio sin buzones. Solo con ellas, y nunca en producción, la vista previa muestra el código
+ * en pantalla mientras no haya SMS ni email reales. Ningún teléfono ni email de verdad entra aquí.
+ */
+export const DOMINIO_DEMO = 'demo.enfermera24.com';
+export function esDestinoDemo(destino: string): boolean {
+  return destino.toLowerCase().endsWith(`@${DOMINIO_DEMO}`);
+}
+
 @Injectable()
 export class IdentidadServicio {
   private readonly claveHmac: Buffer;
+  /** D-32: fuera de producción y con el notificador simulado, el código de una dirección de demostración se devuelve. */
+  private readonly codigoVisibleDemo: boolean;
 
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(NOTIFICADOR) private readonly notificador: Notificador,
     @Inject(ENTORNO) entorno: Entorno,
   ) {
+    this.codigoVisibleDemo = entorno.E24_ENTORNO !== 'produccion' && notificador.nombre === 'simulado';
     this.claveHmac = createHmac('sha256', 'e24-codigo-acceso')
       .update(entorno.E24_SECRETO_JWT ?? 'solo-desarrollo')
       .digest();
@@ -74,7 +87,7 @@ export class IdentidadServicio {
   async solicitarCodigo(
     entrada: string,
     idioma: 'es-CU' | 'en' = 'es-CU',
-  ): Promise<Destino & { expiraEnSegundos: number }> {
+  ): Promise<Destino & { expiraEnSegundos: number; codigoDemo?: string }> {
     const d = normalizarDestino(entrada);
     if (!d) throw new BadRequestException({ error: 'destino_invalido' });
     const codigo = String(randomInt(0, 10 ** REGLAS_CODIGO.digitos)).padStart(REGLAS_CODIGO.digitos, '0');
@@ -114,7 +127,8 @@ export class IdentidadServicio {
       datos: { codigo },
       idioma,
     });
-    return { ...d, expiraEnSegundos: REGLAS_CODIGO.minutosValidez * 60 };
+    const demo = this.codigoVisibleDemo && esDestinoDemo(d.destino);
+    return { ...d, expiraEnSegundos: REGLAS_CODIGO.minutosValidez * 60, ...(demo ? { codigoDemo: codigo } : {}) };
   }
 
   async verificarCodigo(entrada: string, codigo: string): Promise<{ usuario: UsuarioPublico; nuevo: boolean }> {
