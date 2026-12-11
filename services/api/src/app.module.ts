@@ -33,6 +33,9 @@ import { BitacoraController } from './bitacora/bitacora.controller';
 import { BitacoraServicio } from './bitacora/bitacora.servicio';
 import { ChatController } from './chat/chat.controller';
 import { ChatServicio } from './chat/chat.servicio';
+import { IncidenciasController } from './incidencias/incidencias.controller';
+import { IncidenciasServicio } from './incidencias/incidencias.servicio';
+import { CalificacionesServicio } from './incidencias/calificaciones.servicio';
 import { EjecucionController } from './ejecucion/ejecucion.controller';
 import { EjecucionServicio } from './ejecucion/ejecucion.servicio';
 import { SustitucionController } from './sustitucion/sustitucion.controller';
@@ -151,6 +154,8 @@ export class AppModule {
       EjecucionServicio,
       BitacoraServicio,
       ChatServicio,
+      IncidenciasServicio,
+      CalificacionesServicio,
     ];
     return {
       module: AppModule,
@@ -180,6 +185,7 @@ export class AppModule {
         EjecucionController,
         BitacoraController,
         ChatController,
+        IncidenciasController,
         ...(opciones.controladoresExtra ?? []),
       ],
       providers: [...proveedores, ...servicios, { provide: APP_GUARD, useClass: GuardiaAcceso }],

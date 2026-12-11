@@ -11,6 +11,7 @@ import { SustitucionServicio } from './sustitucion/sustitucion.servicio';
 import { ConciliacionServicio, ayerHabana } from './conciliacion/conciliacion.servicio';
 import { leerEntorno } from './config/entorno';
 import { NotificacionesServicio } from './notificaciones/notificaciones.servicio';
+import { CalificacionesServicio } from './incidencias/calificaciones.servicio';
 
 /**
  * Worker de tareas asíncronas (BullMQ). Cada minuto: latido y paso de asignación (vencer
@@ -33,6 +34,7 @@ async function arrancar(): Promise<void> {
   const ejecucion = app.get(EjecucionServicio);
   const conciliacion = app.get(ConciliacionServicio);
   const notificaciones = app.get(NotificacionesServicio);
+  const calificaciones = app.get(CalificacionesServicio);
 
   const cola = new Queue(COLA, { connection: conexion });
   await cola.upsertJobScheduler('latido-minuto', { every: 60_000 }, { name: 'latido', data: {} });
@@ -58,6 +60,9 @@ async function arrancar(): Promise<void> {
         if (retrasos.alertas) console.warn(`ALERTA check-in: ${retrasos.alertas} turno(s) con retraso sin check-in`);
         const r = await asignacion.procesar();
         if (r.vencidas || r.ofrecidas || r.escaladas) console.log(`asignación: ${JSON.stringify(r)}`);
+        // Calificaciones con 7 días desde el fin del servicio sin la otra parte: se publican (F1-28).
+        const cal = await calificaciones.publicarVencidas();
+        if (cal.publicadas) console.log(`calificaciones publicadas: ${cal.publicadas}`);
       }
       if (trabajo.name === 'notificaciones') {
         const r = await notificaciones.procesar();
