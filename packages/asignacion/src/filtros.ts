@@ -18,7 +18,9 @@ export function evaluarFiltros(p: Prestador, s: Solicitud, reglas: ReglasAsignac
 
   // 2. Habilitado para el servicio y con la certificación que exige.
   if (!p.servicios.includes(s.servicio)) motivos.push('servicio_no_habilitado');
-  if (s.certificacionExigida && !p.certificaciones.includes(s.certificacionExigida)) motivos.push('sin_certificacion');
+  if (s.certificacionesAceptadas.length && !s.certificacionesAceptadas.some((c) => p.certificaciones.includes(c))) {
+    motivos.push('sin_certificacion');
+  }
 
   // 3. Sexo coincidente con la preferencia del cliente, salvo «indiferente».
   if (s.preferenciaSexo !== 'indiferente' && p.sexo !== s.preferenciaSexo) motivos.push('sexo_no_coincide');

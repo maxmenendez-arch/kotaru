@@ -184,6 +184,9 @@ importers:
       '@e24/esquemas':
         specifier: workspace:*
         version: link:../../packages/esquemas
+      '@e24/textos':
+        specifier: workspace:*
+        version: link:../../packages/textos
       '@fastify/static':
         specifier: ^10.1.12
         version: 10.1.12

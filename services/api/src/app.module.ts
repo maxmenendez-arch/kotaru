@@ -5,6 +5,8 @@ import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import type { Entorno } from './config/entorno';
 import { Cifrador } from './cripto/cifrado';
+import { CatalogoController } from './catalogo/catalogo.controller';
+import { CatalogoServicio } from './catalogo/catalogo.servicio';
 import { ConfiguracionController } from './configuracion/configuracion.controller';
 import { ConfiguracionServicio } from './configuracion/configuracion.servicio';
 import { CIFRADOR, ENTORNO, FIRMA_TOKENS, NOTIFICADOR, PG_POOL, REDIS } from './db/tokens';
@@ -57,7 +59,7 @@ export class AppModule {
       { provide: NOTIFICADOR, useValue: opciones.notificador ?? new NotificadorSimulado(entorno.NODE_ENV === 'test') },
       ...(redis ? [{ provide: REDIS, useValue: redis }] : []),
     ];
-    const servicios = [IdentidadServicio, SesionesServicio, ConfiguracionServicio];
+    const servicios = [IdentidadServicio, SesionesServicio, ConfiguracionServicio, CatalogoServicio];
     return {
       module: AppModule,
       controllers: [
@@ -65,6 +67,7 @@ export class AppModule {
         IdentidadController,
         YoController,
         ConfiguracionController,
+        CatalogoController,
         ...(opciones.controladoresExtra ?? []),
       ],
       providers: [...proveedores, ...servicios, { provide: APP_GUARD, useClass: GuardiaAcceso }],

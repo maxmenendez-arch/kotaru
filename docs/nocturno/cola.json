@@ -177,10 +177,10 @@
         "Aviso antes de que venza una autorización"
       ],
       "depende": ["F1-06"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Migración 0005_catalogo con restricción activo_exige_base_legal; dos servicios autorizados sembrados INACTIVOS hasta que Max registre su autorización; activar exige base legal y autorización no vencida (día civil de La Habana); catálogo público solo con activos vigentes y en el idioma pedido; por-vencer para avisos; todo auditado. Motor: certificacionesAceptadas (basta una).",
+      "actualizado": "2026-12-11T01:26:43.853Z"
     },
     {
       "id": "F1-08",

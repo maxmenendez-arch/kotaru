@@ -60,3 +60,11 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Pruebas: API 45 en verde.
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: ninguna (la tasa sigue D-09).
+
+## 2026-12-10 21:26 (La Habana) · F1-07 · hecho (sesión de la tarde)
+
+- Qué se hizo: catálogo con base legal y autorización por servicio; la base de datos impide activar sin base legal y la API además exige que la autorización no esté vencida; los dos servicios autorizados se sembraron inactivos hasta que Max registre sus autorizaciones en el panel; catálogo público solo con lo activo y vigente; aviso de autorizaciones por vencer; auditoría de cada cambio. El motor acepta varias certificaciones por servicio (cuidado: escuela de cuidadores o enfermería).
+- Pruebas: API 53 y motor 43 en verde.
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: ninguna.
+- Necesita a Max: registrar la base legal y el vencimiento de cada autorización (panel, F1-33) para activar los servicios.

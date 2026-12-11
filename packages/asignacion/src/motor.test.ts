@@ -38,7 +38,7 @@ function solicitud(cambios: Partial<Solicitud> = {}): Solicitud {
     id: 'sol-1',
     clienteId: 'cli-1',
     servicio: 'cuidados_basicos_enfermeria',
-    certificacionExigida: 'titulo_enfermeria',
+    certificacionesAceptadas: ['titulo_enfermeria'],
     municipio: 'Plaza de la Revolución',
     intervalo: { inicio: INICIO, fin: INICIO + 12 * HORA },
     preferenciaSexo: 'indiferente',
@@ -128,6 +128,16 @@ describe('paso 1: filtros obligatorios, cada descarte con su motivo', () => {
     expect(filtros(p, solicitud({ efectivo: true }))).toContain('deuda_efectivo');
     expect(filtros(p, solicitud({ efectivo: false }))).toEqual([]);
     expect(filtros(prestador('b', { deudaEfectivoUsd: 49.99 }), solicitud({ efectivo: true }))).toEqual([]);
+  });
+
+  it('acepta cualquiera de las certificaciones del servicio (cuidado: escuela de cuidadores o enfermería)', () => {
+    const cuidado = solicitud({
+      servicio: 'cuidados_basicos_enfermeria',
+      certificacionesAceptadas: ['escuela_cuidadores', 'titulo_enfermeria'],
+    });
+    expect(filtros(prestador('a', { certificaciones: ['escuela_cuidadores'] }), cuidado)).toEqual([]);
+    expect(filtros(prestador('a', { certificaciones: [] }), cuidado)).toContain('sin_certificacion');
+    expect(filtros(prestador('a', { certificaciones: [] }), solicitud({ certificacionesAceptadas: [] }))).toEqual([]);
   });
 
   it('devuelve todos los motivos a la vez', () => {

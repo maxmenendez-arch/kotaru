@@ -57,7 +57,8 @@ export interface Solicitud {
   id: string;
   clienteId: string;
   servicio: string;
-  certificacionExigida: string | null;
+  /** Certificaciones que acepta el servicio (basta una). Vacío = no exige ninguna. */
+  certificacionesAceptadas: string[];
   municipio: string;
   ubicacion?: Coordenadas | null;
   intervalo: Intervalo;

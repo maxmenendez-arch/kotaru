@@ -95,7 +95,7 @@ export function simularEquidad(o: OpcionesSimulacion): ResultadoSimulacion {
       id: `s${i + 1}`,
       clienteId: `c${1 + Math.floor(azar() * 300)}`,
       servicio: azar() < 0.5 ? 'cuidados_basicos_enfermeria' : 'acompanamiento_cuidado',
-      certificacionExigida: null,
+      certificacionesAceptadas: [],
       municipio: MUNICIPIOS_HABANA[Math.floor(azar() * MUNICIPIOS_HABANA.length)]!,
       intervalo,
       preferenciaSexo,

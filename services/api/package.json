@@ -14,6 +14,7 @@
     "@e24/asignacion": "workspace:*",
     "@e24/config": "workspace:*",
     "@e24/esquemas": "workspace:*",
+    "@e24/textos": "workspace:*",
     "@fastify/static": "^10.1.12",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
