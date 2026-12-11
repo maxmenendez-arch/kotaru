@@ -487,10 +487,10 @@
       "objetivo": "Solicitud guiada en 5 pantallas, una decisión por pantalla, con precio al instante y resumen con política de cancelación; pago y estados visibles.",
       "aceptacion": ["Pedir y pagar en < 3 min con 3G simulada (prueba)"],
       "depende": ["F1-29", "F1-17"],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 1,
-      "nota": "",
-      "actualizado": "2026-12-11T05:38:05.831Z"
+      "nota": "5 pantallas con precio al instante, política de cancelación, pago simulado y estados; 3G lenta: 48,6 s (scripts/recorrido-pedir-3g.mjs)",
+      "actualizado": "2026-12-11T05:50:35.848Z"
     },
     {
       "id": "F1-31",

@@ -14,3 +14,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-11 00:31  | 20261211-0424-f033f3e | f033f3e | F1-18 (adaptador TropiPay; sigue la pasarela simulada)                        | sí   |
 | 2026-12-11 01:00  | 20261211-0453-8a2af5b | 8a2af5b | F1-29 (web app de cliente 1; sesión con Max)                                  | sí   |
 | 2026-12-11 01:33  | 20261211-0521-1595b4a | 1595b4a | F1-20 (comisiones y efectivo; migración 0016)                                 | sí   |
+| 2026-12-11 01:53  | 20261211-0548-65f8c1f | 65f8c1f | F1-30 (web app de cliente 2: pedir y pagar)                                   | sí   |
