@@ -11,3 +11,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-10 23:24  | 20261211-0320-9ce8926 | 9ce8926 | F1-15, F0-03 (sesión de la tarde; incluye d9e778c)                            | sí   |
 | 2026-12-10 23:44  | 20261211-0339-8072d40 | 8072d40 | F1-16, F0-05, F0-06, F1-03b (sesión de la tarde; migraciones 0012-0013)       | sí   |
 | 2026-12-10 23:54  | 20261211-0349-1d204a7 | 1d204a7 | F1-17, F1-19 (sesión de la tarde; migraciones 0014-0015)                      | sí   |
+| 2026-12-11 00:31  | 20261211-0424-f033f3e | f033f3e | F1-18 (adaptador TropiPay; sigue la pasarela simulada)                        | sí   |

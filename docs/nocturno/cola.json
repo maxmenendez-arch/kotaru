@@ -339,10 +339,10 @@
       "objetivo": "Adaptador TropiPay según su documentación oficial: crear enlace de pago, verificar la notificación firmada (SHA256) y consultar estado; pruebas con respuestas grabadas; lista de credenciales que hacen falta en docs/DESPLIEGUE.md.",
       "aceptacion": ["Pruebas del adaptador en verde sin red", "Firma inválida rechazada"],
       "depende": ["F1-17"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null,
+      "estado": "bloqueado",
+      "intentos": 1,
+      "nota": "Adaptador hecho y probado sin red (25 pruebas; firma inválida → 401). Falta lo de Max: credenciales de sandbox de TropiPay en las variables del proyecto en hPanel (ver DESPLIEGUE.md); luego una pasada graba respuestas reales y valida lo pendiente de D-31.",
+      "actualizado": "2026-12-11T04:30:12.037Z",
       "requiere_max": "Cuenta de empresa o de sandbox de TropiPay y sus claves (las pone Max en el entorno del proyecto en Hostinger)"
     },
     {

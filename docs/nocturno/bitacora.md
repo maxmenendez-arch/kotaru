@@ -173,8 +173,18 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Decisiones nuevas: D-30.
 
 ## 2026-12-10 23:56 (La Habana) · fin de la sesión de la tarde
+
 - Hechos en la sesión: 25 de 52 trabajos. En línea y sana: 20261211-0349-1d204a7.
 - Se suelta el bloqueo: la pasada de las 00:07 sigue con la cola (siguiente según cola.mjs: F1-18, adaptador de TropiPay en sandbox).
 
 ## 2026-12-11 00:03 (La Habana) · cambio de la contraseña de la vista previa (a petición de Max)
+
 - La contraseña la eligió Max; está solo en las variables de entorno del proyecto en hPanel (`E24_VISTA_CONTRASENA`), no en el repo. Proyecto vuelto a crear desde a006708: todos los contenedores en marcha, API sana (1d204a7), datos conservados.
+
+## 2026-12-11 00:34 (La Habana) · F1-18 · bloqueado (falta lo de Max)
+
+- Qué se hizo: adaptador `ProveedorPagoTropiPay` (API v3 de doc.tropipay.com) detrás de `ProveedorPago`: token `client_credentials` con caché, enlace de pago (`POST /paymentcards`) en USD y centavos con nuestra referencia, verificación de `signaturev2` en tiempo constante y resultado confirmado siempre por consulta de servidor a servidor (movimientos con nuestra referencia). Firma inválida → 401 sin tocar base ni pasarela; «OK» aún sin confirmar → 503 para que TropiPay reintente. Entorno `E24_PAGOS_PROVEEDOR=tropipay` y `E24_TROPIPAY_*` (producción solo con `E24_ENTORNO=produccion`). Lista de credenciales y cómo darlas en `docs/DESPLIEGUE.md`.
+- Pruebas: 312 en verde (antes 287); 25 nuevas del adaptador, todas sin red, con respuestas grabadas sintéticas en `services/api/test/grabaciones/tropipay.json`.
+- Desplegado: 20261211-0424-f033f3e (`api` healthy y registro «API 20261211-0424-f033f3e (piloto) escuchando»; la comprobación pública de `/api/v1/salud` no se pudo hacer desde esta sesión porque su red no alcanza enfermera24.com). Sigue con la pasarela simulada hasta que haya claves.
+- Decisiones nuevas: D-31.
+- Pendiente para la siguiente pasada: nada de F1-18 hasta que Max ponga las claves de sandbox en hPanel. Entonces: variables al compose (recortar comentarios para no pasar de 8.192 caracteres), recrear el proyecto, pago de prueba con las tarjetas de prueba, grabar respuestas reales y validar lo pendiente de D-31 (importe bruto o neto en movimientos, filtro por referencia, `scope` del token). Mientras tanto la cola sigue con F1-20.
