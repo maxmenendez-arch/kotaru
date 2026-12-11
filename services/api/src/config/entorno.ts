@@ -18,6 +18,8 @@ const esquema = z.object({
     .string()
     .regex(/^[0-9a-f]{64}$/i, 'E24_CLAVE_DATOS debe ser hex de 64 caracteres')
     .optional(),
+  /** Claves maestras anteriores (hex, separadas por comas): solo para leer durante una rotación. */
+  E24_CLAVES_DATOS_ANTERIORES: z.string().optional(),
   /** Secreto para firmar tokens de acceso. Obligatorio fuera de desarrollo. */
   E24_SECRETO_JWT: z.string().min(32).optional(),
   E24_MIGRACIONES_DIR: z.string().optional(),

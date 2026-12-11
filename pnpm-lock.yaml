@@ -150,9 +150,15 @@ importers:
 
   services/api:
     dependencies:
+      '@e24/asignacion':
+        specifier: workspace:*
+        version: link:../../packages/asignacion
       '@e24/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@e24/esquemas':
+        specifier: workspace:*
+        version: link:../../packages/esquemas
       '@fastify/static':
         specifier: ^10.1.12
         version: 10.1.12

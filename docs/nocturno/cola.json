@@ -93,10 +93,10 @@
         "El código nunca se guarda en claro ni sale en logs"
       ],
       "depende": ["F0-01"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Migración 0003_identidad (usuario con roles, teléfono E.164, email; codigo_acceso solo con HMAC). POST /auth/codigo y /auth/verificar: 6 dígitos, 10 min, 5 intentos, 3 códigos/15 min, sin revelar cuentas, cuenta suspendida no entra. Notificador simulado que nunca registra el código. Tokens y sesiones: F1-02.",
+      "actualizado": "2026-12-11T01:14:57.933Z"
     },
     {
       "id": "F1-02",
@@ -135,10 +135,10 @@
         "Ningún dato de salud en claro en la base"
       ],
       "depende": ["F0-01"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Cifrador por sobre (AES-256-GCM): clave de datos por valor envuelta con E24_CLAVE_DATOS, contexto entidad:id:campo como dato asociado, rotación por reenvolver con claves anteriores (E24_CLAVES_DATOS_ANTERIORES). 8 pruebas.",
+      "actualizado": "2026-12-11T01:14:57.872Z"
     },
     {
       "id": "F1-05",

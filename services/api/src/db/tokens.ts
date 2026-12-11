@@ -2,3 +2,6 @@
 export const PG_POOL = Symbol('PG_POOL');
 export const ENTORNO = Symbol('ENTORNO');
 export const REDIS = Symbol('REDIS');
+export const CIFRADOR = Symbol('CIFRADOR');
+export const NOTIFICADOR = Symbol('NOTIFICADOR');
+export const RELOJ = Symbol('RELOJ');

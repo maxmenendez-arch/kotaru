@@ -31,3 +31,11 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Pruebas: 16 de esquemas y 7 de la API en verde.
 - Desplegado: con el siguiente despliegue.
 - Decisiones nuevas: ninguna.
+
+## 2026-12-10 21:35 (La Habana) · F1-04 y F1-01 · hecho (sesión de la tarde)
+
+- Qué se hizo: cifrado por campo con sobre (clave de datos por valor envuelta con la clave maestra, contexto como dato asociado, rotación sin descifrar); identidad: migración `0003_identidad.sql`, `POST /api/v1/auth/codigo` y `POST /api/v1/auth/verificar` con código de 6 dígitos solo guardado como HMAC, caducidad 10 min, 5 intentos, 3 códigos por destino cada 15 min, misma respuesta exista o no la cuenta; notificador simulado que enmascara el destino y nunca registra el código.
+- Pruebas: API 25 en verde (cifrado 8, identidad 10 con Postgres).
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: ninguna.
+- Pendiente: F1-02 (tokens de 15 min, renovación rotativa, roles). Mientras no haya proveedor de SMS, el piloto no puede entregar códigos reales.

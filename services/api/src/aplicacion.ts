@@ -5,7 +5,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import { marca } from '@e24/config';
-import { AppModule } from './app.module';
+import { AppModule, type OpcionesModulo } from './app.module';
 import type { Entorno } from './config/entorno';
 
 /** Redes privadas en las que confiamos como proxy (Caddy de vigía → Caddy de enfermera24 → API). */
@@ -13,9 +13,14 @@ const PROXIES_CONFIABLES = ['127.0.0.1', '10.0.0.0/8', '172.16.0.0/12', '192.168
 
 export const PREFIJO_API = 'api/v1';
 
-export async function crearAplicacion(entorno: Entorno, pool: Pool, redis?: Redis): Promise<NestFastifyApplication> {
+export async function crearAplicacion(
+  entorno: Entorno,
+  pool: Pool,
+  redis?: Redis,
+  opciones: OpcionesModulo = {},
+): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule.registrar(entorno, pool, redis),
+    AppModule.registrar(entorno, pool, redis, opciones),
     new FastifyAdapter({ trustProxy: PROXIES_CONFIABLES, bodyLimit: 1_048_576 }),
     { logger: entorno.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'] },
   );
