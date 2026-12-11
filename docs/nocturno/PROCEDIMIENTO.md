@@ -53,7 +53,7 @@ Si el trabajo tiene `requiere_max`, haz todo lo que no dependa de él (por ejemp
 pnpm build && pnpm test          # y pnpm verificar cuando exista (F0-01)
 ```
 
-Todo en verde antes de seguir. Si algo queda a medias y rompe la batería, no lo subas: deja el detalle en la bitácora para la siguiente pasada.
+Todo en verde antes de seguir. Mira el código de salida de `pnpm verificar` (no lo encadenes tras una tubería como `| grep`, que lo oculta). Si algo queda a medias y rompe la batería, no lo subas: deja el detalle en la bitácora para la siguiente pasada.
 
 ## 5. Desplegar
 

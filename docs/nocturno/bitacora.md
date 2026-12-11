@@ -53,3 +53,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Pruebas: 5 de textos en verde; web 71 KB comprimidos.
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: ninguna.
+
+## 2026-12-10 21:23 (La Habana) · F1-06 · hecho (sesión de la tarde)
+
+- Qué se hizo: configuración editable sin desplegar (reglas de negocio, tasa CUP manual y feature flags), cada clave con su esquema; siembra de valores iniciales al arrancar; cambios con control de versión y auditoría; endpoint público con flags y tasa.
+- Pruebas: API 45 en verde.
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: ninguna (la tasa sigue D-09).

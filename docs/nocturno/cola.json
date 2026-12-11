@@ -162,10 +162,10 @@
         "Todo cambio queda auditado con valor anterior y nuevo"
       ],
       "depende": ["F1-02"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Claves con esquema zod y valor inicial desde @e24/config (comisión, efectivo, asignación, operación, cancelación, tasa CUP, flags); siembra al arrancar sin pisar; caché 30 s; cambio con versión (409 si desactualizada) y auditoría con valor anterior y nuevo; GET /configuracion/publica sin sesión; lectura para admin, coordinación y finanzas; escritura solo admin.",
+      "actualizado": "2026-12-11T01:23:58.049Z"
     },
     {
       "id": "F1-07",

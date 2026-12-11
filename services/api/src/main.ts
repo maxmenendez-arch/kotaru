@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Redis } from 'ioredis';
 import { Pool } from 'pg';
 import { crearAplicacion } from './aplicacion';
+import { ConfiguracionServicio } from './configuracion/configuracion.servicio';
 import { leerEntorno } from './config/entorno';
 import { carpetaMigraciones, migrar } from './db/migrar';
 
@@ -17,6 +18,8 @@ async function arrancar(): Promise<void> {
   console.log(`migraciones: ${resultado.aplicadas.length} nuevas, ${resultado.yaEstaban} previas`);
 
   const app = await crearAplicacion(entorno, pool, redis);
+  const sembradas = await app.get(ConfiguracionServicio).sembrar();
+  if (sembradas) console.log(`configuración: ${sembradas} claves nuevas con su valor inicial`);
   await app.listen(entorno.PUERTO, '0.0.0.0');
   console.log(`API ${entorno.version} (${entorno.E24_ENTORNO}) escuchando en :${entorno.PUERTO}`);
 }
