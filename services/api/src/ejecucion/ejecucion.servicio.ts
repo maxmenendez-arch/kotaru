@@ -218,6 +218,11 @@ export class EjecucionServicio {
           d.cobradoEfectivo ?? false,
         ],
       );
+      // La ficha pública y el motor cuentan los servicios completados (D-56); el check-out repetido
+      // sale antes, así que solo suma una vez.
+      await c.query('UPDATE prestador SET servicios_completados = servicios_completados + 1 WHERE usuario_id = $1', [
+        yo.usuarioId,
+      ]);
       // La solicitud termina cuando no le queda ningún turno por hacer.
       const quedan = await c.query<{ n: number }>(
         `SELECT count(*)::int AS n FROM turno WHERE solicitud_id = $1 AND estado IN ('pendiente', 'asignado', 'confirmado', 'en_curso')`,
