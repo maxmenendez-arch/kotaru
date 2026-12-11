@@ -1,5 +1,5 @@
 {
-  "estado": "libre",
-  "desde": null,
-  "sesion": null
+  "estado": "ocupado",
+  "desde": "2026-12-11T01:00:14.236Z",
+  "sesion": "sesion-tarde-2026-12-10"
 }

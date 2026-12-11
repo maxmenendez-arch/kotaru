@@ -11,10 +11,10 @@
         "El flujo de CI corre en push a enfermera24 y no toca otras ramas de kotaru"
       ],
       "depende": [],
-      "estado": "pendiente",
-      "intentos": 0,
+      "estado": "en_curso",
+      "intentos": 1,
       "nota": "",
-      "actualizado": null
+      "actualizado": "2026-12-11T01:00:14.266Z"
     },
     {
       "id": "F0-02",
