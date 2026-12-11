@@ -261,3 +261,59 @@ dd {
   margin: 0 0 var(--e24-espacio2);
   font-weight: 700;
 }
+
+/* Panel 3: incidencias (F1-34). Gravedad, estado y plazo también en palabras. */
+.incidencias,
+.evidencias {
+  display: grid;
+  gap: var(--e24-espacio3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.incidencia {
+  padding: var(--e24-espacio3);
+  border: var(--e24-grosor-borde) solid var(--e24-borde-suave);
+  border-left-width: 0.5rem;
+  border-radius: var(--e24-radio-pequeno);
+  overflow-wrap: anywhere;
+}
+.incidencia--critica,
+.incidencia--vencida {
+  background: var(--e24-peligro-fondo);
+  border-color: var(--e24-peligro-borde);
+}
+.incidencia__titulo {
+  margin: 0 0 var(--e24-espacio2);
+  font-size: 1.1rem;
+}
+.incidencia__plazo {
+  font-weight: 700;
+}
+.evidencias > li {
+  padding-left: var(--e24-espacio3);
+  border-left: var(--e24-grosor-borde) solid var(--e24-borde-suave);
+}
+.texto-libre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.campo-texto {
+  display: grid;
+  gap: var(--e24-espacio2);
+  font-weight: 700;
+}
+.campo-texto .detalle {
+  font-weight: 400;
+}
+.campo-texto textarea {
+  width: 100%;
+  font: inherit;
+  padding: var(--e24-espacio2);
+  border: var(--e24-grosor-borde) solid var(--e24-borde-suave);
+  border-radius: var(--e24-radio-pequeno);
+}
+.error-campo {
+  color: var(--e24-peligro);
+  font-weight: 700;
+}

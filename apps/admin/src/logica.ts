@@ -496,3 +496,91 @@ export function rutaIndicadores(dias: number, ahora = Date.now()): string {
 
 export const puedeVerIndicadores = (roles: readonly string[]) =>
   ['administrador', 'coordinador', 'finanzas'].some((r) => roles.includes(r));
+
+/* Panel 3 (F1-34): incidencias y disputas, sobre la API de F1-28. */
+
+/** Quién ve y atiende incidencias: coordinación, soporte y administración (la API lo vuelve a comprobar). */
+export const puedeVerIncidencias = (roles: readonly string[]) =>
+  ['administrador', 'coordinador', 'soporte'].some((r) => roles.includes(r));
+
+export const FILTROS_INCIDENCIAS = ['abiertas', 'en_revision', 'resuelta', 'todas'] as const;
+export type FiltroIncidencias = (typeof FILTROS_INCIDENCIAS)[number];
+
+/** Ruta de la lista: «abiertas» son las abiertas y en revisión (lo que falta por cerrar). */
+export function rutaIncidencias(f: FiltroIncidencias): string {
+  if (f === 'abiertas') return '/incidencias?abiertas=1';
+  if (f === 'todas') return '/incidencias';
+  return `/incidencias?estado=${f}`;
+}
+
+export type EstadoIncidencia = 'abierta' | 'en_revision' | 'resuelta';
+export const RESOLUCIONES = ['sin_accion', 'advertencia', 'reembolso', 'credito', 'suspension', 'baja'] as const;
+export type Resolucion = (typeof RESOLUCIONES)[number];
+
+export interface IncidenciaResumen {
+  id: string;
+  turnoId: string;
+  solicitudId: string;
+  tipo: string;
+  gravedad: 'critica' | 'normal';
+  estado: EstadoIncidencia;
+  reportanteRol: 'cliente' | 'prestador' | 'coordinacion';
+  suspensionPreventiva: boolean;
+  responderAntes: string;
+  primeraRespuestaEn: string | null;
+  vencida: boolean;
+  resolucion: Resolucion | null;
+  resueltaEn: string | null;
+  creadaEn: string;
+  descripcion: string | null;
+}
+
+export interface EvidenciaIncidencia {
+  id: string;
+  tipo: 'bitacora' | 'checkin' | 'chat' | 'nota';
+  referencia: string | null;
+  nota: string | null;
+  agregadaPor: string;
+  creadaEn: string;
+}
+
+export interface IncidenciaDetalle extends IncidenciaResumen {
+  resolucionNota: string | null;
+  evidencias: EvidenciaIncidencia[];
+}
+
+/** Plazo de primera respuesta en palabras: lo que importa a la coordinación es si llega a tiempo. */
+export function plazoIncidencia(
+  i: Pick<IncidenciaResumen, 'responderAntes' | 'primeraRespuestaEn' | 'vencida'>,
+  idioma: Idioma,
+  ahora = Date.now(),
+): {
+  clave: 'panel.inc.respondida' | 'panel.inc.respondidaTarde' | 'panel.inc.vencida' | 'panel.inc.responderAntes';
+  vars: Record<string, string>;
+} {
+  if (i.primeraRespuestaEn) {
+    return {
+      clave: i.vencida ? 'panel.inc.respondidaTarde' : 'panel.inc.respondida',
+      vars: { hora: horaCuba(i.primeraRespuestaEn) },
+    };
+  }
+  if (i.vencida) return { clave: 'panel.inc.vencida', vars: { hora: horaCuba(i.responderAntes) } };
+  return {
+    clave: 'panel.inc.responderAntes',
+    vars: { hora: horaCuba(i.responderAntes), relativo: relativo(i.responderAntes, idioma, ahora) },
+  };
+}
+
+export const NOTA_MINIMA = 3;
+
+/** Cuerpo de `POST /incidencias/:id/resolver`, o lo que falta para enviarlo. */
+export function cuerpoResolucion(
+  resolucion: string,
+  nota: string,
+): { cuerpo: { resolucion: Resolucion; nota: string } } | { faltan: Array<'faltaResolucion' | 'faltaNota'> } {
+  const faltan: Array<'faltaResolucion' | 'faltaNota'> = [];
+  const r = (RESOLUCIONES as readonly string[]).includes(resolucion) ? (resolucion as Resolucion) : null;
+  if (!r) faltan.push('faltaResolucion');
+  if (nota.trim().length < NOTA_MINIMA) faltan.push('faltaNota');
+  return r && faltan.length === 0 ? { cuerpo: { resolucion: r, nota: nota.trim() } } : { faltan };
+}
