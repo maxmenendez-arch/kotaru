@@ -57,6 +57,8 @@ Todo en verde antes de seguir. Mira el código de salida de `pnpm verificar` (no
 
 ## 5. Desplegar
 
+Si las herramientas de Hostinger no están disponibles en la sesión (el conector se desconectó), no despliegues: haz commit y push igual, anota «no desplegado: conector de Hostinger sin conexión» en la bitácora y díselo a Max en el resumen de las 7:07 para que lo reconecte.
+
 Solo si el trabajo cambió algo que se ejecuta (API, worker, web, panel, migraciones, Caddyfile). Sigue `docs/DESPLIEGUE.md`: empaquetar, publicar, esperar la caché, reiniciar el proyecto y comprobar que `/api/v1/salud` muestra la versión nueva. Si la versión nueva no queda sana en 10 minutos, vuelve a la última buena (está en `docs/nocturno/despliegues.md`) y cierra el trabajo como `parcial`.
 
 ## 6. Cerrar siempre (también si algo falló a mitad)

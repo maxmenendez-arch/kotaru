@@ -207,10 +207,10 @@
         "Precio idéntico en API y resumen"
       ],
       "depende": ["F1-07"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Paquete puro @e24/precios: precio cerrado en centavos con horas de día/noche en hora de La Habana (sin desfase fijo, D-23), mínimo por turno, recargos de festivo y urgencia, descuentos de plan y membresía, referencia CUP solo con tasa; cancelación por tramos con compensación al prestador; feriados de Cuba con Viernes Santo. Tarifas marcadoras (D-21). La API lo usará en F1-11.",
+      "actualizado": "2026-12-11T02:49:21.015Z"
     },
     {
       "id": "F1-09",

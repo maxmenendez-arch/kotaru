@@ -84,3 +84,11 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: ninguna.
 - Nuevo trabajo en la cola: F1-03b (contraseña opcional con Argon2id).
+
+## 2026-12-10 22:49 (La Habana) · F1-08 · hecho (sesión de la tarde)
+
+- Qué se hizo: paquete `@e24/precios` (precio cerrado y cancelación, compartido por la API y la web), feriados de Cuba, conversión a hora de La Habana sin desfase fijo. Detectado que Cuba sigue en UTC-4 hasta noviembre de 2027: la tarea nocturna pasa a programarse en UTC (D-23).
+- Pruebas: 18 de precios en verde.
+- Desplegado: no (paquete puro; F1-03 publicado como 20261211-0136-8935085 pero sin reiniciar: el conector de Hostinger se desconectó).
+- Decisiones nuevas: D-21, D-22, D-23.
+- Necesita a Max: reconectar el conector de Hostinger en Claude; fijar las tarifas reales.
