@@ -33,3 +33,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-11 14:25  | 20261211-1818-b704d21 | b704d21 | F1-31 parcial (seguimiento 4: bitácora de cuidados con su aviso y el PDF en la web del cliente)                                          | sí   |
 | 2026-12-11 15:31  | 20261211-1919-efddf9c | efddf9c | F1-31 parcial (seguimiento 5: «Volver a pedir a [nombre]» con el favorito en la solicitud guiada)                                        | sí   |
 | 2026-12-11 16:29  | 20261211-2022-e8a3b8b | e8a3b8b | F1-31 parcial (seguimiento 6: recorrido de extremo a extremo de la clienta; el check-out suma los servicios completados, migración 0026) | sí   |
+| 2026-12-11 17:25  | 20261211-2118-55e07bc | 55e07bc | F1-31 hecho (seguimiento 7: propina como pago aparte íntegro al prestador, migración 0027)                                               | sí   |
