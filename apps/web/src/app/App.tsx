@@ -3,7 +3,7 @@ import { type ClaveTexto, idiomaPreferido, t as traducir, textoError } from '@e2
 import { Aviso, Boton, Campo, Selector, Tarjeta } from '@e24/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { almacen, Api, ErrorApi, type Sesion } from './api';
-import { pagoDeRuta } from './pedido';
+import { type Pedido, pagoDeRuta, pasoParaRepetir, pedidoRepetido } from './pedido';
 import { MisSolicitudes, PagoVuelta, Pedir, type Resultado, type ServicioCatalogo, type SolicitudBreve } from './Pedir';
 import './app.css';
 
@@ -242,6 +242,8 @@ function Inicio({
   const [catalogo, setCatalogo] = useState<ServicioCatalogo[]>([]);
   /** undefined: no se está pidiendo; '' o un id: pidiendo (con la persona ya elegida o no). */
   const [pidiendo, setPidiendo] = useState<string | undefined>(undefined);
+  /** «Volver a pedir a [nombre]» (D-55): el pedido ya armado desde una solicitud anterior. */
+  const [repetir, setRepetir] = useState<Pedido | null>(null);
 
   const aError = useCallback((e: unknown) => mensajeError(idioma, e), [idioma]);
   const fallo = useCallback(
@@ -289,7 +291,7 @@ function Inicio({
     }
   };
 
-  if (pidiendo !== undefined)
+  if (pidiendo !== undefined || repetir)
     return (
       <Pedir
         api={api}
@@ -297,13 +299,17 @@ function Inicio({
         idioma={idioma}
         pacientes={pacientes ?? []}
         pacienteInicial={pidiendo || undefined}
+        pedidoInicial={repetir ?? undefined}
+        pasoInicial={repetir ? pasoParaRepetir(repetir) : 0}
         error={aError}
         anadirPaciente={() => {
           setPidiendo(undefined);
+          setRepetir(null);
           setAnadiendo(true);
         }}
         cerrar={(r?: Resultado) => {
           setPidiendo(undefined);
+          setRepetir(null);
           if (r)
             setAviso(`${t('pedir.confirmado')} ${t(r.requiereLlamada ? 'pago.efectivoLlamada' : 'pedir.buscando')}`);
           void cargar();
@@ -365,7 +371,23 @@ function Inicio({
         </Boton>
       )}
       <h2>{t('pedir.tusSolicitudes')}</h2>
-      <MisSolicitudes api={api} t={t} idioma={idioma} solicitudes={solicitudes} catalogo={catalogo} error={aError} />
+      <MisSolicitudes
+        api={api}
+        t={t}
+        idioma={idioma}
+        solicitudes={solicitudes}
+        catalogo={catalogo}
+        error={aError}
+        volverAPedir={(anterior, favorito) =>
+          setRepetir(
+            pedidoRepetido(
+              anterior,
+              favorito,
+              (pacientes ?? []).map((x) => x.id),
+            ),
+          )
+        }
+      />
       <Boton variante="secundario" ancho onClick={salir}>
         {t('cliente.salir')}
       </Boton>

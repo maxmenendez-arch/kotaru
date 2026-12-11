@@ -428,6 +428,9 @@ export const es = {
     tusSolicitudes: 'Tus solicitudes',
     sinSolicitudes: 'Aún no has pedido ningún cuidado.',
     pagar: 'Pagar ahora',
+    favorito: 'Se ofrece primero a',
+    favoritoAyuda: 'Si {nombre} no puede ese día, se lo ofrecemos a otra persona verificada.',
+    favoritoQuitar: 'Ofrecerlo a cualquier persona',
   },
   seguimiento: {
     titulo: 'Seguimiento',
@@ -463,6 +466,7 @@ export const es = {
     salidaEnviar: 'Enviar',
     salidaGracias: 'Gracias, quedó confirmado.',
     salidaRevision: 'Gracias. La coordinación revisará lo que pasó y te escribirá por el chat.',
+    volverAPedir: 'Volver a pedir a {nombre}',
   },
   calificar: {
     abrir: 'Calificar a {nombre}',
@@ -640,6 +644,7 @@ export const es = {
     servicio_no_disponible: 'Ese servicio no está disponible ahora.',
     modalidad_no_disponible: 'Ese tipo de servicio no está disponible para lo que elegiste.',
     zona_sin_servicio: 'Todavía no atendemos en ese municipio.',
+    favorito_no_valido: 'Esa persona ya no está disponible para volver a pedírsela. Pide sin elegir a nadie.',
     inicio_demasiado_pronto: 'Elige un inicio con al menos 30 minutos de margen.',
     urgente_no_disponible: 'Este servicio no se puede pedir con tan poca antelación.',
     paciente_no_encontrado: 'No encontramos a esa persona. Vuelve al inicio.',

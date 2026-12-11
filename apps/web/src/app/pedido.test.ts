@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PASOS,
   cuerpoCotizacion,
   cuerpoSolicitud,
   inicioPropuesto,
@@ -7,7 +8,10 @@ import {
   lineasPolitica,
   pagoDeRuta,
   pasoListo,
+  pasoParaRepetir,
   pedidoNuevo,
+  pedidoRepetido,
+  repetibles,
   textoLugar,
 } from './pedido';
 
@@ -142,5 +146,102 @@ describe('vuelta de la pasarela', () => {
     expect(pagoDeRuta('/app/pago/0B0C7A4E-1111-4222-8333-944455556666')).toBe('0b0c7a4e-1111-4222-8333-944455556666');
     expect(pagoDeRuta('/app/pago/x')).toBeNull();
     expect(pagoDeRuta('/app')).toBeNull();
+  });
+});
+
+describe('volver a pedir a la misma persona (D-55)', () => {
+  const PAC = '0b0c7a4e-1111-4222-8333-944455556666';
+  const ANA = { prestadorId: '7f000000-0000-4000-8000-000000000001', nombre: 'Ana' };
+  const anterior = {
+    servicio: 'cuidados_basicos_enfermeria',
+    pacienteId: PAC,
+    modalidad: 'turno_12',
+    lugar: {
+      tipo: 'domicilio' as const,
+      direccion: {
+        calle: 'Calle 23',
+        numero: '456',
+        entreCalles: ['L', 'M'] as [string, string],
+        municipio: 'Plaza de la Revolución',
+      },
+    },
+    // 9:30 de La Habana (UTC-4 en invierno); el segundo turno no cuenta para la hora.
+    turnos: [{ inicio: '2026-12-08T13:30:00.000Z' }, { inicio: '2026-12-05T13:30:00.000Z' }],
+  };
+  const ahora = Date.parse('2026-12-11T12:00:00Z');
+
+  it('copia servicio, modalidad, persona y lugar, propone mañana a la misma hora y manda el favorito', () => {
+    const p = pedidoRepetido(anterior, ANA, [PAC], ahora);
+    expect(p).toMatchObject({
+      servicio: 'cuidados_basicos_enfermeria',
+      pacienteId: PAC,
+      modalidad: 'turno_12',
+      inicioLocal: '2026-12-12T09:30',
+      favoritoId: ANA.prestadorId,
+      favoritoNombre: 'Ana',
+    });
+    expect(textoLugar(p.lugar)).toBe('Calle 23 No. 456 e/ L y M, Plaza de la Revolución');
+    expect(pasoParaRepetir(p)).toBe(PASOS.indexOf('cuando'));
+    const cuerpo = cuerpoSolicitud(p);
+    expect(cuerpo?.favoritoId).toBe(ANA.prestadorId);
+    expect(cuerpo?.inicio).toBe('2026-12-12T13:30:00.000Z');
+  });
+
+  it('hospital con sala y cama', () => {
+    const p = pedidoRepetido(
+      {
+        ...anterior,
+        lugar: {
+          tipo: 'hospital',
+          hospital: 'Hospital Calixto García',
+          sala: 'B',
+          cama: '12',
+          direccion: { calle: 'Avenida Universidad', municipio: 'Plaza de la Revolución' },
+        },
+      },
+      ANA,
+      [PAC],
+      ahora,
+    );
+    expect(textoLugar(p.lugar)).toBe(
+      'Hospital Calixto García, sala B, cama 12 (Avenida Universidad, Plaza de la Revolución)',
+    );
+    expect(pasoListo(p, 'lugar')).toBe(true);
+  });
+
+  it('si la persona ya no está o falta algo, empieza en la primera pantalla pendiente', () => {
+    const sinPaciente = pedidoRepetido(anterior, ANA, [], ahora);
+    expect(sinPaciente.pacienteId).toBe('');
+    expect(pasoParaRepetir(sinPaciente)).toBe(PASOS.indexOf('paciente'));
+    const raro = pedidoRepetido({ ...anterior, modalidad: 'otra', lugar: null, turnos: [] }, ANA, [PAC], ahora);
+    expect(raro.modalidad).toBe('');
+    expect(raro.inicioLocal).toBe(inicioPropuesto(ahora));
+    expect(pasoParaRepetir(raro)).toBe(PASOS.indexOf('cuando'));
+    const fueraDelPiloto = pedidoRepetido(
+      { ...anterior, lugar: { tipo: 'domicilio', direccion: { calle: 'Calle 1', municipio: 'Santiago' } } },
+      ANA,
+      [PAC],
+      ahora,
+    );
+    expect(fueraDelPiloto.lugar.municipio).toBe('');
+  });
+
+  it('sin favorito no se manda favoritoId', () => {
+    const p = { ...pedidoRepetido(anterior, ANA, [PAC], ahora), favoritoId: '', favoritoNombre: '' };
+    expect(cuerpoSolicitud(p)).not.toHaveProperty('favoritoId');
+    expect(cuerpoSolicitud(listo())).not.toHaveProperty('favoritoId');
+  });
+
+  it('se ofrece solo a quien completó un turno y sigue en la lista de anteriores, una vez', () => {
+    const LUIS = { prestadorId: '7f000000-0000-4000-8000-000000000002', nombre: 'Luis' };
+    const turnos = [
+      { estado: 'completado', prestadorId: ANA.prestadorId },
+      { estado: 'completado', prestadorId: ANA.prestadorId },
+      { estado: 'asignado', prestadorId: LUIS.prestadorId },
+      { estado: 'completado', prestadorId: '7f000000-0000-4000-8000-000000000003' },
+      { estado: 'completado', prestadorId: null },
+    ];
+    expect(repetibles(turnos, [LUIS, ANA])).toEqual([ANA]);
+    expect(repetibles(turnos, [])).toEqual([]);
   });
 });

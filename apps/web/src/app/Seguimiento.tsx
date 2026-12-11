@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import type { Api } from './api';
 import { BitacoraSolicitud, bitacoraDisponible } from './BitacoraSolicitud';
 import { ChatTurno, chatDisponible } from './ChatTurno';
-import { fechaHabana } from './pedido';
+import { type SolicitudAnterior, fechaHabana, repetibles } from './pedido';
 import { Calificar, ReportarIncidencia, puedeReportar } from './TrasElTurno';
 
 type T = (clave: ClaveTexto, vars?: Record<string, string | number>) => string;
@@ -25,6 +25,8 @@ export interface TurnoSeguimiento {
   inicio: string;
   fin: string;
   estado: string;
+  /** Para «Volver a pedir» (D-55): se cruza con `GET /solicitudes/prestadores-anteriores`. */
+  prestadorId?: string | null;
   prestador: FichaPrestador | null;
   /** Hora del check-out del prestador; `null` mientras no lo haga. */
   checkoutEn?: string | null;
@@ -37,8 +39,12 @@ export interface DetalleSolicitud {
   estado: string;
   servicio: string;
   pacienteId?: string;
+  modalidad?: string;
+  lugar?: SolicitudAnterior['lugar'];
   turnos: TurnoSeguimiento[];
 }
+
+type Favorito = { prestadorId: string; nombre: string };
 
 interface Emergencias {
   verificados: boolean;
@@ -65,6 +71,7 @@ export function Seguimiento({
   nombreServicio,
   volver,
   error: aError,
+  volverAPedir,
 }: {
   api: Api;
   t: T;
@@ -73,9 +80,25 @@ export function Seguimiento({
   nombreServicio: string;
   volver: () => void;
   error: (e: unknown) => string;
+  volverAPedir?: (anterior: SolicitudAnterior, favorito: Favorito) => void;
 }) {
   const [detalle, setDetalle] = useState<DetalleSolicitud | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
+  const [anteriores, setAnteriores] = useState<Favorito[]>([]);
+  const terminada = detalle?.turnos.some((x) => x.estado === 'completado') ?? false;
+
+  // Solo si hay turnos completados: quién se puede volver a pedir. Si falla, no se ofrece.
+  useEffect(() => {
+    if (!volverAPedir || !terminada) return;
+    let vivo = true;
+    api
+      .pedir<Favorito[]>('GET', '/solicitudes/prestadores-anteriores')
+      .then((a) => vivo && setAnteriores(a))
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [api, volverAPedir, terminada]);
 
   useEffect(() => {
     let vivo = true;
@@ -115,6 +138,13 @@ export function Seguimiento({
           error={aError}
         />
       )}
+      {detalle &&
+        volverAPedir &&
+        repetibles(detalle.turnos, anteriores).map((f) => (
+          <Boton key={f.prestadorId} ancho grande onClick={() => volverAPedir(detalle, f)}>
+            {t('seguimiento.volverAPedir', { nombre: f.nombre })}
+          </Boton>
+        ))}
       <Boton variante="texto" ancho onClick={volver}>
         {t('seguimiento.volver')}
       </Boton>

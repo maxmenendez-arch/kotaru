@@ -246,6 +246,26 @@ describe('pedir y pagar (F1-30)', () => {
     expect(html).toContain('Confirmar y pagar con tarjeta');
   });
 
+  it('volver a pedir (D-55): el resumen dice a quién se ofrece primero y deja quitarlo', () => {
+    const p = { ...pedido(), favoritoId: '7f000000-0000-4000-8000-000000000001', favoritoNombre: 'Ana' };
+    const html = renderToStaticMarkup(<Pedir {...comun} pasoInicial={4} pedidoInicial={p} />);
+    expect(html).toContain('Se ofrece primero a');
+    expect(html).toContain('<strong>Ana</strong>');
+    expect(html).toContain('Si Ana no puede ese día, se lo ofrecemos a otra persona verificada.');
+    expect(html).toContain('Ofrecerlo a cualquier persona');
+    const sin = renderToStaticMarkup(<Pedir {...comun} pasoInicial={4} pedidoInicial={pedido()} />);
+    expect(sin).not.toContain('Se ofrece primero a');
+    expect(sin).not.toContain('Ofrecerlo a cualquier persona');
+    const en = renderToStaticMarkup(
+      <Pedir {...comun} idioma="en" t={(c, v) => traducir('en', c, v)} pasoInicial={4} pedidoInicial={p} />,
+    );
+    expect(en).toContain('Offered first to');
+    expect(en).toContain('Offer it to anyone');
+    expect(traducir('es-CU', 'seguimiento.volverAPedir', { nombre: 'Ana' })).toBe('Volver a pedir a Ana');
+    expect(traducir('en', 'seguimiento.volverAPedir', { nombre: 'Ana' })).toBe('Book Ana again');
+    expect(traducir('es-CU', 'errores.favorito_no_valido')).toContain('ya no está disponible');
+  });
+
   it('la vuelta del pago no se fía de la URL: espera a la API', () => {
     const html = renderToStaticMarkup(
       <PagoVuelta api={sinRed} t={t} pagoId="x" error={() => 'error'} irInicio={() => undefined} />,

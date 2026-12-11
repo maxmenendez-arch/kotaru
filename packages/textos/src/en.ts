@@ -423,6 +423,9 @@ export const en: Textos = {
     tusSolicitudes: 'Your requests',
     sinSolicitudes: 'You have not requested any care yet.',
     pagar: 'Pay now',
+    favorito: 'Offered first to',
+    favoritoAyuda: 'If {nombre} cannot make it that day, we offer it to another verified person.',
+    favoritoQuitar: 'Offer it to anyone',
   },
   seguimiento: {
     titulo: 'Tracking',
@@ -458,6 +461,7 @@ export const en: Textos = {
     salidaEnviar: 'Send',
     salidaGracias: 'Thank you, it is confirmed.',
     salidaRevision: 'Thank you. Our coordinators will review what happened and write to you in the chat.',
+    volverAPedir: 'Book {nombre} again',
   },
   calificar: {
     abrir: 'Rate {nombre}',
@@ -635,6 +639,7 @@ export const en: Textos = {
     servicio_no_disponible: 'That service is not available right now.',
     modalidad_no_disponible: 'That type of service is not available for your choice.',
     zona_sin_servicio: 'We do not serve that municipality yet.',
+    favorito_no_valido: 'That person can no longer be booked again. Book without choosing anyone.',
     inicio_demasiado_pronto: 'Choose a start at least 30 minutes from now.',
     urgente_no_disponible: 'This service cannot be requested at such short notice.',
     paciente_no_encontrado: 'We could not find that person. Go back to the start.',

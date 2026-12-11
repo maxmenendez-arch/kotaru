@@ -60,6 +60,10 @@ export interface Pedido {
   lugar: Lugar;
   preferenciaSexo: 'indiferente' | 'mujer' | 'hombre';
   formaPago: 'tarjeta' | 'efectivo';
+  /** «Volver a pedir a [nombre]» (D-55): id del prestador que se ofrece primero; '' si nadie. */
+  favoritoId: string;
+  /** Su nombre de pila, solo para el resumen. */
+  favoritoNombre: string;
 }
 
 /** Fecha y hora de La Habana para un instante, en el formato de `datetime-local` (D-23). */
@@ -112,6 +116,8 @@ export function pedidoNuevo(pacienteId = '', ahora = Date.now()): Pedido {
     },
     preferenciaSexo: 'indiferente',
     formaPago: 'tarjeta',
+    favoritoId: '',
+    favoritoNombre: '',
   };
 }
 
@@ -182,7 +188,83 @@ export function cuerpoSolicitud(p: Pedido) {
     preferenciaSexo: p.preferenciaSexo,
     requisitos: [],
     formaPago: p.formaPago,
+    ...(lleno(p.favoritoId) ? { favoritoId: p.favoritoId } : {}),
   };
+}
+
+/** Lo que hace falta de `GET /solicitudes/:id` para repetir una solicitud. */
+export interface SolicitudAnterior {
+  servicio: string;
+  pacienteId?: string;
+  modalidad?: string;
+  lugar?: {
+    tipo: 'domicilio' | 'hospital';
+    hospital?: string;
+    sala?: string;
+    cama?: string;
+    direccion: { calle: string; numero?: string; entreCalles?: [string, string]; reparto?: string; municipio: string };
+  } | null;
+  turnos: readonly { inicio: string }[];
+}
+
+/**
+ * «Volver a pedir a [nombre]» (D-55): el mismo servicio, modalidad, persona y lugar que la
+ * solicitud anterior, con la misma hora de inicio pero mañana, y el prestador como favorito.
+ * Si la persona ya no está entre las del cliente, queda sin elegir para que la escoja.
+ */
+export function pedidoRepetido(
+  anterior: SolicitudAnterior,
+  favorito: { prestadorId: string; nombre: string },
+  pacientesVigentes: readonly string[],
+  ahora = Date.now(),
+): Pedido {
+  const p = pedidoNuevo(
+    anterior.pacienteId && pacientesVigentes.includes(anterior.pacienteId) ? anterior.pacienteId : '',
+    ahora,
+  );
+  p.servicio = anterior.servicio;
+  if ((MODALIDADES as readonly string[]).includes(anterior.modalidad ?? ''))
+    p.modalidad = anterior.modalidad as Modalidad;
+  const primero = [...anterior.turnos].sort((a, b) => a.inicio.localeCompare(b.inicio))[0];
+  if (primero) p.inicioLocal = `${p.inicioLocal.slice(0, 10)}T${localHabana(Date.parse(primero.inicio)).slice(11)}`;
+  const l = anterior.lugar;
+  if (l) {
+    const d = l.direccion;
+    p.lugar = {
+      tipo: l.tipo,
+      calle: d.calle,
+      numero: d.numero ?? '',
+      entre1: d.entreCalles?.[0] ?? '',
+      entre2: d.entreCalles?.[1] ?? '',
+      reparto: d.reparto ?? '',
+      municipio: (MUNICIPIOS as readonly string[]).includes(d.municipio) ? d.municipio : '',
+      hospital: l.hospital ?? '',
+      sala: l.sala ?? '',
+      cama: l.cama ?? '',
+    };
+  }
+  p.favoritoId = favorito.prestadorId;
+  p.favoritoNombre = favorito.nombre;
+  return p;
+}
+
+/** Pantalla en la que empieza un pedido repetido: la primera que falte, y como mucho «cuándo». */
+export function pasoParaRepetir(p: Pedido): number {
+  const falta = PASOS.findIndex((x) => !pasoListo(p, x));
+  const cuando = PASOS.indexOf('cuando');
+  return falta === -1 ? cuando : Math.min(falta, cuando);
+}
+
+/**
+ * Quienes se pueden volver a pedir desde esta solicitud: los prestadores de sus turnos
+ * completados que siguen en `GET /solicitudes/prestadores-anteriores`, una vez cada uno.
+ */
+export function repetibles(
+  turnos: readonly { estado: string; prestadorId?: string | null }[],
+  anteriores: readonly { prestadorId: string; nombre: string }[],
+): { prestadorId: string; nombre: string }[] {
+  const ids = new Set(turnos.filter((x) => x.estado === 'completado' && x.prestadorId).map((x) => x.prestadorId));
+  return anteriores.filter((a) => ids.has(a.prestadorId));
 }
 
 /** Línea de una dirección como la diría un cubano (sin provincia: el piloto es La Habana). */

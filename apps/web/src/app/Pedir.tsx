@@ -13,6 +13,7 @@ import {
   type Modalidad,
   PASOS,
   type Pedido,
+  type SolicitudAnterior,
   type TramoCancelacion,
   cuerpoCotizacion,
   cuerpoSolicitud,
@@ -375,6 +376,16 @@ export function Pedir({
           <dd>{inicio && fechaHabana(inicio, idioma)}</dd>
           <dt>{t('pedir.lugar')}</dt>
           <dd>{textoLugar(p.lugar)}</dd>
+          {p.favoritoId && (
+            <>
+              <dt>{t('pedir.favorito')}</dt>
+              <dd>
+                <strong>{p.favoritoNombre}</strong>
+                <br />
+                <small>{t('pedir.favoritoAyuda', { nombre: p.favoritoNombre })}</small>
+              </dd>
+            </>
+          )}
           <dt>{t('pedir.total')}</dt>
           <dd>
             <strong>
@@ -383,6 +394,11 @@ export function Pedir({
             {cotizacion?.urgente && <> · {t('pedir.urgente')}</>}
           </dd>
         </dl>
+        {p.favoritoId && (
+          <Boton variante="texto" onClick={() => cambiar({ favoritoId: '', favoritoNombre: '' })}>
+            {t('pedir.favoritoQuitar')}
+          </Boton>
+        )}
       </Tarjeta>
       <Selector
         etiqueta={t('pedir.preferencia')}
@@ -542,6 +558,7 @@ export function MisSolicitudes({
   catalogo,
   error: aError,
   navegar = navegarDeVerdad,
+  volverAPedir,
 }: {
   api: Api;
   t: T;
@@ -550,6 +567,8 @@ export function MisSolicitudes({
   catalogo: readonly ServicioCatalogo[];
   error: (e: unknown) => string;
   navegar?: Navegar;
+  /** «Volver a pedir a [nombre]» desde el seguimiento (D-55). */
+  volverAPedir?: (anterior: SolicitudAnterior, favorito: { prestadorId: string; nombre: string }) => void;
 }) {
   const [fallo, setFallo] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -578,6 +597,7 @@ export function MisSolicitudes({
         nombreServicio={nombreServicio(seguida.servicio)}
         volver={() => setSiguiendo(null)}
         error={aError}
+        volverAPedir={volverAPedir}
       />
     );
   return (
