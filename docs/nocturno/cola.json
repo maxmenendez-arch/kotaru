@@ -463,10 +463,10 @@
       "objetivo": "Calificaciones mutuas publicadas cuando ambos califican o a los 7 días; nota < 3 abre revisión; incidencias por tipo con tiempos de respuesta (2 h críticas, 24 h resto), evidencias y resoluciones; suspensión preventiva por acoso; SOS con alerta inmediata al coordinador y números de emergencia (104, 105, 106; pendientes de verificar).",
       "aceptacion": ["Flujo de incidencia crítica probado"],
       "depende": ["F1-25", "F1-23"],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 1,
-      "nota": "",
-      "actualizado": "2026-12-11T14:11:54.996Z"
+      "nota": "Incidencias (7 tipos + SOS, críticas 2 h y resto 24 h, suspensión preventiva por acoso o seguridad, evidencias, resolución), SOS con alerta push+SMS a cada coordinador y 104/105/106 pendientes de verificar, calificaciones mutuas ocultas hasta que califican los dos o 7 días, nota < 3 a revisión. Migraciones 0024 y 0025.",
+      "actualizado": "2026-12-11T14:20:29.703Z"
     },
     {
       "id": "F1-29",
