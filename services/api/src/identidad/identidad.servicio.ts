@@ -12,6 +12,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { Entorno } from '../config/entorno';
 import { ENTORNO, NOTIFICADOR, PG_POOL } from '../db/tokens';
 import type { Notificador } from '../notificaciones/notificador';
+import type { Rol } from './tokens';
 
 export const REGLAS_CODIGO = {
   digitos: 6,
@@ -28,7 +29,7 @@ export interface Destino {
 
 export interface UsuarioPublico {
   id: string;
-  roles: string[];
+  roles: Rol[];
   idioma: string;
 }
 

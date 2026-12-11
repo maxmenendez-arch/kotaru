@@ -4,6 +4,7 @@ import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import type { Entorno } from '../config/entorno';
 import { ENTORNO, PG_POOL, REDIS } from '../db/tokens';
+import { Publico } from '../identidad/acceso';
 
 type Estado = 'ok' | 'error' | 'sin_configurar';
 
@@ -18,6 +19,7 @@ export interface RespuestaSalud {
 
 /** Endpoint público y sin datos personales: lo usan el healthcheck de Docker y las pasadas nocturnas. */
 @ApiTags('salud')
+@Publico()
 @Controller('salud')
 export class SaludController {
   constructor(

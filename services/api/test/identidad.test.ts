@@ -46,7 +46,7 @@ describe.skipIf(!url)('acceso con código de un solo uso (con Postgres)', () => 
   });
 
   beforeEach(async () => {
-    await pool.query('TRUNCATE codigo_acceso, usuario');
+    await pool.query('TRUNCATE codigo_acceso, usuario CASCADE');
   });
 
   afterAll(async () => {

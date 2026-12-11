@@ -6,6 +6,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     testTimeout: 30_000,
+    // Las pruebas con Postgres comparten la base de pruebas: un archivo cada vez.
+    fileParallelism: false,
     hookTimeout: 30_000,
   },
 });

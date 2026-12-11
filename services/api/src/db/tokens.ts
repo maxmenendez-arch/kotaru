@@ -4,4 +4,4 @@ export const ENTORNO = Symbol('ENTORNO');
 export const REDIS = Symbol('REDIS');
 export const CIFRADOR = Symbol('CIFRADOR');
 export const NOTIFICADOR = Symbol('NOTIFICADOR');
-export const RELOJ = Symbol('RELOJ');
+export const FIRMA_TOKENS = Symbol('FIRMA_TOKENS');

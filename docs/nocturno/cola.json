@@ -108,10 +108,10 @@
         "Cada endpoint declara su rol y hay prueba de acceso denegado"
       ],
       "depende": ["F1-01"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "JWT HS256 de 15 min hecho a mano y verificado estricto; renovación rotativa por familia con detección de reutilización, cierre y revocación total; guardia de acceso cerrada por defecto (@Publico, @Autenticado, @Roles) con prueba de rol insuficiente y de endpoint sin declarar; /api/v1/yo. D-20.",
+      "actualizado": "2026-12-11T01:18:57.865Z"
     },
     {
       "id": "F1-03",

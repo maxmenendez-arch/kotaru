@@ -39,3 +39,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: ninguna.
 - Pendiente: F1-02 (tokens de 15 min, renovación rotativa, roles). Mientras no haya proveedor de SMS, el piloto no puede entregar códigos reales.
+
+## 2026-12-10 21:18 (La Habana) · F1-02 · hecho (sesión de la tarde)
+
+- Qué se hizo: token de acceso JWT HS256 de 15 min (verificación estricta: algoritmo fijo, emisor, audiencia, caducidad); tokens de renovación rotativos guardados solo como hash, por familia, con detección de reutilización que revoca la sesión entera; cerrar sesión y revocar todas; guardia global cerrada por defecto con @Publico, @Autenticado y @Roles; `GET /api/v1/yo`. Migración `0004_sesiones.sql`.
+- Pruebas: API 36 en verde (pruebas con Postgres en serie para no pisarse).
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: D-20.

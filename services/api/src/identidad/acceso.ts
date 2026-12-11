@@ -1,0 +1,66 @@
+import {
+  type CanActivate,
+  type ExecutionContext,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  SetMetadata,
+  UnauthorizedException,
+  createParamDecorator,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { FIRMA_TOKENS } from '../db/tokens';
+import type { FirmaTokens, Identidad, Rol } from './tokens';
+
+/**
+ * Control de acceso por defecto CERRADO: cada endpoint debe declarar quién puede usarlo
+ * con @Publico(), @Autenticado() o @Roles(...). Un endpoint sin declarar se rechaza.
+ */
+type Acceso = { tipo: 'publico' } | { tipo: 'autenticado' } | { tipo: 'roles'; roles: Rol[] };
+const CLAVE_ACCESO = 'e24:acceso';
+
+export const Publico = () => SetMetadata(CLAVE_ACCESO, { tipo: 'publico' } satisfies Acceso);
+export const Autenticado = () => SetMetadata(CLAVE_ACCESO, { tipo: 'autenticado' } satisfies Acceso);
+export const Roles = (...roles: Rol[]) => SetMetadata(CLAVE_ACCESO, { tipo: 'roles', roles } satisfies Acceso);
+
+interface PeticionConIdentidad {
+  headers: Record<string, string | string[] | undefined>;
+  identidad?: Identidad;
+}
+
+/** Identidad de quien llama (solo en endpoints no públicos). */
+export const Yo = createParamDecorator((_: unknown, ctx: ExecutionContext): Identidad => {
+  return ctx.switchToHttp().getRequest<PeticionConIdentidad>().identidad!;
+});
+
+@Injectable()
+export class GuardiaAcceso implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    @Inject(FIRMA_TOKENS) private readonly firma: FirmaTokens,
+  ) {}
+
+  canActivate(ctx: ExecutionContext): boolean {
+    const acceso = this.reflector.getAllAndOverride<Acceso | undefined>(CLAVE_ACCESO, [
+      ctx.getHandler(),
+      ctx.getClass(),
+    ]);
+    if (!acceso) {
+      console.error(`Endpoint sin control de acceso declarado: ${ctx.getClass().name}.${ctx.getHandler().name}`);
+      throw new ForbiddenException({ error: 'acceso_no_declarado' });
+    }
+    if (acceso.tipo === 'publico') return true;
+
+    const peticion = ctx.switchToHttp().getRequest<PeticionConIdentidad>();
+    const cabecera = peticion.headers.authorization;
+    const token = typeof cabecera === 'string' && cabecera.startsWith('Bearer ') ? cabecera.slice(7) : null;
+    const identidad = token ? this.firma.verificar(token) : null;
+    if (!identidad) throw new UnauthorizedException({ error: 'no_autenticado' });
+    peticion.identidad = identidad;
+
+    if (acceso.tipo === 'roles' && !acceso.roles.some((r) => identidad.roles.includes(r))) {
+      throw new ForbiddenException({ error: 'rol_insuficiente' });
+    }
+    return true;
+  }
+}
