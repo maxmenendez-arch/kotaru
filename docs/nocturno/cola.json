@@ -499,10 +499,10 @@
       "objetivo": "Ficha del prestador asignado (sin teléfono), check-in visible, bitácora, chat, incidencia y SOS; al terminar: calificación, propina y «Volver a pedir»; historial y favoritos.",
       "aceptacion": ["Recorrido completo en prueba de extremo a extremo"],
       "depende": ["F1-30", "F1-26", "F1-27", "F1-28"],
-      "estado": "en_curso",
+      "estado": "parcial",
       "intentos": 5,
-      "nota": "Partes 1 a 4 desplegadas (b704d21): ficha, código de llegada, SOS, chat, confirmar el check-out, calificar, reportar un problema y la bitácora con su PDF. Falta: propina, Volver a pedir, historial, favoritos y el recorrido de extremo a extremo (ver bitácora).",
-      "actualizado": "2026-12-11T19:11:56.648Z"
+      "nota": "Partes 1 a 5 desplegadas (efddf9c): ficha, código de llegada, SOS, chat, confirmar el check-out, calificar, reportar un problema, la bitácora con su PDF y «Volver a pedir a [nombre]» (D-55). Favoritos aparte: fase 2 según la especificación. Falta: propina y el recorrido de extremo a extremo (ver bitácora).",
+      "actualizado": "2026-12-11T19:19:33.682Z"
     },
     {
       "id": "F1-32",

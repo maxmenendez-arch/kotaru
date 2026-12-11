@@ -31,3 +31,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-11 12:25  | 20261211-1618-930124a | 930124a | F1-31 parcial (seguimiento 2: chat del turno y confirmar el check-out en la web del cliente)                 | sí   |
 | 2026-12-11 13:23  | 20261211-1716-aed35a0 | aed35a0 | F1-31 parcial (seguimiento 3: calificar el turno terminado y reportar un problema en la web del cliente)     | sí   |
 | 2026-12-11 14:25  | 20261211-1818-b704d21 | b704d21 | F1-31 parcial (seguimiento 4: bitácora de cuidados con su aviso y el PDF en la web del cliente)              | sí   |
+| 2026-12-11 15:31  | 20261211-1919-efddf9c | efddf9c | F1-31 parcial (seguimiento 5: «Volver a pedir a [nombre]» con el favorito en la solicitud guiada)            | sí   |
