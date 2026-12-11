@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
   UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -15,7 +16,7 @@ import type { Entorno } from '../config/entorno';
 import { ENTORNO, PG_POOL } from '../db/tokens';
 import type { Identidad } from '../identidad/tokens';
 import { SolicitudesServicio } from '../solicitudes/solicitudes.servicio';
-import { type NotificacionPago, PROVEEDOR_PAGO, type ProveedorPago } from './proveedor';
+import { type NotificacionPago, PasarelaNoDisponible, PROVEEDOR_PAGO, type ProveedorPago } from './proveedor';
 
 interface Pago {
   id: string;
@@ -165,7 +166,17 @@ export class PagosServicio {
     cabeceras: Record<string, string | string[] | undefined>,
   ) {
     if (proveedor !== this.proveedor.nombre) throw new NotFoundException({ error: 'proveedor_desconocido' });
-    const n = this.proveedor.verificarNotificacion(cuerpo, cabeceras);
+    let n: NotificacionPago | null;
+    try {
+      n = await this.proveedor.verificarNotificacion(cuerpo, cabeceras);
+    } catch (error) {
+      // Firma buena pero la pasarela aún no confirma (o no responde): 503 y la pasarela reintenta.
+      if (error instanceof PasarelaNoDisponible) {
+        this.log.warn(`Notificación de pago sin confirmar todavía (${proveedor}): ${error.message}`);
+        throw new ServiceUnavailableException({ error: 'confirmacion_pendiente' });
+      }
+      throw error;
+    }
     if (!n) {
       this.log.warn(`Notificación de pago con firma inválida (${proveedor})`);
       throw new UnauthorizedException({ error: 'firma_invalida' });

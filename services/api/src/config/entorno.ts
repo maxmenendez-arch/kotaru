@@ -7,6 +7,9 @@ import { z } from 'zod';
  * obligatorio, el proceso no arranca (mejor caer al inicio que fallar con un cliente).
  * Los secretos llegan solo por entorno; nunca se escriben en el código ni en el repo.
  */
+/** Docker pasa `${VAR:-}` como texto vacío: vacío cuenta como no definido. */
+const vacioEsNada = <T extends z.ZodType>(t: T) => z.preprocess((v) => (v === '' ? undefined : v), t);
+
 const esquema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   E24_ENTORNO: z.enum(['desarrollo', 'pruebas', 'piloto', 'produccion']).default('desarrollo'),
@@ -27,8 +30,13 @@ const esquema = z.object({
   E24_ARCHIVOS_DIR: z.string().optional(),
   /** Dirección pública del sitio (enlaces de vuelta y de notificación de la pasarela). */
   E24_URL_PUBLICA: z.string().url().default('https://enfermera24.com'),
-  /** Pasarela de pago. «tropipay» llega con F1-18; la simulada está prohibida en producción. */
-  E24_PAGOS_PROVEEDOR: z.enum(['simulado']).default('simulado'),
+  /** Pasarela de pago. La simulada está prohibida en producción (D-29); TropiPay, D-31. */
+  E24_PAGOS_PROVEEDOR: vacioEsNada(z.enum(['simulado', 'tropipay']).default('simulado')),
+  /** Entorno de TropiPay: «produccion» (dinero real) solo con E24_ENTORNO=produccion. */
+  E24_TROPIPAY_ENTORNO: vacioEsNada(z.enum(['sandbox', 'produccion']).default('sandbox')),
+  /** Credenciales de TropiPay: solo por entorno (hPanel), nunca en el repo. */
+  E24_TROPIPAY_CLIENT_ID: vacioEsNada(z.string().min(8).max(200).optional()),
+  E24_TROPIPAY_CLIENT_SECRET: vacioEsNada(z.string().min(8).max(500).optional()),
 });
 
 export type Entorno = z.infer<typeof esquema> & { version: string };
@@ -46,6 +54,12 @@ export function leerEntorno(fuente: NodeJS.ProcessEnv = process.env): Entorno {
   }
   if (datos.E24_ENTORNO === 'produccion' && datos.E24_PAGOS_PROVEEDOR === 'simulado')
     throw new Error('Entorno inválido: la pasarela simulada no se puede usar en producción');
+  if (datos.E24_PAGOS_PROVEEDOR === 'tropipay') {
+    const faltan = (['E24_TROPIPAY_CLIENT_ID', 'E24_TROPIPAY_CLIENT_SECRET'] as const).filter((k) => !datos[k]);
+    if (faltan.length) throw new Error(`Entorno inválido: faltan ${faltan.join(', ')} para TropiPay`);
+  }
+  if (datos.E24_TROPIPAY_ENTORNO === 'produccion' && datos.E24_ENTORNO !== 'produccion')
+    throw new Error('Entorno inválido: TropiPay de producción (dinero real) solo con E24_ENTORNO=produccion');
   return { ...datos, version: leerVersion() };
 }
 

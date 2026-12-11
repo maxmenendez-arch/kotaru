@@ -38,6 +38,7 @@ import { PagosController } from './pagos/pagos.controller';
 import { PagosServicio } from './pagos/pagos.servicio';
 import { PROVEEDOR_PAGO } from './pagos/proveedor';
 import { ProveedorPagoSimulado } from './pagos/simulado';
+import { ProveedorPagoTropiPay } from './pagos/tropipay';
 import { DiagnosticoController } from './diagnostico/diagnostico.controller';
 import { DiagnosticoServicio } from './diagnostico/diagnostico.servicio';
 import { SolicitudesController } from './solicitudes/solicitudes.controller';
@@ -89,11 +90,18 @@ export class AppModule {
       { provide: ENLACES, useValue: new Enlaces(secreto) },
       {
         provide: PROVEEDOR_PAGO,
-        useValue: new ProveedorPagoSimulado(
-          pool,
-          createHmac('sha256', secreto).update('pasarela-simulada').digest('hex'),
-          entorno.E24_URL_PUBLICA,
-        ),
+        useValue:
+          entorno.E24_PAGOS_PROVEEDOR === 'tropipay'
+            ? new ProveedorPagoTropiPay({
+                entorno: entorno.E24_TROPIPAY_ENTORNO,
+                clientId: entorno.E24_TROPIPAY_CLIENT_ID!,
+                clientSecret: entorno.E24_TROPIPAY_CLIENT_SECRET!,
+              })
+            : new ProveedorPagoSimulado(
+                pool,
+                createHmac('sha256', secreto).update('pasarela-simulada').digest('hex'),
+                entorno.E24_URL_PUBLICA,
+              ),
       },
       { provide: NOTIFICADOR, useValue: opciones.notificador ?? new NotificadorSimulado(entorno.NODE_ENV === 'test') },
       ...(redis ? [{ provide: REDIS, useValue: redis }] : []),

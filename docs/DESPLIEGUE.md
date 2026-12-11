@@ -19,7 +19,33 @@ Nadie fuera del VPS conoce los secretos (D-13). El servicio `secretos` crea, si 
 
 La contraseña de la vista previa (usuario `vista`) la genera el contenedor `web` la primera vez y la escribe una sola vez en su registro: hPanel → VPS → Docker Manager → `enfermera24` → contenedor `web` → registros. Para fijar una concreta, pon `E24_VISTA_CONTRASENA=<la que quieras>` en las variables de entorno del proyecto `enfermera24` en hPanel (nunca en el repo) y vuelve a desplegar el proyecto; el contenedor `web` la guarda en `/data/vista.txt`. Si quitas la variable se mantiene la última. Para volver a una aleatoria, quita la variable, borra `/data/vista.txt` del volumen `caddy_datos` y reinicia (sale una nueva en el registro).
 
-Pendientes de que Max las consiga: claves de TropiPay (sandbox y luego producción) y proveedor de SMS. Cuando existan, se añadirán como archivos del volumen `secretos` con un procedimiento que no los haga pasar por el chat (trabajo F1-18).
+Pendiente de que Max lo consiga: proveedor de SMS.
+
+## Credenciales de TropiPay (F1-18, D-31)
+
+El adaptador está hecho y probado con respuestas grabadas; mientras no haya claves, la API sigue con la pasarela simulada.
+
+**Qué hace falta (solo Max puede darlo):**
+
+1. Acceso a la sandbox de TropiPay (`https://sandbox.tropipay.me`, sin dinero real). Según su guía (doc.tropipay.com → Basics → Setting up credentials): abrir una cuenta real de TropiPay, completar la verificación de identidad (KYC) y pedir a su soporte las credenciales de sandbox; no hay cuentas de prueba compartidas. Más adelante, la cuenta de empresa de LEHA para producción.
+2. En la sandbox, menú «Applications and credentials»: crear una credencial de API con los permisos mínimos para crear enlaces de pago y recibir pagos, más leer movimientos. **Dejar vacío el campo de IP** (si no, TropiPay responde «Forbidden»). Da un **client_id** y un **client_secret**.
+
+**Cómo dárselas sin que pasen por el chat ni por el repo:** en hPanel → VPS → Docker Manager → proyecto `enfermera24` → variables de entorno, añade:
+
+| Variable                     | Valor                                      |
+| ---------------------------- | ------------------------------------------ |
+| `E24_PAGOS_PROVEEDOR`        | `tropipay`                                 |
+| `E24_TROPIPAY_ENTORNO`       | `sandbox` (producción solo cuando se abra) |
+| `E24_TROPIPAY_CLIENT_ID`     | el client_id de la sandbox                 |
+| `E24_TROPIPAY_CLIENT_SECRET` | el client_secret de la sandbox             |
+
+Después basta con decir «ya están las claves de TropiPay» (sin pegarlas). La siguiente pasada:
+
+1. Añade las cuatro variables al ancla `x-app` del compose (`${VAR:-}`; hay que recortar comentarios para seguir por debajo de 8.192 caracteres) y recrea el proyecto como dice «Cambiar el compose».
+2. Hace un pago de prueba en la sandbox con las tarjetas de prueba de TropiPay (`4111 1111 1111 1111`, aceptada; `4000 0000 0000 0002`, rechazada), graba las respuestas reales (sin claves) en `services/api/test/grabaciones/tropipay.json` y comprueba lo que D-31 deja pendiente: si el importe de los movimientos es bruto o neto, si el filtro por referencia funciona y si el token necesita `scope`.
+3. Si algo falla, vuelve a `E24_PAGOS_PROVEEDOR=simulado` (la pasarela simulada sigue disponible fuera de producción).
+
+TropiPay de producción (dinero real) solo arranca con `E24_ENTORNO=produccion`; la API se niega a usarlo en el piloto.
 
 ## Desplegar una versión (lo hace cada pasada nocturna)
 

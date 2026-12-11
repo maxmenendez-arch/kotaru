@@ -1,0 +1,69 @@
+{
+  "_nota": "Respuestas SINTÉTICAS con la forma de la documentación oficial de TropiPay (doc.tropipay.com, API v3) y de la notificación de enlaces de pago (status OK/KO, signaturev2). Credenciales inventadas. Cuando haya claves de sandbox, se sustituyen por grabaciones reales (F1-18, pendiente de Max).",
+  "credenciales": { "clientId": "cliente-sintetico-e24", "clientSecret": "secreto-sintetico-e24" },
+  "token": { "access_token": "tok_sintetico_1", "token_type": "Bearer", "expires_in": 86400, "scope": "read write" },
+  "paymentcard": {
+    "id": "8b0d1c4e-2f7a-4d55-9a61-3f0e8c2b7d10",
+    "accountId": 1001,
+    "reference": "REFERENCIA",
+    "concept": "enfermera24 · solicitud 1a2b3c4d",
+    "description": "enfermera24 · solicitud 1a2b3c4d",
+    "amount": 2450,
+    "currency": "USD",
+    "singleUse": false,
+    "favorite": false,
+    "state": 1,
+    "shortUrl": "https://sandbox.tropipay.me/money-request/8b0d1c4e-2f7a-4d55-9a61-3f0e8c2b7d10",
+    "qrImage": null,
+    "expirationDate": null,
+    "createdAt": "2026-12-11T05:00:00.000Z",
+    "updatedAt": "2026-12-11T05:00:00.000Z"
+  },
+  "notificacionOk": {
+    "status": "OK",
+    "data": {
+      "id": 551203,
+      "reference": "REFERENCIA",
+      "bankOrderCode": "ORD-7Q2K9X",
+      "amount": 2450,
+      "currency": "USD",
+      "originalCurrencyAmount": "2450",
+      "destinationAmount": 2365,
+      "destinationCurrency": "USD",
+      "state": 5,
+      "signature": "firma-v1-no-se-usa",
+      "signaturev2": "a077c337d55717d4e68721e73d9f0a9007bdc58571401f043104538fab5255d4"
+    }
+  },
+  "movimientosCompletado": {
+    "items": [
+      {
+        "id": 9001,
+        "amount": 2450,
+        "currency": "USD",
+        "state": "completed",
+        "reference": "REFERENCIA",
+        "createdAt": "2026-12-11T05:01:00.000Z",
+        "completedAt": "2026-12-11T05:01:05.000Z"
+      }
+    ],
+    "totalCount": 1,
+    "hasMore": false
+  },
+  "movimientosEnProceso": {
+    "items": [{ "id": 9001, "amount": 2450, "currency": "USD", "state": "pending", "reference": "REFERENCIA" }],
+    "totalCount": 1,
+    "hasMore": false
+  },
+  "movimientosSinFiltrar": {
+    "items": [
+      { "id": 7001, "amount": 9900, "currency": "USD", "state": "completed", "reference": "otro-cobro" },
+      { "id": 7002, "amount": 2450, "currency": "USD", "state": "completed", "reference": null }
+    ],
+    "totalCount": 2,
+    "hasMore": false
+  },
+  "movimientosEstadoNumerico": {
+    "rows": [{ "id": 9001, "amount": 2450, "currency": "USD", "state": 5, "reference": "REFERENCIA" }]
+  }
+}

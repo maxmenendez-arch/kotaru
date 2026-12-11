@@ -33,14 +33,28 @@ export interface NotificacionPago {
   importeCentavos: number;
 }
 
+/**
+ * La pasarela no respondió o aún no confirma lo que dice la notificación. La API contesta 503
+ * para que la pasarela reintente más tarde; nunca se da nada por pagado en este caso.
+ */
+export class PasarelaNoDisponible extends Error {
+  constructor(motivo: string) {
+    super(motivo);
+    this.name = 'PasarelaNoDisponible';
+  }
+}
+
 export interface ProveedorPago {
   readonly nombre: string;
   crearEnlace(op: OperacionCobro): Promise<EnlacePago>;
-  /** Devuelve la notificación si la firma es válida; `null` si no lo es. */
+  /**
+   * Devuelve la notificación si la firma es válida; `null` si no lo es. Puede ser asíncrona
+   * cuando la pasarela exige confirmar con una consulta de servidor a servidor (TropiPay).
+   */
   verificarNotificacion(
     cuerpo: unknown,
     cabeceras: Record<string, string | string[] | undefined>,
-  ): NotificacionPago | null;
+  ): NotificacionPago | null | Promise<NotificacionPago | null>;
   /** Consulta de servidor a servidor: la otra forma válida de confirmar un pago. */
   consultarEstado(idExterno: string): Promise<{ estado: EstadoExterno; importeCentavos: number }>;
 }
