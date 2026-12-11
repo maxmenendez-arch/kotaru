@@ -68,3 +68,11 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: ninguna.
 - Necesita a Max: registrar la base legal y el vencimiento de cada autorización (panel, F1-33) para activar los servicios.
+
+## 2026-12-10 21:29 (La Habana) · F1-05 · hecho (sesión de la tarde)
+
+- Qué se hizo: clientes, pacientes y familiares observadores (migración 0006). Datos de salud y contacto de emergencia cifrados por campo; consentimiento del responsable; acceso por relación con lectura auditada; invitación de familiares por teléfono o email que pasan a observadores sin ver la ficha de salud.
+- Pruebas: API 60 en verde.
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: ninguna.
+- Pendiente: F1-11 debe rellenar `prestadorTieneTurnoActivo` cuando existan los turnos.

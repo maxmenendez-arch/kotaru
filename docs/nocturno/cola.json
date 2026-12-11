@@ -147,10 +147,10 @@
       "objetivo": "Cliente, paciente (datos de salud cifrados: alergias, medicación en texto libre, movilidad, estado general), contacto de emergencia, familiar observador por invitación; un prestador ve datos de salud solo mientras tiene un turno asignado con ese paciente; cada lectura de salud queda en la auditoría.",
       "aceptacion": ["Prueba de acceso denegado fuera del turno", "Lectura auditada"],
       "depende": ["F1-02", "F1-04"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Migración 0006 (cliente, paciente, familiar_observador). Salud y contacto de emergencia cifrados por campo; consentimiento del responsable; ficha solo para el dueño, personal operativo o prestador con turno (llega en F1-11), con cada lectura auditada; a quien no tiene relación se le responde 404; familiares invitados por teléfono o email, aceptan y pasan a observador sin ver la ficha de salud.",
+      "actualizado": "2026-12-11T01:29:24.421Z"
     },
     {
       "id": "F1-06",

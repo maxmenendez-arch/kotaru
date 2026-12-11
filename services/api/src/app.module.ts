@@ -16,6 +16,8 @@ import { IdentidadServicio } from './identidad/identidad.servicio';
 import { SesionesServicio } from './identidad/sesiones.servicio';
 import { FirmaTokens } from './identidad/tokens';
 import { type Notificador, NotificadorSimulado } from './notificaciones/notificador';
+import { InvitacionesController, PacientesController } from './pacientes/pacientes.controller';
+import { PacientesServicio } from './pacientes/pacientes.servicio';
 import { SaludController } from './salud/salud.controller';
 
 export interface OpcionesModulo {
@@ -59,7 +61,7 @@ export class AppModule {
       { provide: NOTIFICADOR, useValue: opciones.notificador ?? new NotificadorSimulado(entorno.NODE_ENV === 'test') },
       ...(redis ? [{ provide: REDIS, useValue: redis }] : []),
     ];
-    const servicios = [IdentidadServicio, SesionesServicio, ConfiguracionServicio, CatalogoServicio];
+    const servicios = [IdentidadServicio, SesionesServicio, ConfiguracionServicio, CatalogoServicio, PacientesServicio];
     return {
       module: AppModule,
       controllers: [
@@ -68,6 +70,8 @@ export class AppModule {
         YoController,
         ConfiguracionController,
         CatalogoController,
+        PacientesController,
+        InvitacionesController,
         ...(opciones.controladoresExtra ?? []),
       ],
       providers: [...proveedores, ...servicios, { provide: APP_GUARD, useClass: GuardiaAcceso }],
