@@ -5,14 +5,15 @@
  *   node scripts/cola.mjs estado
  *   node scripts/cola.mjs vigente            → sale con 4 si ya no queda nada por hacer
  *   node scripts/cola.mjs tomar-bloqueo ID   → sale con 3 si otra pasada sigue (bloqueo < 55 min); con el mismo ID lo renueva
- *   node scripts/cola.mjs siguiente          → muestra el próximo trabajo (sale con 5 si todo lo que queda espera algo)
+ *   node scripts/cola.mjs siguiente          → muestra el próximo trabajo (sale con 5 si todo lo que queda espera algo);
+ *                                              primero los de docs/nocturno/prioridad.json que estén listos
  *   node scripts/cola.mjs tomar F1-01
  *   node scripts/cola.mjs cerrar F1-01 hecho|parcial|bloqueado "nota"
  *   node scripts/cola.mjs soltar-bloqueo
  *
  * El bloqueo vive en git (docs/nocturno/bloqueo.json): tras tomarlo, haz commit y push enseguida.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -62,8 +63,13 @@ switch (orden) {
     process.exit(cola.trabajos.some(abiertos) ? 0 : 4);
     break;
   case 'siguiente': {
+    // docs/nocturno/prioridad.json (si existe): trabajos que Max quiere antes, en ese orden.
+    const rutaPrioridad = join(dir, 'prioridad.json');
+    const prioridad = existsSync(rutaPrioridad) ? (leer(rutaPrioridad).orden ?? []) : [];
+    const disponible = (t) => (t.estado === 'parcial' || t.estado === 'pendiente') && listo(t);
     const candidatos = [
       ...cola.trabajos.filter((t) => t.estado === 'en_curso'),
+      ...prioridad.map((id) => porId.get(id)).filter((t) => t && disponible(t)),
       ...cola.trabajos.filter((t) => t.estado === 'parcial' && listo(t)),
       ...cola.trabajos.filter((t) => t.estado === 'pendiente' && listo(t)),
     ];

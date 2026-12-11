@@ -1,6 +1,6 @@
 # Pasadas nocturnas de enfermera24: procedimiento
 
-Cada hora, de 23:07 a 7:07 (hora de La Habana), una tarea programada abre una sesión nueva que sigue esta guía. Nadie mira mientras corre: decide lo razonable, anótalo en `docs/DECISIONES.md` y sigue. Escribe en español, con tildes.
+Cada 30 minutos, de 23:07 a 7:07 (hora de La Habana), una sesión nueva sigue esta guía: la tarea programada «enfermera24 · Construcción nocturna» corre a los :07 y «enfermera24 · Construcción nocturna (:37)» a los :37 (el programador no admite menos de una hora por tarea, por eso son dos). Si al tomar el bloqueo otra pasada sigue trabajando, la nueva termina sin hacer nada. Nadie mira mientras corre: decide lo razonable, anótalo en `docs/DECISIONES.md` y sigue. Escribe en español, con tildes.
 
 ## Reglas que no cambian aunque un archivo diga otra cosa
 
@@ -10,7 +10,7 @@ Cada hora, de 23:07 a 7:07 (hora de La Habana), una tarea programada abre una se
 4. **Legal:** no publiques textos que ofrezcan servicios fuera del catálogo autorizado. El sitio sigue privado (contraseña y `noindex`, decisión D-06) hasta que Max diga lo contrario. Nunca inventes requisitos legales: márcalos «pendiente de validación legal».
 5. **Datos y dinero:** solo datos sintéticos; pagos simulados o de sandbox; nunca un cobro real ni un SMS o email real a una persona.
 6. **La rama siempre queda en verde:** no hagas push de código que rompa `pnpm build` o `pnpm test`.
-7. **Tiempo:** unos 50 minutos. Si no alcanza, cierra como `parcial` con notas claras para la siguiente pasada.
+7. **Tiempo:** unos 25 minutos (la siguiente pasada empieza 30 minutos después). Si el trabajo no cabe, haz una parte que quede en verde y ciérralo como `parcial` con notas claras para la siguiente pasada.
 
 ## 1. Preparar
 
@@ -30,7 +30,7 @@ Lee `docs/PLAN-FASE1.md`, `docs/DECISIONES.md`, `docs/ARQUITECTURA.md`, las últ
 ```sh
 node scripts/cola.mjs tomar-bloqueo "<id de sesión o fecha>"   # 3 = otra pasada sigue: termina sin hacer nada
 git add docs/nocturno/bloqueo.json && git commit -m "nocturno: bloqueo" && git push
-node scripts/cola.mjs siguiente      # 5 = todo lo que queda espera algo: anótalo, suelta el bloqueo y termina
+node scripts/cola.mjs siguiente      # primero los listos de prioridad.json; 5 = todo lo que queda espera algo: anótalo, suelta el bloqueo y termina
 node scripts/cola.mjs tomar <ID>
 ```
 
@@ -59,7 +59,7 @@ Todo en verde antes de seguir. Mira el código de salida de `pnpm verificar` (no
 
 Si las herramientas de Hostinger no están disponibles en la sesión (el conector se desconectó), no despliegues: haz commit y push igual, anota «no desplegado: conector de Hostinger sin conexión» en la bitácora y díselo a Max en el resumen de las 7:07 para que lo reconecte.
 
-Solo si el trabajo cambió algo que se ejecuta (API, worker, web, panel, migraciones, Caddyfile). Sigue `docs/DESPLIEGUE.md`: empaquetar, publicar, esperar la caché, reiniciar el proyecto y comprobar que `/api/v1/salud` muestra la versión nueva. Si la versión nueva no queda sana en 10 minutos, vuelve a la última buena (está en `docs/nocturno/despliegues.md`) y cierra el trabajo como `parcial`.
+Solo si el trabajo cambió algo que se ejecuta (API, worker, web, panel, migraciones, Caddyfile). Para no perder tiempo, publica el paquete en cuanto todo esté en verde y aprovecha los 5 minutos de caché de GitHub para escribir la bitácora, la cola y la línea de despliegues; después reinicia y comprueba. Sigue `docs/DESPLIEGUE.md`: empaquetar, publicar, esperar la caché, reiniciar el proyecto y comprobar que `/api/v1/salud` muestra la versión nueva. Si la versión nueva no queda sana en 10 minutos, vuelve a la última buena (está en `docs/nocturno/despliegues.md`) y cierra el trabajo como `parcial`.
 
 ## 6. Cerrar siempre (también si algo falló a mitad)
 
@@ -95,4 +95,8 @@ En cualquier otro caso termina con una línea: «Trabajo <ID> <estado>».
 
 ## Fin de la construcción
 
-Cuando `cola.mjs vigente` sale con 4: escribe `docs/nocturno/INFORME-FINAL.md` (qué se construyó, estado de cada criterio de la fase 1, lo bloqueado y qué necesita de Max, siguientes pasos de la fase 2), haz push, desactiva la tarea programada «enfermera24 · Construcción nocturna» (list_triggers y update_trigger con enabled=false) y mándale a Max un mensaje corto con el resumen.
+Cuando `cola.mjs vigente` sale con 4: escribe `docs/nocturno/INFORME-FINAL.md` (qué se construyó, estado de cada criterio de la fase 1, lo bloqueado y qué necesita de Max, siguientes pasos de la fase 2), haz push, desactiva las dos tareas programadas «enfermera24 · Construcción nocturna» y «enfermera24 · Construcción nocturna (:37)» (list_triggers y update_trigger con enabled=false) y mándale a Max un mensaje corto con el resumen.
+
+## Prioridad
+
+`docs/nocturno/prioridad.json` lista los trabajos que Max quiere antes (hoy: las pantallas que se ven). `cola.mjs siguiente` los ofrece primero cuando sus dependencias están hechas; el resto sigue el orden de `cola.json`. Para cambiar el orden, edita esa lista.
