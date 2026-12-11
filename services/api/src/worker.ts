@@ -1,25 +1,41 @@
+import 'reflect-metadata';
 import { realpathSync } from 'node:fs';
+import { NestFactory } from '@nestjs/core';
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
+import { Pool } from 'pg';
+import { AppModule } from './app.module';
+import { AsignacionServicio } from './asignacion/asignacion.servicio';
 import { leerEntorno } from './config/entorno';
 
 /**
- * Worker de tareas asíncronas (BullMQ): ofertas con tiempo límite, recordatorios, reintentos
- * de SMS, conciliación. De momento solo late cada minuto para comprobar la cola de punta a punta.
+ * Worker de tareas asíncronas (BullMQ). Cada minuto: latido y paso de asignación (vencer
+ * ofertas, ofrecer turnos que esperan, escalar). Usa los mismos servicios que la API.
  */
-const COLA_LATIDO = 'e24-latido';
+const COLA = 'e24-tareas';
 
 async function arrancar(): Promise<void> {
   const entorno = leerEntorno();
   if (!entorno.REDIS_URL) throw new Error('El worker necesita REDIS_URL');
   const conexion = new Redis(entorno.REDIS_URL, { maxRetriesPerRequest: null });
+  const pool = new Pool({ connectionString: entorno.DATABASE_URL, max: 5 });
+  const app = await NestFactory.createApplicationContext(AppModule.registrar(entorno, pool, conexion), {
+    logger: ['warn', 'error'],
+  });
+  const asignacion = app.get(AsignacionServicio);
 
-  const cola = new Queue(COLA_LATIDO, { connection: conexion });
+  const cola = new Queue(COLA, { connection: conexion });
   await cola.upsertJobScheduler('latido-minuto', { every: 60_000 }, { name: 'latido', data: {} });
+  await cola.upsertJobScheduler('asignacion-minuto', { every: 60_000 }, { name: 'asignacion', data: {} });
   new Worker(
-    COLA_LATIDO,
-    async () => {
-      await conexion.set('e24:worker:ultimo_latido', new Date().toISOString(), 'EX', 300);
+    COLA,
+    async (trabajo) => {
+      if (trabajo.name === 'latido')
+        await conexion.set('e24:worker:ultimo_latido', new Date().toISOString(), 'EX', 300);
+      if (trabajo.name === 'asignacion') {
+        const r = await asignacion.procesar();
+        if (r.vencidas || r.ofrecidas || r.escaladas) console.log(`asignación: ${JSON.stringify(r)}`);
+      }
     },
     { connection: conexion, concurrency: 1 },
   );

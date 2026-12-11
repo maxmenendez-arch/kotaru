@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { type Excepcion, type Intervalo, type ReglaSemanal, expandirDisponibilidad } from '@e24/asignacion';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { PG_POOL } from '../db/tokens';
 import type { Identidad } from '../identidad/tokens';
@@ -92,22 +92,31 @@ export class DisponibilidadServicio {
   }
 
   /** Lo que usa el motor de asignación. */
-  async ventanas(prestadorId: string, desde: number, hasta: number): Promise<Intervalo[]> {
+  /** `db`: la conexión de la transacción en curso, para no pedir otra al pool (evita bloqueos bajo carga). */
+  async ventanas(
+    prestadorId: string,
+    desde: number,
+    hasta: number,
+    db: Pool | PoolClient = this.pool,
+  ): Promise<Intervalo[]> {
     if (hasta <= desde || hasta - desde > 62 * DIA) throw new BadRequestException({ error: 'rango_invalido' });
-    const [reglas, excepciones] = await Promise.all([
-      this.reglas(prestadorId),
-      this.excepciones(prestadorId, desde, hasta),
-    ]);
+    const reglas = await this.reglas(prestadorId, db);
+    const excepciones = await this.excepciones(prestadorId, desde, hasta, db);
     return expandirDisponibilidad(reglas, excepciones, desde, hasta);
   }
 
   /** Horas declaradas en un periodo (para el modo de equidad proporcional). */
-  async horasDeclaradas(prestadorId: string, desde: number, hasta: number): Promise<number> {
-    return (await this.ventanas(prestadorId, desde, hasta)).reduce((s, v) => s + (v.fin - v.inicio) / 3_600_000, 0);
+  async horasDeclaradas(
+    prestadorId: string,
+    desde: number,
+    hasta: number,
+    db: Pool | PoolClient = this.pool,
+  ): Promise<number> {
+    return (await this.ventanas(prestadorId, desde, hasta, db)).reduce((s, v) => s + (v.fin - v.inicio) / 3_600_000, 0);
   }
 
-  private async reglas(prestadorId: string): Promise<ReglaSemanal[]> {
-    const { rows } = await this.pool.query<ReglaSemanal>(
+  private async reglas(prestadorId: string, db: Pool | PoolClient = this.pool): Promise<ReglaSemanal[]> {
+    const { rows } = await db.query<ReglaSemanal>(
       'SELECT dia, desde, hasta FROM disponibilidad_regla WHERE prestador_id = $1 ORDER BY dia, desde',
       [prestadorId],
     );
@@ -118,8 +127,9 @@ export class DisponibilidadServicio {
     prestadorId: string,
     desde: number,
     hasta: number,
+    db: Pool | PoolClient = this.pool,
   ): Promise<Array<Excepcion & { id: string; motivo: string | null }>> {
-    const { rows } = await this.pool.query<{
+    const { rows } = await db.query<{
       id: string;
       tipo: 'bloqueo' | 'extra';
       inicio: Date;

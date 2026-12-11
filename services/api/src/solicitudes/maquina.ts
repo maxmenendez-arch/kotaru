@@ -47,7 +47,7 @@ export const TRANSICIONES: Tabla = {
     ...CANCELAR,
   },
   ofertada: {
-    asignada: ['prestador', 'sistema'],
+    asignada: ['prestador', 'sistema', 'coordinador'],
     buscando: ['sistema', 'prestador'],
     sin_cobertura: ['sistema', 'coordinador'],
     ...CANCELAR,

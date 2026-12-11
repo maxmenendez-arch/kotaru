@@ -6,6 +6,8 @@ import { APP_GUARD } from '@nestjs/core';
 import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import { Almacen, Enlaces } from './archivos/almacen';
+import { AsignacionController, OfertasController } from './asignacion/asignacion.controller';
+import { AsignacionServicio } from './asignacion/asignacion.servicio';
 import type { Entorno } from './config/entorno';
 import { Cifrador } from './cripto/cifrado';
 import { CatalogoController } from './catalogo/catalogo.controller';
@@ -90,6 +92,7 @@ export class AppModule {
       PrestadoresServicio,
       DisponibilidadServicio,
       SolicitudesServicio,
+      AsignacionServicio,
     ];
     return {
       module: AppModule,
@@ -105,6 +108,8 @@ export class AppModule {
         VerificacionController,
         DocumentosController,
         SolicitudesController,
+        OfertasController,
+        AsignacionController,
         ...(opciones.controladoresExtra ?? []),
       ],
       providers: [...proveedores, ...servicios, { provide: APP_GUARD, useClass: GuardiaAcceso }],

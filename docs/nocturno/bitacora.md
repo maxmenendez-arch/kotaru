@@ -115,3 +115,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: D-25.
 - Siguiente: F1-15 (oferta secuencial con el motor y concurrencia) y F1-17 (pagos).
+
+## 2026-12-10 23:14 (La Habana) · F1-15 · hecho (sesión de la tarde)
+
+- Qué se hizo: oferta secuencial conectada al motor (migración 0011): una oferta pendiente por turno, explicación completa de cada evaluación, tiempo límite, rechazo que pasa al siguiente, vencimiento, escalado a la coordinación, asignación manual auditada, continuidad en planes. Endpoints `/ofertas` para el prestador (sin dirección hasta aceptar) y `/solicitudes/:id/asignacion` para el panel. El worker corre el paso de asignación cada minuto.
+- Pruebas: API 101 en verde, incluidas las de concurrencia (100 aceptaciones simultáneas → una sola asignación).
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: D-26.

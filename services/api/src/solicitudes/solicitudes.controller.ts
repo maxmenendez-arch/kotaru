@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { validar } from '../comun/validar';
 import { Publico, Roles, Yo } from '../identidad/acceso';
 import type { Identidad } from '../identidad/tokens';
+import { AsignacionServicio } from '../asignacion/asignacion.servicio';
 import { SolicitudesServicio, cotizacion, nuevaSolicitud, transicionManual } from './solicitudes.servicio';
 
 const conMotivo = z.object({ motivo: z.string().trim().min(3).max(500) });
@@ -12,7 +13,10 @@ const conMotivo = z.object({ motivo: z.string().trim().min(3).max(500) });
 @ApiBearerAuth()
 @Controller('solicitudes')
 export class SolicitudesController {
-  constructor(private readonly solicitudes: SolicitudesServicio) {}
+  constructor(
+    private readonly solicitudes: SolicitudesServicio,
+    private readonly asignacion: AsignacionServicio,
+  ) {}
 
   /** Precio cerrado al instante, sin sesión: la familia lo ve antes de registrarse. */
   @Post('cotizar')
@@ -32,8 +36,10 @@ export class SolicitudesController {
   @Post(':id/confirmar')
   @HttpCode(200)
   @Roles('cliente')
-  confirmar(@Yo() yo: Identidad, @Param('id') id: string) {
-    return this.solicitudes.confirmar(yo, id);
+  async confirmar(@Yo() yo: Identidad, @Param('id') id: string) {
+    const r = await this.solicitudes.confirmar(yo, id);
+    if (r.estado === 'buscando') await this.asignacion.procesar();
+    return r;
   }
 
   @Post(':id/cancelar')
@@ -59,8 +65,10 @@ export class SolicitudesController {
   @Post(':id/transicion')
   @HttpCode(200)
   @Roles('coordinador')
-  transicion(@Yo() yo: Identidad, @Param('id') id: string, @Body() cuerpo: unknown) {
+  async transicion(@Yo() yo: Identidad, @Param('id') id: string, @Body() cuerpo: unknown) {
     const { a, motivo } = validar(transicionManual, cuerpo);
-    return this.solicitudes.transicionManual(yo, id, a, motivo);
+    const r = await this.solicitudes.transicionManual(yo, id, a, motivo);
+    if (a === 'buscando') await this.asignacion.procesar();
+    return r;
   }
 }

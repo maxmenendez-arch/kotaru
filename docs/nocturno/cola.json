@@ -21,13 +21,8 @@
       "bloque": "F0 Bases",
       "titulo": "Textos e idiomas",
       "objetivo": "Paquete @e24/textos con es-CU (por defecto) e inglés, función t() tipada y prueba de que las claves coinciden en ambos idiomas. La web y el panel la usan.",
-      "aceptacion": [
-        "Ningún texto visible escrito a mano en los componentes",
-        "Prueba de paridad de claves en verde"
-      ],
-      "depende": [
-        "F0-01"
-      ],
+      "aceptacion": ["Ningún texto visible escrito a mano en los componentes", "Prueba de paridad de claves en verde"],
+      "depende": ["F0-01"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "Paquete @e24/textos: es-CU (por defecto) e inglés con la misma forma por tipo y prueba de paridad de claves y variables; t() con rutas tipadas y marca desde la configuración; idiomaPreferido; textoError para los códigos de la API. La web y el panel ya no tienen textos escritos a mano.",
@@ -38,13 +33,8 @@
       "bloque": "F0 Bases",
       "titulo": "Sistema de diseño accesible",
       "objetivo": "Paquete @e24/ui: tokens desde @e24/config, componentes (Botón, Campo, Selector, Tarjeta, Aviso, Paso a paso, Pantalla de una decisión) con letra y botones grandes, foco visible y contraste AA comprobado por prueba.",
-      "aceptacion": [
-        "Contraste AA verificado por prueba",
-        "La web y el panel usan @e24/ui"
-      ],
-      "depende": [
-        "F0-02"
-      ],
+      "aceptacion": ["Contraste AA verificado por prueba", "La web y el panel usan @e24/ui"],
+      "depende": ["F0-02"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -59,9 +49,7 @@
         "Migración aplicada y probada",
         "Validador con casos reales de formato (\"Calle 23 e/ L y M, Vedado, Plaza de la Revolución\")"
       ],
-      "depende": [
-        "F0-01"
-      ],
+      "depende": ["F0-01"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "Migración 0002_zonas (16 provincias, 15 municipios de La Habana, provincia activable) y paquete @e24/esquemas: dirección cubana, lugar (domicilio u hospital con sala y cama), formato «Calle 23 e/ L y M, Vedado, Plaza de la Revolución», teléfonos +53 y extranjeros.",
@@ -76,9 +64,7 @@
         "La página funciona con 3G lenta y sin JavaScript pesado",
         "Los resultados quedan guardados y se ven en el panel o en un JSON"
       ],
-      "depende": [
-        "F0-02"
-      ],
+      "depende": ["F0-02"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -90,13 +76,8 @@
       "bloque": "F0 Bases",
       "titulo": "Prototipo navegable",
       "objetivo": "Prototipo navegable en /prototipo con datos ficticios: los 5 pasos de la solicitud del cliente, la asignación y el seguimiento, y del lado del prestador la oferta, el check-in con código, la bitácora y el check-out. Usa @e24/ui.",
-      "aceptacion": [
-        "Se recorre de principio a fin en un teléfono de 360 px",
-        "Una decisión por pantalla"
-      ],
-      "depende": [
-        "F0-03"
-      ],
+      "aceptacion": ["Se recorre de principio a fin en un teléfono de 360 px", "Una decisión por pantalla"],
+      "depende": ["F0-03"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -111,9 +92,7 @@
         "Pruebas de caducidad, reintentos y bloqueo",
         "El código nunca se guarda en claro ni sale en logs"
       ],
-      "depende": [
-        "F0-01"
-      ],
+      "depende": ["F0-01"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "Migración 0003_identidad (usuario con roles, teléfono E.164, email; codigo_acceso solo con HMAC). POST /auth/codigo y /auth/verificar: 6 dígitos, 10 min, 5 intentos, 3 códigos/15 min, sin revelar cuentas, cuenta suspendida no entra. Notificador simulado que nunca registra el código. Tokens y sesiones: F1-02.",
@@ -128,9 +107,7 @@
         "Reutilizar un token de renovación revoca la familia de sesiones",
         "Cada endpoint declara su rol y hay prueba de acceso denegado"
       ],
-      "depende": [
-        "F1-01"
-      ],
+      "depende": ["F1-01"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "JWT HS256 de 15 min hecho a mano y verificado estricto; renovación rotativa por familia con detección de reutilización, cierre y revocación total; guardia de acceso cerrada por defecto (@Publico, @Autenticado, @Roles) con prueba de rol insuficiente y de endpoint sin declarar; /api/v1/yo. D-20.",
@@ -141,13 +118,8 @@
       "bloque": "F1-A Identidad y datos",
       "titulo": "Doble factor para el personal",
       "objetivo": "TOTP obligatorio para todo el personal del panel, códigos de recuperación, sesiones cortas; contraseña opcional con Argon2id.",
-      "aceptacion": [
-        "Sin TOTP no se entra al panel",
-        "Pruebas de TOTP con desfase de reloj"
-      ],
-      "depende": [
-        "F1-02"
-      ],
+      "aceptacion": ["Sin TOTP no se entra al panel", "Pruebas de TOTP con desfase de reloj"],
+      "depende": ["F1-02"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "TOTP RFC 6238 hecho a mano con vectores del RFC, ±1 paso de desfase y sin reutilizar paso; secreto cifrado; 10 códigos de recuperación de un solo uso (hash); bloqueo 15 min tras 5 fallos; el token lleva mfa y la guardia exige 2FA cuando solo se entra por un rol del personal; sesiones del personal de 12 h; /auth/2fa, /yo/2fa/iniciar y /yo/2fa/confirmar. La contraseña opcional con Argon2id pasa al trabajo nuevo F1-03b.",
@@ -162,9 +134,7 @@
         "Hash Argon2id con parámetros OWASP y prueba de verificación",
         "El personal sigue necesitando 2FA aunque entre con contraseña"
       ],
-      "depende": [
-        "F1-03"
-      ],
+      "depende": ["F1-03"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -179,9 +149,7 @@
         "Pruebas de ida y vuelta, alteración detectada y rotación",
         "Ningún dato de salud en claro en la base"
       ],
-      "depende": [
-        "F0-01"
-      ],
+      "depende": ["F0-01"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "Cifrador por sobre (AES-256-GCM): clave de datos por valor envuelta con E24_CLAVE_DATOS, contexto entidad:id:campo como dato asociado, rotación por reenvolver con claves anteriores (E24_CLAVES_DATOS_ANTERIORES). 8 pruebas.",
@@ -192,14 +160,8 @@
       "bloque": "F1-A Identidad y datos",
       "titulo": "Pacientes, familia y acceso por relación",
       "objetivo": "Cliente, paciente (datos de salud cifrados: alergias, medicación en texto libre, movilidad, estado general), contacto de emergencia, familiar observador por invitación; un prestador ve datos de salud solo mientras tiene un turno asignado con ese paciente; cada lectura de salud queda en la auditoría.",
-      "aceptacion": [
-        "Prueba de acceso denegado fuera del turno",
-        "Lectura auditada"
-      ],
-      "depende": [
-        "F1-02",
-        "F1-04"
-      ],
+      "aceptacion": ["Prueba de acceso denegado fuera del turno", "Lectura auditada"],
+      "depende": ["F1-02", "F1-04"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "Migración 0006 (cliente, paciente, familiar_observador). Salud y contacto de emergencia cifrados por campo; consentimiento del responsable; ficha solo para el dueño, personal operativo o prestador con turno (llega en F1-11), con cada lectura auditada; a quien no tiene relación se le responde 404; familiares invitados por teléfono o email, aceptan y pasan a observador sin ver la ficha de salud.",
@@ -214,9 +176,7 @@
         "Cambiar una regla no requiere desplegar",
         "Todo cambio queda auditado con valor anterior y nuevo"
       ],
-      "depende": [
-        "F1-02"
-      ],
+      "depende": ["F1-02"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "Claves con esquema zod y valor inicial desde @e24/config (comisión, efectivo, asignación, operación, cancelación, tasa CUP, flags); siembra al arrancar sin pisar; caché 30 s; cambio con versión (409 si desactualizada) y auditoría con valor anterior y nuevo; GET /configuracion/publica sin sesión; lectura para admin, coordinación y finanzas; escritura solo admin.",
@@ -231,9 +191,7 @@
         "Activar sin base legal falla en la base y en la API",
         "Aviso antes de que venza una autorización"
       ],
-      "depende": [
-        "F1-06"
-      ],
+      "depende": ["F1-06"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "Migración 0005_catalogo con restricción activo_exige_base_legal; dos servicios autorizados sembrados INACTIVOS hasta que Max registre su autorización; activar exige base legal y autorización no vencida (día civil de La Habana); catálogo público solo con activos vigentes y en el idioma pedido; por-vencer para avisos; todo auditado. Motor: certificacionesAceptadas (basta una).",
@@ -248,9 +206,7 @@
         "Tabla de casos probada, incluidos bordes de medianoche y festivos",
         "Precio idéntico en API y resumen"
       ],
-      "depende": [
-        "F1-07"
-      ],
+      "depende": ["F1-07"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "Paquete puro @e24/precios: precio cerrado en centavos con horas de día/noche en hora de La Habana (sin desfase fijo, D-23), mínimo por turno, recargos de festivo y urgencia, descuentos de plan y membresía, referencia CUP solo con tasa; cancelación por tramos con compensación al prestador; feriados de Cuba con Viernes Santo. Tarifas marcadoras (D-21). La API lo usará en F1-11.",
@@ -265,10 +221,7 @@
         "Nadie ve un documento sin rol de verificador",
         "El archivo de antecedentes desaparece tras la revisión"
       ],
-      "depende": [
-        "F1-04",
-        "F1-07"
-      ],
+      "depende": ["F1-04", "F1-07"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "Migración 0008 (prestador, documento_verificacion). Solicitud con zonas, servicios y referencias cifradas; documentos cifrados en disco con tipo por bytes y 5 MB máx.; enlaces firmados de 5 min auditados; revisión que da certificaciones y borra el archivo de antecedentes dejando solo sí/no y fecha; aprobación con todos los requisitos (identidad, selfie, antecedentes, formación, código de conducta, entrevista, prueba) que otorga el rol prestador y fija la reverificación anual; suspensión/baja solo coordinación. D-24. Antivirus pendiente.",
@@ -279,12 +232,8 @@
       "bloque": "F1-B Oferta",
       "titulo": "Disponibilidad",
       "objetivo": "Regla semanal más excepciones y bloqueos; función que dice si un prestador cubre un intervalo sin solapes, con descanso mínimo tras turno largo y sin superar el máximo semanal.",
-      "aceptacion": [
-        "Casos de borde probados: medianoche, turnos de 24 h, cambio de semana"
-      ],
-      "depende": [
-        "F1-09"
-      ],
+      "aceptacion": ["Casos de borde probados: medianoche, turnos de 24 h, cambio de semana"],
+      "depende": ["F1-09"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "Migración 0009 (regla semanal y excepciones). expandirDisponibilidad en @e24/asignacion: hora local de La Habana, cruce de medianoche, 24 h, cambio de semana, extras y bloqueos; endpoints del prestador para su semana y sus bloqueos; ventanas y horas declaradas para el motor (modo proporcional). Ayudas de hora de La Habana movidas a @e24/config. Declaraciones de tipos empaquetadas con tsup.",
@@ -299,10 +248,7 @@
         "Las transiciones ilegales fallan con prueba",
         "Cada transición queda registrada con actor y motivo"
       ],
-      "depende": [
-        "F1-05",
-        "F1-08"
-      ],
+      "depende": ["F1-05", "F1-08"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "Migración 0010 (solicitud con lugar cifrado, turno, transicion_solicitud). Máquina de estados explícita por actor (maquina.ts) con transitar() como única puerta; crear con precio cerrado (configuración 'precios'), urgente automático (D-25), reglas de efectivo con motivo, zona activa, servicio vigente; confirmar, cancelar con política y compensación, transición manual de coordinación, cotizar sin sesión; el prestador ve la ficha de salud solo con turno activo.",
@@ -313,13 +259,8 @@
       "bloque": "F1-C Asignación",
       "titulo": "Motor de asignación: filtros",
       "objetivo": "Paquete puro @e24/asignacion con los 9 filtros obligatorios de la especificación, cada descarte con su motivo.",
-      "aceptacion": [
-        "Un caso de prueba por filtro",
-        "Cero dependencias de base de datos"
-      ],
-      "depende": [
-        "F0-01"
-      ],
+      "aceptacion": ["Un caso de prueba por filtro", "Cero dependencias de base de datos"],
+      "depende": ["F0-01"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "Paquete puro @e24/asignacion: 9 filtros con todos los motivos de descarte; pruebas por filtro.",
@@ -330,13 +271,8 @@
       "bloque": "F1-C Asignación",
       "titulo": "Motor de asignación: turno justo",
       "objetivo": "Orden por horas asignadas en 30 días, luego más tiempo desde la última asignación, luego menor distancia, luego sorteo con semilla registrada; los nuevos entran con la mediana del grupo; modo alternativo proporcional a la disponibilidad; favorito primero y exclusiones.",
-      "aceptacion": [
-        "El sorteo es reproducible con la semilla",
-        "La calidad nunca da prioridad, solo filtra"
-      ],
-      "depende": [
-        "F1-12"
-      ],
+      "aceptacion": ["El sorteo es reproducible con la semilla", "La calidad nunca da prioridad, solo filtra"],
+      "depende": ["F1-12"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "Orden por horas (D-15), última asignación, distancia y sorteo con semilla; mediana para nuevos; modo proporcional; favorito; ciclo de rechazo (D-17).",
@@ -347,12 +283,8 @@
       "bloque": "F1-C Asignación",
       "titulo": "Simulación de equidad",
       "objetivo": "Prueba automática: 1.000 solicitudes y 50 prestadores con igual disponibilidad; la diferencia de horas entre el que más y el que menos recibe no supera el 15 %. Función de informe mensual de equidad con alerta si alguien elegible queda más de un 30 % por debajo de la media.",
-      "aceptacion": [
-        "Simulación en verde dentro de la batería de pruebas"
-      ],
-      "depende": [
-        "F1-13"
-      ],
+      "aceptacion": ["Simulación en verde dentro de la batería de pruebas"],
+      "depende": ["F1-13"],
       "estado": "hecho",
       "intentos": 1,
       "nota": "Simulación 1.000/50 en 5 semillas ≤ 13 % (D-16); informe de equidad con alerta > 30 %.",
@@ -367,27 +299,19 @@
         "Prueba de concurrencia: 100 ofertas simultáneas, cero dobles asignaciones",
         "Explicación de la asignación completa guardada"
       ],
-      "depende": [
-        "F1-10",
-        "F1-11",
-        "F1-14"
-      ],
-      "estado": "en_curso",
+      "depende": ["F1-10", "F1-11", "F1-14"],
+      "estado": "hecho",
       "intentos": 1,
-      "nota": "",
-      "actualizado": "2026-12-11T03:06:09.856Z"
+      "nota": "Migración 0011 (registro_asignacion, oferta con índice único de pendiente por turno). Ofertas de una en una con el motor, explicación guardada, tiempo límite (D-26), rechazo con motivo y conteo sin motivo válido, vencimiento y escalado a coordinación tras maxOfertas o a menos de 2 h, continuidad en planes, asignación manual auditada; aceptar bloquea oferta, turno y prestador. Pruebas: 100 aceptaciones simultáneas → 1 asignación; 20 ofertas simultáneas → 1 pendiente. Worker con paso de asignación cada minuto.",
+      "actualizado": "2026-12-11T03:14:54.407Z"
     },
     {
       "id": "F1-16",
       "bloque": "F1-C Asignación",
       "titulo": "Planes y continuidad",
       "objetivo": "Turnos recurrentes de planes de 7, 15 y 30 días con el mismo motor; quien acepta el primer turno tiene preferencia en los siguientes; más de 12 h al día exige rotación de dos o más prestadores; «Volver a pedir a [nombre]».",
-      "aceptacion": [
-        "Un plan de 15 días se asigna completo en prueba"
-      ],
-      "depende": [
-        "F1-15"
-      ],
+      "aceptacion": ["Un plan de 15 días se asigna completo en prueba"],
+      "depende": ["F1-15"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -402,9 +326,7 @@
         "Prueba: la redirección del navegador sola no marca nada como pagado",
         "Repetir una notificación no duplica el cobro"
       ],
-      "depende": [
-        "F1-11"
-      ],
+      "depende": ["F1-11"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -415,13 +337,8 @@
       "bloque": "F1-D Dinero",
       "titulo": "Adaptador TropiPay (sandbox)",
       "objetivo": "Adaptador TropiPay según su documentación oficial: crear enlace de pago, verificar la notificación firmada (SHA256) y consultar estado; pruebas con respuestas grabadas; lista de credenciales que hacen falta en docs/DESPLIEGUE.md.",
-      "aceptacion": [
-        "Pruebas del adaptador en verde sin red",
-        "Firma inválida rechazada"
-      ],
-      "depende": [
-        "F1-17"
-      ],
+      "aceptacion": ["Pruebas del adaptador en verde sin red", "Firma inválida rechazada"],
+      "depende": ["F1-17"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -433,13 +350,8 @@
       "bloque": "F1-D Dinero",
       "titulo": "Libro contable de doble entrada",
       "objetivo": "Cuentas y movimiento_contable con asientos que suman cero; cobro, comisión, ganancia, propina (íntegra al prestador), reembolso, ajuste, deuda de efectivo y liquidación; saldos del prestador: disponible, retenido 48 h y deuda.",
-      "aceptacion": [
-        "Prueba de propiedad: todo asiento cuadra",
-        "Saldos coherentes tras cada operación"
-      ],
-      "depende": [
-        "F1-17"
-      ],
+      "aceptacion": ["Prueba de propiedad: todo asiento cuadra", "Saldos coherentes tras cada operación"],
+      "depende": ["F1-17"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -454,10 +366,7 @@
         "Las reglas se cambian desde configuración sin desplegar",
         "La opción de efectivo no aparece cuando no aplica y se explica por qué"
       ],
-      "depende": [
-        "F1-19",
-        "F1-06"
-      ],
+      "depende": ["F1-19", "F1-06"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -468,13 +377,8 @@
       "bloque": "F1-D Dinero",
       "titulo": "Cancelaciones y reembolsos",
       "objetivo": "Aplicación de la política de cancelación con compensación al prestador; reembolsos totales o parciales con doble aprobación por encima de un umbral; todo auditado.",
-      "aceptacion": [
-        "Casos de las tres franjas probados",
-        "Doble aprobación obligatoria sobre el umbral"
-      ],
-      "depende": [
-        "F1-19"
-      ],
+      "aceptacion": ["Casos de las tres franjas probados", "Doble aprobación obligatoria sobre el umbral"],
+      "depende": ["F1-19"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -485,14 +389,8 @@
       "bloque": "F1-D Dinero",
       "titulo": "Conciliación y liquidaciones",
       "objetivo": "Conciliación diaria automática (worker) contra el proveedor de pagos; liquidación semanal asistida con comprobante en PDF; certificado de ingresos descargable.",
-      "aceptacion": [
-        "Diferencias de conciliación generan alerta",
-        "Comprobante PDF generado en prueba"
-      ],
-      "depende": [
-        "F1-20",
-        "F1-21"
-      ],
+      "aceptacion": ["Diferencias de conciliación generan alerta", "Comprobante PDF generado en prueba"],
+      "depende": ["F1-20", "F1-21"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -503,14 +401,8 @@
       "bloque": "F1-E Servicio",
       "titulo": "Notificaciones por dos canales",
       "objetivo": "NotificationProvider (SMS, push, email) con simuladores, outbox transaccional, reintentos con espera creciente; eventos críticos (asignación, cambio, cancelación, emergencia) por push y SMS; plantillas en dos idiomas; registro de entregas para medir el objetivo de < 2 min.",
-      "aceptacion": [
-        "Un evento crítico sale por dos canales",
-        "Reintentos probados"
-      ],
-      "depende": [
-        "F1-11",
-        "F0-02"
-      ],
+      "aceptacion": ["Un evento crítico sale por dos canales", "Reintentos probados"],
+      "depende": ["F1-11", "F0-02"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -521,13 +413,8 @@
       "bloque": "F1-E Servicio",
       "titulo": "Confirmación previa y sustitución",
       "objetivo": "Recordatorios 24 h y 3 h, confirmación obligatoria; sin confirmación o con no presentado, sustitución automática con el motor en modo urgente; compensación al cliente y penalización registrada.",
-      "aceptacion": [
-        "Flujo completo de sustitución probado"
-      ],
-      "depende": [
-        "F1-15",
-        "F1-23"
-      ],
+      "aceptacion": ["Flujo completo de sustitución probado"],
+      "depende": ["F1-15", "F1-23"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -538,12 +425,8 @@
       "bloque": "F1-E Servicio",
       "titulo": "Check-in y check-out",
       "objetivo": "Código de 4 dígitos por turno, check-in con ubicación opcional, alerta a 15 min sin check-in, check-out con horas reales y confirmación del cliente o un familiar, horas extra pedidas y aceptadas; clave de idempotencia en todo lo que llega del móvil.",
-      "aceptacion": [
-        "Repetir un check-in sin conexión no lo duplica"
-      ],
-      "depende": [
-        "F1-15"
-      ],
+      "aceptacion": ["Repetir un check-in sin conexión no lo duplica"],
+      "depende": ["F1-15"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -554,14 +437,8 @@
       "bloque": "F1-E Servicio",
       "titulo": "Bitácora de cuidados",
       "objetivo": "Plantillas por tipo de servicio (signos vitales, medicación administrada según indicación médica, curas, alimentación, higiene, sueño, movilidad, ánimo, incidencias, notas), entradas cifradas, sincronización idempotente con fecha de creación sin conexión, visible para la familia, exportación a PDF y aviso visible de que no es consejo médico.",
-      "aceptacion": [
-        "Sincronizar dos veces la misma entrada no duplica",
-        "PDF exportado en prueba"
-      ],
-      "depende": [
-        "F1-25",
-        "F1-04"
-      ],
+      "aceptacion": ["Sincronizar dos veces la misma entrada no duplica", "PDF exportado en prueba"],
+      "depende": ["F1-25", "F1-04"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -572,12 +449,8 @@
       "bloque": "F1-E Servicio",
       "titulo": "Chat con filtro anti-contacto",
       "objetivo": "Chat por turno; detección de teléfonos (+53 y 8 dígitos), emails y frases de contacto externo en español e inglés, ocultación con aviso y registro sin sanción automática; la dirección del paciente solo es visible desde la asignación hasta 24 h después.",
-      "aceptacion": [
-        "Batería de casos de evasión comunes (espacios, letras por números)"
-      ],
-      "depende": [
-        "F1-15"
-      ],
+      "aceptacion": ["Batería de casos de evasión comunes (espacios, letras por números)"],
+      "depende": ["F1-15"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -588,13 +461,8 @@
       "bloque": "F1-E Servicio",
       "titulo": "Calificaciones, incidencias y SOS",
       "objetivo": "Calificaciones mutuas publicadas cuando ambos califican o a los 7 días; nota < 3 abre revisión; incidencias por tipo con tiempos de respuesta (2 h críticas, 24 h resto), evidencias y resoluciones; suspensión preventiva por acoso; SOS con alerta inmediata al coordinador y números de emergencia (104, 105, 106; pendientes de verificar).",
-      "aceptacion": [
-        "Flujo de incidencia crítica probado"
-      ],
-      "depende": [
-        "F1-25",
-        "F1-23"
-      ],
+      "aceptacion": ["Flujo de incidencia crítica probado"],
+      "depende": ["F1-25", "F1-23"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -605,14 +473,8 @@
       "bloque": "F1-F Superficies",
       "titulo": "Web app de cliente 1: registro y familia",
       "objetivo": "PWA: registro con código, idioma, pacientes y familiares observadores; service worker con caché y modo ahorro de datos; presupuesto de 300 KB comprobado en el build.",
-      "aceptacion": [
-        "El build falla si se pasa del presupuesto",
-        "Usable a 360 px y con letra grande"
-      ],
-      "depende": [
-        "F0-03",
-        "F1-05"
-      ],
+      "aceptacion": ["El build falla si se pasa del presupuesto", "Usable a 360 px y con letra grande"],
+      "depende": ["F0-03", "F1-05"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -623,13 +485,8 @@
       "bloque": "F1-F Superficies",
       "titulo": "Web app de cliente 2: pedir y pagar",
       "objetivo": "Solicitud guiada en 5 pantallas, una decisión por pantalla, con precio al instante y resumen con política de cancelación; pago y estados visibles.",
-      "aceptacion": [
-        "Pedir y pagar en < 3 min con 3G simulada (prueba)"
-      ],
-      "depende": [
-        "F1-29",
-        "F1-17"
-      ],
+      "aceptacion": ["Pedir y pagar en < 3 min con 3G simulada (prueba)"],
+      "depende": ["F1-29", "F1-17"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -640,15 +497,8 @@
       "bloque": "F1-F Superficies",
       "titulo": "Web app de cliente 3: seguimiento",
       "objetivo": "Ficha del prestador asignado (sin teléfono), check-in visible, bitácora, chat, incidencia y SOS; al terminar: calificación, propina y «Volver a pedir»; historial y favoritos.",
-      "aceptacion": [
-        "Recorrido completo en prueba de extremo a extremo"
-      ],
-      "depende": [
-        "F1-30",
-        "F1-26",
-        "F1-27",
-        "F1-28"
-      ],
+      "aceptacion": ["Recorrido completo en prueba de extremo a extremo"],
+      "depende": ["F1-30", "F1-26", "F1-27", "F1-28"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -659,13 +509,8 @@
       "bloque": "F1-F Superficies",
       "titulo": "Panel 1: monitor y cola",
       "objetivo": "Acceso con 2FA, monitor en tiempo real (sin asignar, sin confirmar, check-ins tardíos, incidencias abiertas), cola de solicitudes y alta de solicitudes por teléfono en nombre del cliente.",
-      "aceptacion": [
-        "Solo personal con 2FA entra"
-      ],
-      "depende": [
-        "F1-03",
-        "F1-15"
-      ],
+      "aceptacion": ["Solo personal con 2FA entra"],
+      "depende": ["F1-03", "F1-15"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -676,13 +521,8 @@
       "bloque": "F1-F Superficies",
       "titulo": "Panel 2: asignación y verificación",
       "objetivo": "Explicación de cada asignación, asignación manual con motivo obligatorio y auditado, verificación de prestadores, catálogo, configuración y tasa de cambio.",
-      "aceptacion": [
-        "Asignación manual sin motivo imposible"
-      ],
-      "depende": [
-        "F1-32",
-        "F1-09"
-      ],
+      "aceptacion": ["Asignación manual sin motivo imposible"],
+      "depende": ["F1-32", "F1-09"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -693,14 +533,8 @@
       "bloque": "F1-F Superficies",
       "titulo": "Panel 3: incidencias, finanzas e indicadores",
       "objetivo": "Incidencias y disputas, finanzas (pagos, reembolsos con doble aprobación, conciliación, liquidaciones, deudas de efectivo), auditoría e indicadores clave.",
-      "aceptacion": [
-        "Indicadores de la especificación visibles con datos de prueba"
-      ],
-      "depende": [
-        "F1-33",
-        "F1-22",
-        "F1-28"
-      ],
+      "aceptacion": ["Indicadores de la especificación visibles con datos de prueba"],
+      "depende": ["F1-33", "F1-22", "F1-28"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -711,13 +545,8 @@
       "bloque": "F1-F Superficies",
       "titulo": "App del prestador 1: base, ofertas y agenda",
       "objetivo": "apps/mobile-prestador con Expo: estructura, acceso con código, tokens en Keychain/Keystore, idiomas, sistema de diseño; ofertas con cuenta atrás y agenda.",
-      "aceptacion": [
-        "La app arranca en el simulador web de Expo y pasa sus pruebas"
-      ],
-      "depende": [
-        "F1-15",
-        "F0-03"
-      ],
+      "aceptacion": ["La app arranca en el simulador web de Expo y pasa sus pruebas"],
+      "depende": ["F1-15", "F0-03"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -728,13 +557,8 @@
       "bloque": "F1-F Superficies",
       "titulo": "App del prestador 2: trabajo sin conexión",
       "objetivo": "Check-in, check-out y bitácora sin conexión con SQLite y cola de sincronización (idempotencia, reintentos), estados «pendiente de envío» y «enviado», borrado local al cerrar sesión.",
-      "aceptacion": [
-        "Prueba de 72 h sin red simulada sin perder datos"
-      ],
-      "depende": [
-        "F1-35",
-        "F1-26"
-      ],
+      "aceptacion": ["Prueba de 72 h sin red simulada sin perder datos"],
+      "depende": ["F1-35", "F1-26"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -745,13 +569,8 @@
       "bloque": "F1-F Superficies",
       "titulo": "App del prestador 3: disponibilidad, ganancias y APK",
       "objetivo": "Disponibilidad, documentos, ganancias y pagos, horas del mes frente a la media de la red; configuración de compilación del APK para Apklis y descarga directa.",
-      "aceptacion": [
-        "APK de menos de 30 MB"
-      ],
-      "depende": [
-        "F1-36",
-        "F1-19"
-      ],
+      "aceptacion": ["APK de menos de 30 MB"],
+      "depende": ["F1-36", "F1-19"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -763,13 +582,8 @@
       "bloque": "F1-G Cierre",
       "titulo": "Seguridad 1: modelo de amenazas y controles",
       "objetivo": "docs/SEGURIDAD.md con modelo de amenazas por flujo; límites de frecuencia en registro, códigos, ofertas y pagos; validación de entradas en todos los endpoints; datos personales fuera de URLs y logs; auditoría de dependencias en CI.",
-      "aceptacion": [
-        "Prueba de límite de frecuencia",
-        "pnpm audit sin altos ni críticos"
-      ],
-      "depende": [
-        "F1-28"
-      ],
+      "aceptacion": ["Prueba de límite de frecuencia", "pnpm audit sin altos ni críticos"],
+      "depende": ["F1-28"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -780,12 +594,8 @@
       "bloque": "F1-G Cierre",
       "titulo": "Seguridad 2: revisión estilo ASVS nivel 2",
       "objetivo": "Revisión interna de todos los módulos con informe de hallazgos y corrección de críticos y altos; contenedores sin root.",
-      "aceptacion": [
-        "Cero hallazgos críticos o altos abiertos"
-      ],
-      "depende": [
-        "F1-38"
-      ],
+      "aceptacion": ["Cero hallazgos críticos o altos abiertos"],
+      "depende": ["F1-38"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -796,12 +606,8 @@
       "bloque": "F1-G Cierre",
       "titulo": "Copias de seguridad",
       "objetivo": "pg_dump cifrado diario desde el worker, retención, prueba automática de restauración; destino fuera del VPS.",
-      "aceptacion": [
-        "Restauración probada"
-      ],
-      "depende": [
-        "F1-22"
-      ],
+      "aceptacion": ["Restauración probada"],
+      "depende": ["F1-22"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -813,12 +619,8 @@
       "bloque": "F1-G Cierre",
       "titulo": "Observabilidad",
       "objetivo": "Logs estructurados sin datos personales, métricas básicas, alertas al coordinador, indicadores en el panel.",
-      "aceptacion": [
-        "Ningún dato personal en los logs (prueba)"
-      ],
-      "depende": [
-        "F1-23"
-      ],
+      "aceptacion": ["Ningún dato personal en los logs (prueba)"],
+      "depende": ["F1-23"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -829,13 +631,8 @@
       "bloque": "F1-G Cierre",
       "titulo": "Analítica y detección de fuga",
       "objetivo": "Eventos de producto autoalojados (embudos solicitud, pago, asignación) sin datos de salud ni identificables; recompra a 30/60/90 días; señales de fuga (par que deja de pedir, caída de disponibilidad, cancelaciones repetidas, intentos de contacto) con acciones: encuesta, crédito de regreso, tarea para el coordinador.",
-      "aceptacion": [
-        "Consultas de recompra probadas con datos sintéticos"
-      ],
-      "depende": [
-        "F1-31",
-        "F1-27"
-      ],
+      "aceptacion": ["Consultas de recompra probadas con datos sintéticos"],
+      "depende": ["F1-31", "F1-27"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -846,13 +643,8 @@
       "bloque": "F1-G Cierre",
       "titulo": "Datos de prueba realistas de Cuba",
       "objetivo": "Semillas sintéticas para el piloto: direcciones de La Habana, prestadores y pacientes ficticios, historial de servicios; nunca datos reales.",
-      "aceptacion": [
-        "`pnpm semillas` deja un entorno de demostración completo"
-      ],
-      "depende": [
-        "F1-16",
-        "F1-26"
-      ],
+      "aceptacion": ["`pnpm semillas` deja un entorno de demostración completo"],
+      "depende": ["F1-16", "F1-26"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -863,12 +655,8 @@
       "bloque": "F1-G Cierre",
       "titulo": "Operaciones y publicación",
       "objetivo": "docs/OPERACIONES.md (sustitución, incidencia, SOS, conciliación, liquidación) y borrador de la guía de publicación en Apklis, Google Play y App Store.",
-      "aceptacion": [
-        "Procedimientos revisados contra el código"
-      ],
-      "depende": [
-        "F1-34"
-      ],
+      "aceptacion": ["Procedimientos revisados contra el código"],
+      "depende": ["F1-34"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -879,15 +667,8 @@
       "bloque": "F1-G Cierre",
       "titulo": "Aceptación de la fase 1",
       "objetivo": "Pruebas de los criterios de la fase 1 e informe docs/ACEPTACION-FASE1.md con el resultado de cada uno y lo que falta para el piloto con usuarios reales.",
-      "aceptacion": [
-        "Informe completo con evidencias"
-      ],
-      "depende": [
-        "F1-39",
-        "F1-42",
-        "F1-43",
-        "F1-44"
-      ],
+      "aceptacion": ["Informe completo con evidencias"],
+      "depende": ["F1-39", "F1-42", "F1-43", "F1-44"],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
