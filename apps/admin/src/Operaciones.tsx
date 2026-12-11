@@ -185,7 +185,15 @@ const ESTADOS_FILTRO = [
   'cancelada_plataforma',
 ];
 
-export function VistaCola({ filas, idioma }: { filas: FilaCola[]; idioma: Idioma }) {
+export function VistaCola({
+  filas,
+  idioma,
+  alVerAsignacion,
+}: {
+  filas: FilaCola[];
+  idioma: Idioma;
+  alVerAsignacion?: (solicitudId: string) => void;
+}) {
   if (!filas.length) return <p className="vacio">{t(idioma, 'panel.colaVacia')}</p>;
   return (
     <div className="tabla-envoltura">
@@ -199,6 +207,7 @@ export function VistaCola({ filas, idioma }: { filas: FilaCola[]; idioma: Idioma
             <th scope="col">{t(idioma, 'panel.filtrarEstado')}</th>
             <th scope="col">{t(idioma, 'panel.precio')}</th>
             <th scope="col">{t(idioma, 'panel.telefono')}</th>
+            {alVerAsignacion && <th scope="col">{t(idioma, 'panel.asignacion')}</th>}
           </tr>
         </thead>
         <tbody>
@@ -223,6 +232,13 @@ export function VistaCola({ filas, idioma }: { filas: FilaCola[]; idioma: Idioma
                 {usd(s.precioCentavos)} · {s.formaPago}
               </td>
               <td>{s.telefonoCliente && <a href={`tel:${s.telefonoCliente}`}>{s.telefonoCliente}</a>}</td>
+              {alVerAsignacion && (
+                <td>
+                  <Boton variante="texto" onClick={() => alVerAsignacion(s.id)}>
+                    {t(idioma, 'panel.verAsignacion')}
+                  </Boton>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -231,7 +247,15 @@ export function VistaCola({ filas, idioma }: { filas: FilaCola[]; idioma: Idioma
   );
 }
 
-export function Cola({ api, idioma }: { api: Api; idioma: Idioma }) {
+export function Cola({
+  api,
+  idioma,
+  alVerAsignacion,
+}: {
+  api: Api;
+  idioma: Idioma;
+  alVerAsignacion?: (solicitudId: string) => void;
+}) {
   const [estado, setEstado] = useState('');
   const [filas, setFilas] = useState<FilaCola[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -256,7 +280,7 @@ export function Cola({ api, idioma }: { api: Api; idioma: Idioma }) {
       />
       {error && <Aviso tipo="peligro">{t(idioma, 'panel.errorApi', { codigo: error })}</Aviso>}
       {!filas && !error && <p role="status">{t(idioma, 'comun.cargando')}</p>}
-      {filas && <VistaCola filas={filas} idioma={idioma} />}
+      {filas && <VistaCola filas={filas} idioma={idioma} alVerAsignacion={alVerAsignacion} />}
     </section>
   );
 }

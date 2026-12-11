@@ -523,10 +523,10 @@
       "objetivo": "Explicación de cada asignación, asignación manual con motivo obligatorio y auditado, verificación de prestadores, catálogo, configuración y tasa de cambio.",
       "aceptacion": ["Asignación manual sin motivo imposible"],
       "depende": ["F1-32", "F1-09"],
-      "estado": "pendiente",
-      "intentos": 0,
+      "estado": "en_curso",
+      "intentos": 1,
       "nota": "",
-      "actualizado": null
+      "actualizado": "2026-12-11T06:37:45.818Z"
     },
     {
       "id": "F1-34",

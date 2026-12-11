@@ -169,6 +169,8 @@ describe.skipIf(!url)('oferta secuencial, explicación y concurrencia (con Postg
       [0, true],
     ]);
     expect(orden[1]!.prestadorId).toBe(id.asignada);
+    // El panel recibe los nombres de todas las personas evaluadas, no solo sus ids.
+    for (const c of orden) expect(exp[0].nombres[c.prestadorId]).toBeTypeOf('string');
     id.t2 = turnoId;
   });
 
@@ -188,6 +190,19 @@ describe.skipIf(!url)('oferta secuencial, explicación y concurrencia (con Postg
     }
     const turno = (await pool.query('SELECT escalado_en, motivo_escalado FROM turno WHERE id = $1', [id.t2])).rows[0];
     expect(turno.escalado_en).not.toBeNull();
+    // Criterio de F1-33: sin motivo (ausente, vacío, espacios o demasiado corto) es imposible asignar a mano.
+    for (const cuerpo of [
+      { prestadorId: id.odalys },
+      { prestadorId: id.odalys, motivo: '' },
+      { prestadorId: id.odalys, motivo: '      ' },
+      { prestadorId: id.odalys, motivo: 'ok' },
+    ]) {
+      const sin = await pedir('POST', `/turnos/${id.t2}/asignar`, 'coord', cuerpo);
+      expect(sin.statusCode).toBe(400);
+    }
+    const tras = (await pool.query('SELECT prestador_id FROM turno WHERE id = $1', [id.t2])).rows[0];
+    expect(tras.prestador_id).toBeNull();
+    expect((await pool.query(`SELECT 1 FROM auditoria WHERE accion = 'asignacion_manual'`)).rows).toHaveLength(0);
     const r = await pedir('POST', `/turnos/${id.t2}/asignar`, 'coord', {
       prestadorId: id.odalys,
       motivo: 'Conoce a la paciente; aceptó por teléfono',

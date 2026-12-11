@@ -148,3 +148,107 @@ export function cuerpoAlta(f: FormularioAlta): { cuerpo: object } | { faltan: Er
 
 /** Precio en dólares con dos decimales a partir de centavos. */
 export const usd = (centavos: number) => `${(centavos / 100).toFixed(2)} USD`;
+
+/* ── Panel 2 (F1-33): asignación y configuración ─────────────────────────────────────────── */
+
+/** Quién ve la explicación de la asignación (la API exige lo mismo). */
+export const puedeVerAsignacion = (roles: readonly string[]) =>
+  roles.includes('coordinador') || roles.includes('administrador');
+
+/** Solo la coordinación asigna a mano (la API lo vuelve a comprobar). */
+export const puedeAsignarAMano = (roles: readonly string[]) => roles.includes('coordinador');
+
+/** Quién ve la configuración; solo la administración la cambia. */
+export const puedeVerConfiguracion = (roles: readonly string[]) =>
+  ['administrador', 'coordinador', 'finanzas'].some((r) => roles.includes(r));
+export const puedeEditarConfiguracion = (roles: readonly string[]) => roles.includes('administrador');
+
+/** Mismo límite que la API: un motivo de al menos 5 caracteres sin contar espacios de los extremos. */
+export const MOTIVO_MINIMO = 5;
+export const motivoManualValido = (motivo: string) => {
+  const m = motivo.trim();
+  return m.length >= MOTIVO_MINIMO && m.length <= 500;
+};
+
+export interface CandidatoOrden {
+  prestadorId: string;
+  horasVentana: number;
+  indice: number;
+  nuevoConMediana: boolean;
+  turnoConsumido: boolean;
+  esFavorito: boolean;
+  distanciaKm: number | null;
+}
+
+export interface Evaluacion {
+  evaluadoEn: string;
+  modo: string;
+  semilla: string | number;
+  mediana: number | null;
+  orden: CandidatoOrden[];
+  descartes: Array<{ prestadorId: string; motivos: string[] }>;
+}
+
+export interface OfertaExplicada {
+  prestadorId: string;
+  orden: number;
+  enviadaEn: string;
+  venceEn: string;
+  respuesta: string | null;
+  motivo: string | null;
+}
+
+export interface TurnoExplicado {
+  turnoId: string;
+  inicio: string;
+  fin: string;
+  prestadorId: string | null;
+  manual: boolean;
+  escaladoEn: string | null;
+  motivoEscalado: string | null;
+  evaluaciones: Evaluacion[];
+  ofertas: OfertaExplicada[];
+  nombres: Record<string, string>;
+}
+
+/**
+ * A quién se puede elegir para asignar a mano: primero el orden de la última evaluación, luego quien recibió
+ * ofertas y al final los descartados (la coordinación puede saber algo que el motor no). La API comprueba
+ * que esté aprobado y sin turnos solapados.
+ */
+export function elegiblesAMano(turno: TurnoExplicado): Array<{ id: string; nombre: string }> {
+  const ultima = turno.evaluaciones.at(-1);
+  const ids = [
+    ...(ultima?.orden.map((c) => c.prestadorId) ?? []),
+    ...turno.ofertas.map((o) => o.prestadorId),
+    ...(ultima?.descartes.map((d) => d.prestadorId) ?? []),
+  ];
+  return [...new Set(ids)].map((id) => ({ id, nombre: turno.nombres[id] ?? id.slice(0, 8) }));
+}
+
+/** Cuerpo de la asignación manual, o lo que falta (el panel no deja enviar sin motivo). */
+export function cuerpoAsignacion(
+  prestadorId: string,
+  motivo: string,
+): { cuerpo: { prestadorId: string; motivo: string } } | { faltan: Array<'faltaPrestador' | 'faltaMotivoManual'> } {
+  const faltan: Array<'faltaPrestador' | 'faltaMotivoManual'> = [];
+  if (!prestadorId) faltan.push('faltaPrestador');
+  if (!motivoManualValido(motivo)) faltan.push('faltaMotivoManual');
+  return faltan.length ? { faltan } : { cuerpo: { prestadorId, motivo: motivo.trim() } };
+}
+
+/** Tasa escrita en el panel → valor para `moneda.tasa_cup`; vacío = sin tasa; inválida = undefined. */
+export function tasaDesdeTexto(texto: string): { cupPorUsd: number | null } | undefined {
+  const limpio = texto.trim().replace(',', '.');
+  if (!limpio) return { cupPorUsd: null };
+  if (!/^\d+(\.\d+)?$/.test(limpio)) return undefined;
+  const n = Number(limpio);
+  return n > 0 ? { cupPorUsd: n } : undefined;
+}
+
+/** Claves de configuración que el panel muestra como interruptor. */
+export const esFlag = (clave: string) => clave.startsWith('flag.');
+
+/** Un identificador de solicitud (uuid) pegado del historial o de la cola. */
+export const esUuid = (texto: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(texto.trim());

@@ -142,3 +142,56 @@ dd {
 .clave {
   overflow-wrap: anywhere;
 }
+/* Panel 2 (F1-33): explicación de la asignación y configuración. */
+.lista-explicacion {
+  padding-left: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.lista-explicacion li + li {
+  margin-top: var(--e24-espacio1, 0.25rem);
+}
+.lista-flags {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--e24-espacio3);
+}
+.fila-flag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e24-espacio2);
+  align-items: center;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.campo-json {
+  display: grid;
+  gap: var(--e24-espacio1, 0.25rem);
+}
+.campo-json textarea {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, monospace;
+  font-size: 0.95rem;
+  padding: var(--e24-espacio2);
+  border: 1px solid var(--e24-borde, #767676);
+  border-radius: 6px;
+}
+.campo-json textarea:focus-visible {
+  outline: 3px solid var(--e24-foco, #1a5fb4);
+  outline-offset: 2px;
+}
+/* Un nombre largo en un <select> no debe ensanchar la página a 360 px con letra al 200 %. */
+.formulario > * {
+  min-width: 0;
+}
+.formulario select,
+.formulario input {
+  max-width: 100%;
+  min-width: 0;
+}
+.e24-tarjeta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -1,26 +1,40 @@
 import type { Idioma } from '@e24/config';
-import { idiomaPreferido, t } from '@e24/textos';
+import { type ClaveTexto, idiomaPreferido, t } from '@e24/textos';
 import { Boton } from '@e24/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { Acceso } from './Acceso';
 import { Api } from './api';
-import { puedeDarDeAlta, puedeVerPanel } from './logica';
+import {
+  puedeAsignarAMano,
+  puedeDarDeAlta,
+  puedeEditarConfiguracion,
+  puedeVerAsignacion,
+  puedeVerConfiguracion,
+  puedeVerPanel,
+} from './logica';
 import { AltaTelefono, Cola, Monitor } from './Operaciones';
+import { Asignacion, Configuracion } from './Panel2';
 
 type Yo = { usuarioId: string; roles: string[]; mfa: boolean };
-type Vista = 'monitor' | 'cola' | 'alta';
+type Vista = 'monitor' | 'cola' | 'alta' | 'asignacion' | 'configuracion';
 
 const idiomaNavegador = idiomaPreferido(typeof navigator === 'undefined' ? undefined : navigator.languages);
 
 /** Pestañas del panel según el rol (la API vuelve a comprobarlo en cada llamada). */
 export function vistasPara(roles: readonly string[]): Vista[] {
-  return puedeDarDeAlta(roles) ? ['monitor', 'cola', 'alta'] : ['monitor', 'cola'];
+  const vistas: Vista[] = ['monitor', 'cola'];
+  if (puedeDarDeAlta(roles)) vistas.push('alta');
+  if (puedeVerAsignacion(roles)) vistas.push('asignacion');
+  if (puedeVerConfiguracion(roles)) vistas.push('configuracion');
+  return vistas;
 }
 
-const TITULO: Record<Vista, 'panel.monitor' | 'panel.cola' | 'panel.altaTelefono'> = {
+const TITULO: Record<Vista, ClaveTexto> = {
   monitor: 'panel.monitor',
   cola: 'panel.cola',
   alta: 'panel.altaTelefono',
+  asignacion: 'panel.asignacion',
+  configuracion: 'panel.configuracion',
 };
 
 /** Panel de operaciones: solo personal con doble factor (F1-32). */
@@ -29,6 +43,7 @@ export function Panel({ api: apiInicial, idioma = idiomaNavegador }: { api?: Api
   const [yo, setYo] = useState<Yo | null>(null);
   const [comprobando, setComprobando] = useState(api.conSesion);
   const [vista, setVista] = useState<Vista>('monitor');
+  const [solicitudElegida, setSolicitudElegida] = useState('');
 
   const comprobar = () => {
     if (!api.conSesion) {
@@ -79,8 +94,33 @@ export function Panel({ api: apiInicial, idioma = idiomaNavegador }: { api?: Api
             ))}
           </nav>
           {vista === 'monitor' && <Monitor api={api} idioma={idioma} />}
-          {vista === 'cola' && <Cola api={api} idioma={idioma} />}
+          {vista === 'cola' && (
+            <Cola
+              api={api}
+              idioma={idioma}
+              alVerAsignacion={
+                puedeVerAsignacion(yo.roles)
+                  ? (id) => {
+                      setSolicitudElegida(id);
+                      setVista('asignacion');
+                    }
+                  : undefined
+              }
+            />
+          )}
           {vista === 'alta' && puedeDarDeAlta(yo.roles) && <AltaTelefono api={api} idioma={idioma} />}
+          {vista === 'asignacion' && puedeVerAsignacion(yo.roles) && (
+            <Asignacion
+              key={solicitudElegida}
+              api={api}
+              idioma={idioma}
+              puedeAsignar={puedeAsignarAMano(yo.roles)}
+              solicitudInicial={solicitudElegida}
+            />
+          )}
+          {vista === 'configuracion' && puedeVerConfiguracion(yo.roles) && (
+            <Configuracion api={api} idioma={idioma} editable={puedeEditarConfiguracion(yo.roles)} />
+          )}
         </>
       )}
     </main>

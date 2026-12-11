@@ -396,7 +396,26 @@ export class AsignacionServicio {
       [solicitudId],
     );
     if (!rows.length) throw new NotFoundException({ error: 'solicitud_no_encontrada' });
-    return rows;
+    // Nombres de todas las personas que aparecen (orden, descartes, ofertas, asignada) para que el panel no muestre ids.
+    const ids = new Set<string>();
+    for (const t of rows as Array<{
+      prestadorId: string | null;
+      evaluaciones: Array<{ orden: Array<{ prestadorId: string }>; descartes: Array<{ prestadorId: string }> }>;
+      ofertas: Array<{ prestadorId: string }>;
+    }>) {
+      if (t.prestadorId) ids.add(t.prestadorId);
+      for (const e of t.evaluaciones) for (const x of [...e.orden, ...e.descartes]) ids.add(x.prestadorId);
+      for (const o of t.ofertas) ids.add(o.prestadorId);
+    }
+    const nombres: Record<string, string> = {};
+    if (ids.size) {
+      const r = await this.pool.query<{ id: string; nombre: string }>(
+        'SELECT usuario_id AS id, nombre FROM prestador WHERE usuario_id = ANY($1::uuid[])',
+        [[...ids]],
+      );
+      for (const p of r.rows) nombres[p.id] = p.nombre;
+    }
+    return rows.map((t) => ({ ...t, nombres }));
   }
 
   async vencerOfertas(ahora = Date.now()): Promise<number> {
