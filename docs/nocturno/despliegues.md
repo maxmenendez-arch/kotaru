@@ -5,3 +5,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | Fecha (La Habana) | Versión               | Commit  | Trabajo  | Sana |
 | ----------------- | --------------------- | ------- | -------- | ---- |
 | 2026-12-10 19:37  | 20261210-2157-99436a8 | 99436a8 | Arranque | sí   |
+| 2026-12-10 21:36 | 20261211-0130-bb8d511 | bb8d511 | F1-02, F1-04, F1-05, F1-06, F1-07, F0-02, F0-04 (sesión de la tarde) | sí |
