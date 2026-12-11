@@ -164,3 +164,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Pruebas: 10 nuevas (incluye «la redirección sola no paga» y «repetir una notificación no duplica el cobro»).
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: D-29.
+
+## 2026-12-10 23:48 (La Habana) · F1-19 · hecho (sesión de la tarde)
+
+- Qué se hizo: libro contable de doble entrada con saldos del prestador (disponible, retenido 48 h, deuda) y liquidación con compensación de la deuda de efectivo; los cobros con tarjeta ya se asientan.
+- Pruebas: 4 nuevas, incluida una de propiedad que compara con un modelo tras cada operación; liquidaciones simultáneas pagan una vez.
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: D-30.

@@ -10,6 +10,7 @@ import {
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { AsignacionServicio } from '../asignacion/asignacion.servicio';
+import { ContabilidadServicio } from '../contabilidad/contabilidad.servicio';
 import type { Entorno } from '../config/entorno';
 import { ENTORNO, PG_POOL } from '../db/tokens';
 import type { Identidad } from '../identidad/tokens';
@@ -50,6 +51,7 @@ export class PagosServicio {
     @Inject(PROVEEDOR_PAGO) private readonly proveedor: ProveedorPago,
     private readonly solicitudes: SolicitudesServicio,
     private readonly asignacion: AsignacionServicio,
+    private readonly contabilidad: ContabilidadServicio,
   ) {}
 
   private get urlPublica() {
@@ -197,6 +199,9 @@ export class PagosServicio {
         ])
       ).rows[0];
       resultado = await this.aplicarEn(c, pago, n);
+      // El dinero entró en la pasarela (también en un cobro duplicado, que se debe al cliente).
+      if (resultado === 'cobrado' || resultado === 'duplicado')
+        await this.contabilidad.cobro({ pagoId: pago!.id, importe: pago!.importe_centavos }, c);
       if (resultado === 'cobrado') solicitudBuscando = await this.avanzarSolicitud(c, pago!.solicitud_id);
       await c.query('COMMIT');
     } catch (error) {

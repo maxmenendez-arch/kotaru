@@ -352,10 +352,10 @@
       "objetivo": "Cuentas y movimiento_contable con asientos que suman cero; cobro, comisión, ganancia, propina (íntegra al prestador), reembolso, ajuste, deuda de efectivo y liquidación; saldos del prestador: disponible, retenido 48 h y deuda.",
       "aceptacion": ["Prueba de propiedad: todo asiento cuadra", "Saldos coherentes tras cada operación"],
       "depende": ["F1-17"],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "Libro contable de doble entrada (migración 0015): cuentas, asientos con clave de idempotencia, movimientos con signo; la base exige que cada asiento cuadre (disparador diferido) y prohíbe modificar o borrar. Operaciones: cobro, ganancia con comisión (retenida 48 h), propina íntegra, reembolso, deuda de efectivo, ajuste con motivo y liquidación (disponible menos deuda; bloqueo por prestador). Saldos del prestador: por pagar, retenido, disponible, deuda, liquidable. El cobro con tarjeta se asienta al confirmarse. Prueba de propiedad (fast-check, 30 secuencias de hasta 25 operaciones) contra un modelo independiente tras cada operación. D-30.",
+      "actualizado": "2026-12-11T03:48:08.283Z"
     },
     {
       "id": "F1-20",

@@ -154,6 +154,13 @@ describe.skipIf(!url)('pagos con tarjeta (con Postgres)', () => {
     });
     expect(tercera.json()).toMatchObject({ resultado: 'sin_cambios' });
     expect((await pool.query(`SELECT count(*)::int AS n FROM pago WHERE estado = 'cobrado'`)).rows[0].n).toBe(1);
+    // En el libro: un solo asiento de cobro, que cuadra.
+    const asientos = await pool.query(`SELECT count(*)::int AS n FROM asiento WHERE tipo = 'cobro'`);
+    expect(asientos.rows[0].n).toBe(1);
+    const pasarelaSaldo = await pool.query(
+      `SELECT sum(importe_centavos)::int AS s FROM movimiento_contable WHERE cuenta_id = 'pasarela'`,
+    );
+    expect(pasarelaSaldo.rows[0].s).toBe(r.cuerpo.importeCentavos);
     expect(await estadoSolicitud(id.s1!)).toBe('buscando');
     const transiciones = await pool.query(
       `SELECT count(*)::int AS n FROM transicion_solicitud WHERE solicitud_id = $1 AND a = 'buscando'`,

@@ -33,6 +33,7 @@ import {
 import { DisponibilidadServicio } from './prestadores/disponibilidad.servicio';
 import { PrestadoresServicio } from './prestadores/prestadores.servicio';
 import { SaludController } from './salud/salud.controller';
+import { ContabilidadServicio } from './contabilidad/contabilidad.servicio';
 import { PagosController } from './pagos/pagos.controller';
 import { PagosServicio } from './pagos/pagos.servicio';
 import { PROVEEDOR_PAGO } from './pagos/proveedor';
@@ -111,6 +112,7 @@ export class AppModule {
       AsignacionServicio,
       DiagnosticoServicio,
       PagosServicio,
+      ContabilidadServicio,
     ];
     return {
       module: AppModule,

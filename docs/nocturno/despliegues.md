@@ -9,3 +9,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-10 22:55  | 20261211-0136-8935085 | 8935085 | F1-03 (sesión de la tarde)                                                    | sí   |
 | 2026-12-10 23:08  | 20261211-0305-cc3c4aa | cc3c4aa | F1-09, F1-10, F1-11 (sesión de la tarde; 671a9bf y cc3c4aa publicados juntos) | sí   |
 | 2026-12-10 23:24  | 20261211-0320-9ce8926 | 9ce8926 | F1-15, F0-03 (sesión de la tarde; incluye d9e778c)                            | sí   |
+| 2026-12-10 23:44  | 20261211-0339-8072d40 | 8072d40 | F1-16, F0-05, F0-06, F1-03b (sesión de la tarde; migraciones 0012-0013)       | sí   |
