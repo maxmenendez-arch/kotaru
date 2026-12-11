@@ -203,6 +203,9 @@ importers:
       '@e24/esquemas':
         specifier: workspace:*
         version: link:../../packages/esquemas
+      '@e24/precios':
+        specifier: workspace:*
+        version: link:../../packages/precios
       '@e24/textos':
         specifier: workspace:*
         version: link:../../packages/textos

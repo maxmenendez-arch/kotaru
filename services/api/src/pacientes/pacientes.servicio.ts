@@ -186,9 +186,15 @@ export class PacientesServicio {
     }
   }
 
-  /** Relación prestador-paciente: llega con los turnos (F1-11). Hasta entonces nadie la tiene. */
-  protected async prestadorTieneTurnoActivo(_prestadorId: string, _pacienteId: string): Promise<boolean> {
-    return false;
+  /** Relación prestador-paciente: un turno asignado, confirmado o en curso que aún no terminó. */
+  protected async prestadorTieneTurnoActivo(prestadorId: string, pacienteId: string): Promise<boolean> {
+    const { rows } = await this.pool.query(
+      `SELECT 1 FROM turno t JOIN solicitud s ON s.id = t.solicitud_id
+        WHERE t.prestador_id = $1 AND s.paciente_id = $2 AND t.estado IN ('asignado', 'confirmado', 'en_curso') AND t.fin > now()
+        LIMIT 1`,
+      [prestadorId, pacienteId],
+    );
+    return rows.length > 0;
   }
 
   private cifrarSensibles(id: string, d: DatosPaciente): [string, string | null] {

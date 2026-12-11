@@ -107,3 +107,11 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Pruebas: motor 51, API 80 en verde.
 - Desplegado: ver despliegues.md.
 - Decisiones nuevas: ninguna.
+
+## 2026-12-10 23:04 (La Habana) · F1-11 · hecho (sesión de la tarde)
+
+- Qué se hizo: solicitudes y turnos con máquina de estados explícita y registro de cada transición (migración 0010); precio cerrado al crear y cotización sin sesión; urgencia automática; reglas de efectivo que explican por qué no; cancelación con la política y compensación al prestador; transiciones manuales de la coordinación con motivo; acceso del prestador a la ficha de salud solo con turno activo.
+- Pruebas: API 94 en verde.
+- Desplegado: ver despliegues.md.
+- Decisiones nuevas: D-25.
+- Siguiente: F1-15 (oferta secuencial con el motor y concurrencia) y F1-17 (pagos).

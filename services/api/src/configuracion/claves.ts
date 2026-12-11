@@ -1,4 +1,5 @@
 import { reglasPorDefecto } from '@e24/config';
+import { reglasPrecioIniciales } from '@e24/precios';
 import { z } from 'zod';
 
 /**
@@ -57,6 +58,23 @@ export const ESQUEMAS = {
     .refine((t) => t.every((x, i) => i === 0 || (x.masDeHoras < t[i - 1]!.masDeHoras && x.cargo >= t[i - 1]!.cargo)), {
       message: 'Los tramos van de más a menos antelación con cargo creciente',
     }),
+  /** Tarifas y recargos (D-21: marcadores hasta que Max fije los precios). */
+  precios: z.object({
+    tarifas: z.record(
+      z.string().regex(/^[a-z][a-z0-9_]{2,59}$/),
+      z.object({ usdHoraDia: positivo, usdHoraNoche: positivo, horasMinimas: z.number().min(0).max(24) }),
+    ),
+    nocheDesde: z.number().int().min(0).max(23),
+    nocheHasta: z.number().int().min(0).max(23),
+    recargoUrgente: fraccion,
+    recargoFestivo: fraccion,
+    festivos: z.array(z.iso.date()),
+    descuentoPlan: z.object({ plan_7: fraccion, plan_15: fraccion, plan_30: fraccion }),
+    descuentoMembresia: fraccion,
+    fraccionCompensacionPrestador: fraccion,
+    /** Con menos de estas horas de antelación el servicio es urgente (lleva recargo). */
+    horasParaUrgente: z.number().min(0).max(72),
+  }),
   /** La tasa la fija el administrador; nunca se toma de fuentes informales (D-09). Null = no se muestra el CUP. */
   'moneda.tasa_cup': z.object({ cupPorUsd: positivo.nullable() }),
   'flag.efectivo': z.boolean(),
@@ -73,6 +91,7 @@ export const VALORES_INICIALES: { [K in ClaveConfiguracion]: ValorConfiguracion<
   asignacion: { ...reglasPorDefecto.asignacion, maxHorasSemana: 60, cicloHoras: 24 },
   operacion: { ...reglasPorDefecto.operacion, recordatoriosHoras: [...reglasPorDefecto.operacion.recordatoriosHoras] },
   cancelacion: reglasPorDefecto.cancelacion.map((t) => ({ ...t })),
+  precios: { ...reglasPrecioIniciales(), fraccionCompensacionPrestador: 0.5, horasParaUrgente: 6 },
   'moneda.tasa_cup': { cupPorUsd: null },
   'flag.efectivo': true,
   'flag.idioma_en': true,

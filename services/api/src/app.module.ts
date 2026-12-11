@@ -30,6 +30,8 @@ import {
 import { DisponibilidadServicio } from './prestadores/disponibilidad.servicio';
 import { PrestadoresServicio } from './prestadores/prestadores.servicio';
 import { SaludController } from './salud/salud.controller';
+import { SolicitudesController } from './solicitudes/solicitudes.controller';
+import { SolicitudesServicio } from './solicitudes/solicitudes.servicio';
 
 export interface OpcionesModulo {
   notificador?: Notificador;
@@ -87,6 +89,7 @@ export class AppModule {
       PacientesServicio,
       PrestadoresServicio,
       DisponibilidadServicio,
+      SolicitudesServicio,
     ];
     return {
       module: AppModule,
@@ -101,6 +104,7 @@ export class AppModule {
         PrestadoresController,
         VerificacionController,
         DocumentosController,
+        SolicitudesController,
         ...(opciones.controladoresExtra ?? []),
       ],
       providers: [...proveedores, ...servicios, { provide: APP_GUARD, useClass: GuardiaAcceso }],
