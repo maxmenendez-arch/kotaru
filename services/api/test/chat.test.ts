@@ -283,7 +283,8 @@ describe.skipIf(!url)('chat por turno (con Postgres)', () => {
     expect((await pedir('GET', `/turnos/${turnoId}/chat`, 'otro')).statusCode).toBe(403);
     expect((await pedir('GET', `/turnos/${turnoId}/chat`)).statusCode).toBe(401);
     expect((await pedir('POST', `/turnos/${turnoId}/chat`, 'ana', { texto: '  ' })).statusCode).toBe(400);
-    expect((await pedir('GET', '/turnos/no-es-uuid/chat', 'ana')).statusCode).toBe(404);
+    // Un identificador mal formado no puede existir: 400 sin repetir el valor (D-72).
+    expect((await pedir('GET', '/turnos/no-es-uuid/chat', 'ana')).statusCode).toBe(400);
     const c = await pedir('POST', `/turnos/${turnoId}/chat`, 'coord', { texto: 'Coordinación: todo listo.' });
     expect(c.json().autorRol).toBe('coordinacion');
 

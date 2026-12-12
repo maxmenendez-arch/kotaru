@@ -2,10 +2,11 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type DynamicModule, Global, Module, type Provider, type Type } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import { type ConfigLimites, GuardiaLimites, POLITICAS, POLITICAS_LIMITE } from './comun/limites';
+import { FiltroErroresDeEntrada, TuberiaIdentificadores } from './comun/entradas';
 import { Almacen, Enlaces } from './archivos/almacen';
 import { AuditoriaController } from './auditoria/auditoria.controller';
 import { AuditoriaServicio } from './auditoria/auditoria.servicio';
@@ -210,6 +211,9 @@ export class AppModule {
         // En este orden: primero quién llama, después cuánto llama.
         { provide: APP_GUARD, useClass: GuardiaAcceso },
         { provide: APP_GUARD, useClass: GuardiaLimites },
+        // Entradas mal formadas: 400 y no 500 (F1-38).
+        { provide: APP_PIPE, useClass: TuberiaIdentificadores },
+        { provide: APP_FILTER, useClass: FiltroErroresDeEntrada },
       ],
       exports: [...proveedores.map((p) => (p as { provide: symbol }).provide), ...servicios],
     };

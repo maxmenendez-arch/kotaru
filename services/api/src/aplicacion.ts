@@ -7,6 +7,7 @@ import type { Pool } from 'pg';
 import { marca } from '@e24/config';
 import { AppModule, type OpcionesModulo } from './app.module';
 import { TAMANO_MAXIMO } from './archivos/almacen';
+import { ponerCabeceras } from './comun/entradas';
 import type { Entorno } from './config/entorno';
 
 /** Redes privadas en las que confiamos como proxy (Caddy de vigía → Caddy de enfermera24 → API). */
@@ -34,6 +35,14 @@ export async function crearAplicacion(
       { parseAs: 'buffer', bodyLimit: TAMANO_MAXIMO },
       (_peticion: unknown, cuerpo: Buffer, listo: (e: Error | null, c?: Buffer) => void) => listo(null, cuerpo),
     );
+  // Cabeceras de seguridad en todas las respuestas, también las de error (F1-38): sin caché de datos personales.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook('onSend', async (_peticion: unknown, respuesta: Parameters<typeof ponerCabeceras>[0], cuerpo: unknown) => {
+      ponerCabeceras(respuesta);
+      return cuerpo;
+    });
   app.setGlobalPrefix(PREFIJO_API);
   app.enableShutdownHooks();
 

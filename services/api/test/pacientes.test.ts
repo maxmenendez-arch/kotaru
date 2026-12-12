@@ -97,7 +97,8 @@ describe.skipIf(!url)('pacientes, datos de salud cifrados y familia (con Postgre
     });
     expect((await pedir('GET', `/pacientes/${pacienteId}`, 'enfermera')).statusCode).toBe(404);
     expect((await pedir('PUT', `/pacientes/${pacienteId}`, 'otro', abuela)).statusCode).toBe(404);
-    expect((await pedir('GET', '/pacientes/no-es-uuid', 'ana')).statusCode).toBe(404);
+    // Un identificador mal formado no puede existir: 400 sin repetir el valor (D-72).
+    expect((await pedir('GET', '/pacientes/no-es-uuid', 'ana')).statusCode).toBe(400);
   });
 
   it('la coordinación la ve por necesidad operativa, también auditado', async () => {
