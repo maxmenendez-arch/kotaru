@@ -60,4 +60,26 @@ describe('cliente de la API del prestador', () => {
       { tipo: 'application/json', cuerpo: '{"a":1}' },
     ]);
   });
+
+  it('descargar devuelve los bytes del PDF, renueva una vez con 401 y da el error de la API (D-70)', async () => {
+    const almacen = almacenEnMemoria();
+    await almacen.escribir(CLAVE_RENOVACION, 'r1');
+    const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
+    let accesos = 0;
+    const api = new Api(almacen, '', async (url, init) => {
+      if (String(url).endsWith('/auth/renovar')) return respuesta(200, { acceso: `a${++accesos}`, renovacion: 'r2' });
+      const auth = (init?.headers as Record<string, string>).authorization;
+      if (String(url).includes('/otra/')) return respuesta(403, { error: 'prohibido' });
+      if (auth === 'Bearer a1') return respuesta(401, { error: 'token_vencido' });
+      return new Response(pdf, { status: 200, headers: { 'content-type': 'application/pdf' } });
+    });
+    await api.cargar();
+    const bytes = new Uint8Array(await api.descargar('/liquidaciones/l1/comprobante?idioma=es'));
+    expect([...bytes]).toEqual([...pdf]);
+    expect(accesos).toBe(2);
+    await expect(api.descargar('/liquidaciones/otra/comprobante')).rejects.toMatchObject({
+      estado: 403,
+      codigo: 'prohibido',
+    });
+  });
 });

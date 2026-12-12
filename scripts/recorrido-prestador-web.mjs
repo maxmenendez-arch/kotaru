@@ -10,6 +10,8 @@
 // quitarlo, guardar la semana entera (PUT), un día suelto mal escrito que no se envía, uno bueno (POST) y quitar otro (DELETE).
 // «Documentos»: avisos de vencidos, por vencer y reverificación; el más urgente primero, el rechazado con su nota y sin el borrado;
 // subir un documento: sin archivo o con fecha pasada no se envía; con todo bien, un POST binario con su tipo y queda «En revisión».
+// «Ganancias»: saldo, deuda de efectivo, ingresos del mes, liquidaciones con su comprobante en PDF (descarga con el nombre del panel),
+// horas frente a la media; el mes anterior sin media ni pagos; no se puede pasar del mes actual de La Habana.
 /* global document */
 // Playwright no es dependencia del repo: viene instalado en el entorno de las pasadas.
 import { createRequire } from 'node:module';
@@ -114,6 +116,47 @@ for (const zoom of [1, 2]) {
     ],
   };
   const subidas = [];
+  const mesActual = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Havana', year: 'numeric', month: '2-digit' })
+    .format(new Date())
+    .slice(0, 7);
+  const [ay, am] = mesActual.split('-').map(Number);
+  const mesPrevio = am === 1 ? `${ay - 1}-12` : `${ay}-${String(am - 1).padStart(2, '0')}`;
+  const pedidosGanancias = [];
+  const comprobantes = [];
+  const PDF = Buffer.from('%PDF-1.4\n% comprobante sintético\n%%EOF\n');
+  const ganancias = (mes) =>
+    mes === mesActual
+      ? {
+          mes,
+          saldo: { porPagar: 12550, retenido: 2000, disponible: 10550, deuda: 1500, liquidable: 9050 },
+          ingresos: { servicios: 18000, propinas: 1250, cancelaciones: 500, total: 19750 },
+          pagado: 13000,
+          liquidaciones: [
+            {
+              asientoId: 'aaaa1111-0000-4000-8000-000000000001',
+              semana: `${mes}-01`,
+              fecha: `${mes}-02T15:00:00.000Z`,
+              pagado: 4000,
+              compensado: 0,
+            },
+            {
+              asientoId: 'bbbb2222-0000-4000-8000-000000000002',
+              semana: `${mes}-08`,
+              fecha: `${mes}-09T15:00:00.000Z`,
+              pagado: 9000,
+              compensado: 1500,
+            },
+          ],
+          horas: { minutos: 690, turnos: 3, mediaRedMinutos: 530 },
+        }
+      : {
+          mes,
+          saldo: { porPagar: 12550, retenido: 2000, disponible: 10550, deuda: 1500, liquidable: 9050 },
+          ingresos: { servicios: 0, propinas: 0, cancelaciones: 0, total: 0 },
+          pagado: 0,
+          liquidaciones: [],
+          horas: { minutos: 240, turnos: 1, mediaRedMinutos: null },
+        };
   await pag.route('**/api/v1/**', async (ruta) => {
     const req = ruta.request();
     const camino = new URL(req.url()).pathname.replace(/^.*\/api\/v1/, '');
@@ -135,6 +178,24 @@ for (const zoom of [1, 2]) {
       });
     if (sinRed && req.method() !== 'GET') return ruta.abort('internetdisconnected');
     if (camino === '/prestadores/yo' && req.method() === 'GET') return json(200, perfil);
+    if (camino === '/prestadores/yo/ganancias' && req.method() === 'GET') {
+      const mes = new URL(req.url()).searchParams.get('mes');
+      pedidosGanancias.push(mes);
+      return json(200, ganancias(mes));
+    }
+    if (/^\/liquidaciones\/[^/]+\/comprobante$/.test(camino) && req.method() === 'GET') {
+      comprobantes.push({
+        camino,
+        idioma: new URL(req.url()).searchParams.get('idioma'),
+        auth: req.headers().authorization ?? null,
+      });
+      return ruta.fulfill({
+        status: 200,
+        contentType: 'application/pdf',
+        headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+        body: PDF,
+      });
+    }
     if (camino === '/prestadores/yo/documentos' && req.method() === 'POST') {
       const q = new URL(req.url()).searchParams;
       const cuerpo = req.postDataBuffer() ?? Buffer.alloc(0);
@@ -514,6 +575,88 @@ for (const zoom of [1, 2]) {
   await pag.screenshot({ path: `${SAL}/prestador-documentos-${zoom}.png`, fullPage: true });
   const dDocs = await desborda();
   comprobar(dDocs.length === 0, `zoom ${zoom}: documentos sin desbordes ${dDocs.join(' | ')}`);
+  // F1-37: «Ganancias».
+  const MESES = [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'septiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
+  ];
+  const nombreMes = (mes) => `${MESES[Number(mes.slice(5)) - 1]} de ${mes.slice(0, 4)}`;
+  await pag.getByRole('button', { name: 'Ganancias', exact: true }).click();
+  await pag.getByText('Mis ganancias').waitFor();
+  await pag.getByText(`Ingresos de ${nombreMes(mesActual)}`).waitFor();
+  comprobar(
+    pedidosGanancias[0] === mesActual &&
+      (await pag.getByText(nombreMes(mesActual), { exact: true }).count()) === 1 &&
+      (await pag.getByRole('button', { name: 'Mes siguiente' }).isDisabled()),
+    `zoom ${zoom}: abre en el mes actual de La Habana (${mesActual}) y no deja pasar al siguiente`,
+  );
+  comprobar(
+    (await pag.getByText('Por pagar: 125.50 USD').count()) === 1 &&
+      (await pag.getByText('Retenido 48 h tras cada servicio: 20.00 USD').count()) === 1 &&
+      (await pag.getByText('Disponible para la próxima liquidación: 105.50 USD').count()) === 1 &&
+      (await pag.getByText('Efectivo cobrado que debes a la plataforma: 15.00 USD').count()) === 1 &&
+      (await pag.getByText('Se te pagará en la próxima liquidación: 90.50 USD').count()) === 1,
+    `zoom ${zoom}: saldo con lo retenido, la deuda de efectivo y lo que se pagará`,
+  );
+  comprobar(
+    (await pag.getByText('Servicios (sin la comisión): 180.00 USD').count()) === 1 &&
+      (await pag.getByText('Propinas: 12.50 USD').count()) === 1 &&
+      (await pag.getByText('Compensaciones por cancelación: 5.00 USD').count()) === 1 &&
+      (await pag.getByText('Total: 197.50 USD').count()) === 1,
+    `zoom ${zoom}: ingresos del mes por tipo y total`,
+  );
+  const semanas = await pag.getByText(/^Semana del /).allTextContents();
+  comprobar(
+    JSON.stringify(semanas) === JSON.stringify([`Semana del ${mesActual}-08`, `Semana del ${mesActual}-01`]) &&
+      (await pag.getByText(`Pagado el ${mesActual}-09: 90.00 USD`).count()) === 1 &&
+      (await pag.getByText('Descontado por efectivo: 15.00 USD').count()) === 1,
+    `zoom ${zoom}: liquidaciones de la más reciente a la más antigua con lo pagado y lo descontado (${semanas.join(', ')})`,
+  );
+  comprobar(
+    (await pag.getByText('Trabajaste 11 h 30 min en 3 turnos.').count()) === 1 &&
+      (await pag.getByText('2 h 40 min más que la media de la red (8 h 50 min).').count()) === 1,
+    `zoom ${zoom}: horas del mes frente a la media de la red`,
+  );
+  const [descarga] = await Promise.all([
+    pag.waitForEvent('download'),
+    pag.getByRole('button', { name: 'Descargar el comprobante (PDF)' }).first().click(),
+  ]);
+  await pag.getByText('Comprobante listo: comprobante-bbbb2222.pdf').waitFor();
+  const bajado = await descarga.path().then((r) => import('node:fs').then((fs) => fs.readFileSync(r)));
+  comprobar(
+    descarga.suggestedFilename() === 'comprobante-bbbb2222.pdf' &&
+      bajado.equals(PDF) &&
+      comprobantes.length === 1 &&
+      comprobantes[0].camino === '/liquidaciones/bbbb2222-0000-4000-8000-000000000002/comprobante' &&
+      comprobantes[0].idioma === 'es' &&
+      /^Bearer /.test(comprobantes[0].auth ?? ''),
+    `zoom ${zoom}: el comprobante se descarga con sesión, en español y con el nombre del panel`,
+  );
+  await pag.screenshot({ path: `${SAL}/prestador-ganancias-${zoom}.png`, fullPage: true });
+  const dGan = await desborda();
+  comprobar(dGan.length === 0, `zoom ${zoom}: ganancias sin desbordes ${dGan.join(' | ')}`);
+  await pag.getByRole('button', { name: 'Mes anterior' }).click();
+  await pag.getByText(`Ingresos de ${nombreMes(mesPrevio)}`).waitFor();
+  comprobar(
+    pedidosGanancias.at(-1) === mesPrevio &&
+      (await pag.getByText('No hubo liquidaciones este mes.').count()) === 1 &&
+      (await pag.getByText('Aún no hay media de la red este mes.').count()) === 1 &&
+      (await pag.getByText('Trabajaste 4 h en 1 turnos.').count()) === 1 &&
+      !(await pag.getByRole('button', { name: 'Mes siguiente' }).isDisabled()),
+    `zoom ${zoom}: el mes anterior sin pagos ni media de la red, y se puede volver al actual`,
+  );
+  const dGan2 = await desborda();
+  comprobar(dGan2.length === 0, `zoom ${zoom}: mes anterior sin desbordes ${dGan2.join(' | ')}`);
   // Los envíos cortados a propósito (sin red) dejan su traza de red; cualquier otro error cuenta.
   const inesperados = errores.filter((x) => !/ERR_INTERNET_DISCONNECTED/.test(x));
   comprobar(

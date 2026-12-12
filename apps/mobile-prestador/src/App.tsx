@@ -48,6 +48,24 @@ import {
   type TipoDocumento,
 } from './documentos';
 import { abrirColaDelDispositivo } from './cola-dispositivo';
+import {
+  archivoComprobante,
+  compararConMedia,
+  fechaHabana,
+  hayAnterior,
+  haySiguiente,
+  liquidacionesEnOrden,
+  mesHabana,
+  moverMes,
+  nombreMes,
+  rutaComprobante,
+  rutaGanancias,
+  textoHoras,
+  usd,
+  type GananciasMes,
+  type LiquidacionPropia,
+} from './ganancias';
+import { guardarPdf } from './guardar-pdf';
 import { cuentaAtras, MOTIVOS_RECHAZO, ofertasVigentes, type MotivoRechazo, type Oferta } from './ofertas';
 import { almacenEnMemoria, almacenTolerante, type AlmacenSeguro } from './sesion';
 import { claveEstado, ColaSincronizacion, resumir, type Operacion, type TipoOperacion } from './sincronizacion';
@@ -71,7 +89,9 @@ export default function App() {
   const api = useMemo(() => new Api(almacenDelDispositivo(), BASE), []);
   const [idioma, setIdioma] = useState<Idioma>(() => idiomaPreferido(getLocales().map((l) => l.languageTag)));
   const [estado, setEstado] = useState<'cargando' | 'fuera' | 'dentro'>('cargando');
-  const [pestana, setPestana] = useState<'ofertas' | 'agenda' | 'disponibilidad' | 'documentos'>('ofertas');
+  const [pestana, setPestana] = useState<'ofertas' | 'agenda' | 'disponibilidad' | 'documentos' | 'ganancias'>(
+    'ofertas',
+  );
   const t: T = useCallback((c, v) => traducir(idioma, c, v), [idioma]);
   // Pantalla estrecha o letra muy grande: las pestañas van una debajo de otra.
   const estrecho = useWindowDimensions().width < 260;
@@ -158,7 +178,7 @@ export default function App() {
             alEnviar={() => void sincronizar(true)}
           />
           <View style={[e.pestanas, estrecho && e.pestanasEnColumna]} accessibilityRole="tablist">
-            {(['ofertas', 'agenda', 'disponibilidad', 'documentos'] as const).map((p) => (
+            {(['ofertas', 'agenda', 'disponibilidad', 'documentos', 'ganancias'] as const).map((p) => (
               <Boton key={p} variante={pestana === p ? 'primario' : 'secundario'} onPress={() => setPestana(p)}>
                 {t(`prestador.${p}`)}
               </Boton>
@@ -172,6 +192,7 @@ export default function App() {
             <Disponibilidad api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />
           )}
           {pestana === 'documentos' && <Documentos api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />}
+          {pestana === 'ganancias' && <Ganancias api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />}
           <View style={e.pie}>
             {confirmarSalida > 0 ? (
               <View style={e.tarjeta}>
@@ -1096,6 +1117,143 @@ function franja(inicio: string, fin: string, idioma: Idioma) {
   });
   const h = new Intl.DateTimeFormat(idioma, { timeZone: 'America/Havana', hour: '2-digit', minute: '2-digit' });
   return `${f.format(new Date(inicio))}–${h.format(new Date(fin))}`;
+}
+
+/** Ganancias y pagos del prestador (F1-37, D-70) desde `GET /prestadores/yo/ganancias?mes=` (D-69). */
+function Ganancias({ api, idioma, t, alPerderSesion }: Props & { alPerderSesion: () => void }) {
+  const [mes, setMes] = useState(() => mesHabana());
+  const cargar = useCallback(() => api.pedir<GananciasMes>('GET', rutaGanancias(mes)), [api, mes]);
+  const { datos, textoDeError } = useCargar(cargar, 300_000, alPerderSesion, idioma);
+  const g = datos?.mes === mes ? datos : null;
+  const nombre = nombreMes(mes, idioma);
+  const liquidaciones = useMemo(() => liquidacionesEnOrden(g?.liquidaciones ?? []), [g]);
+  const media = g ? compararConMedia(g.horas.minutos, g.horas.mediaRedMinutos) : null;
+
+  return (
+    <View style={e.contenido}>
+      <Text style={e.subtitulo} accessibilityRole="header">
+        {t('prestador.gan.titulo')}
+      </Text>
+      <View style={e.fila}>
+        <Boton variante="secundario" desactivado={!hayAnterior(mes)} onPress={() => setMes(moverMes(mes, -1))}>
+          {t('prestador.gan.mesAnterior')}
+        </Boton>
+        <Text style={[e.etiqueta, e.crece]} accessibilityLiveRegion="polite">
+          {nombre}
+        </Text>
+        <Boton variante="secundario" desactivado={!haySiguiente(mes)} onPress={() => setMes(moverMes(mes, 1))}>
+          {t('prestador.gan.mesSiguiente')}
+        </Boton>
+      </View>
+      {textoDeError && <Text style={e.error}>{textoDeError}</Text>}
+      {g && (
+        <>
+          <View style={e.tarjeta}>
+            <Text style={e.etiqueta} accessibilityRole="header">
+              {t('prestador.gan.saldo')}
+            </Text>
+            <Text style={e.texto}>{t('prestador.gan.porPagar', { importe: usd(g.saldo.porPagar) })}</Text>
+            <Text style={e.texto}>{t('prestador.gan.retenido', { importe: usd(g.saldo.retenido) })}</Text>
+            <Text style={e.texto}>{t('prestador.gan.disponible', { importe: usd(g.saldo.disponible) })}</Text>
+            {g.saldo.deuda > 0 && (
+              <>
+                <Text style={e.aviso}>{t('prestador.gan.deuda', { importe: usd(g.saldo.deuda) })}</Text>
+                <Text style={e.suave}>{t('prestador.gan.deudaAyuda')}</Text>
+              </>
+            )}
+            <Text style={e.etiqueta}>{t('prestador.gan.liquidable', { importe: usd(g.saldo.liquidable) })}</Text>
+          </View>
+          <View style={e.tarjeta}>
+            <Text style={e.etiqueta} accessibilityRole="header">
+              {t('prestador.gan.ingresos', { mes: nombre })}
+            </Text>
+            <Text style={e.texto}>{t('prestador.gan.servicios', { importe: usd(g.ingresos.servicios) })}</Text>
+            <Text style={e.texto}>{t('prestador.gan.propinas', { importe: usd(g.ingresos.propinas) })}</Text>
+            <Text style={e.texto}>{t('prestador.gan.cancelaciones', { importe: usd(g.ingresos.cancelaciones) })}</Text>
+            <Text style={e.etiqueta}>{t('prestador.gan.total', { importe: usd(g.ingresos.total) })}</Text>
+          </View>
+          <View style={e.tarjeta}>
+            <Text style={e.etiqueta} accessibilityRole="header">
+              {t('prestador.gan.pagos', { mes: nombre })}
+            </Text>
+            {liquidaciones.length === 0 && <Text style={e.texto}>{t('prestador.gan.sinPagos')}</Text>}
+            {liquidaciones.map((l) => (
+              <Liquidacion key={l.asientoId} l={l} api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />
+            ))}
+          </View>
+          <View style={e.tarjeta}>
+            <Text style={e.etiqueta} accessibilityRole="header">
+              {t('prestador.gan.horas', { mes: nombre })}
+            </Text>
+            <Text style={e.texto}>
+              {t('prestador.gan.horasPropias', { horas: textoHoras(g.horas.minutos), n: g.horas.turnos })}
+            </Text>
+            {media && (
+              <Text style={e.texto}>
+                {media.clave === 'sinMedia'
+                  ? t('prestador.gan.sinMedia')
+                  : media.clave === 'comoMedia'
+                    ? t('prestador.gan.comoMedia', { media: textoHoras(g.horas.mediaRedMinutos ?? 0) })
+                    : t(`prestador.gan.${media.clave}`, {
+                        diferencia: textoHoras(media.diferencia),
+                        media: textoHoras(g.horas.mediaRedMinutos ?? 0),
+                      })}
+              </Text>
+            )}
+            <Text style={e.suave}>{t('prestador.gan.mediaAyuda')}</Text>
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+/** Una liquidación del mes con su comprobante en PDF (`GET /liquidaciones/:id/comprobante`). */
+function Liquidacion({
+  l,
+  api,
+  idioma,
+  t,
+  alPerderSesion,
+}: Props & { l: LiquidacionPropia; alPerderSesion: () => void }) {
+  const [ocupado, setOcupado] = useState(false);
+  const [mensaje, setMensaje] = useState<{ error: boolean; texto: string } | null>(null);
+  const descargar = async () => {
+    setOcupado(true);
+    setMensaje(null);
+    const archivo = archivoComprobante(l.asientoId);
+    try {
+      const ok = await guardarPdf(await api.descargar(rutaComprobante(l.asientoId, idioma)), archivo);
+      setMensaje(
+        ok
+          ? { error: false, texto: t('prestador.gan.descargado', { archivo }) }
+          : { error: true, texto: t('prestador.gan.noCompartir') },
+      );
+    } catch (x) {
+      const err = x instanceof ErrorApi ? x : new ErrorApi(0, 'desconocido');
+      if (err.estado === 401) alPerderSesion();
+      setMensaje({ error: true, texto: textoError(idioma, err.codigo) });
+    } finally {
+      setOcupado(false);
+    }
+  };
+  return (
+    <View style={e.tarjeta}>
+      {l.semana && <Text style={e.etiqueta}>{t('prestador.gan.semana', { fecha: l.semana })}</Text>}
+      <Text style={e.texto}>
+        {t('prestador.gan.pagadoEl', { fecha: fechaHabana(l.fecha), importe: usd(l.pagado) })}
+      </Text>
+      {l.compensado > 0 && <Text style={e.texto}>{t('prestador.gan.compensado', { importe: usd(l.compensado) })}</Text>}
+      <Boton variante="secundario" desactivado={ocupado} onPress={() => void descargar()}>
+        {ocupado ? t('prestador.gan.descargando') : t('prestador.gan.descargar')}
+      </Boton>
+      {mensaje && (
+        <Text style={mensaje.error ? e.error : e.texto} accessibilityLiveRegion="polite">
+          {mensaje.texto}
+        </Text>
+      )}
+    </View>
+  );
 }
 
 function Boton({

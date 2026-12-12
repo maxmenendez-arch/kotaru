@@ -130,6 +130,20 @@ export class Api {
     return this.leer<T>(r);
   }
 
+  /** Archivo con sesión (p. ej. el comprobante en PDF): renueva una vez si el acceso venció (D-70). */
+  async descargar(ruta: string): Promise<ArrayBuffer> {
+    if (!this.sesion) throw new ErrorApi(401, 'no_autenticado');
+    if (!this.sesion.acceso && !(await this.renovar())) throw new ErrorApi(401, 'no_autenticado');
+    let r = await this.bruto('GET', ruta, undefined, this.sesion?.acceso);
+    if (r.status === 401 && (await this.renovar())) r = await this.bruto('GET', ruta, undefined, this.sesion?.acceso);
+    if (!r.ok) return this.leer<never>(r);
+    try {
+      return await r.arrayBuffer();
+    } catch {
+      throw new ErrorApi(0, 'sin_conexion');
+    }
+  }
+
   async salir() {
     const s = this.sesion;
     await this.cerrarLocal();

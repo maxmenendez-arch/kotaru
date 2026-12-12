@@ -27,4 +27,5 @@ Además, antes de publicar en Apklis (no para compilar): la **clave de firma** d
 
 1. `node scripts/comprobar-apk.mjs <apk>` → debe salir con 0.
 2. Instalarlo en un Android real y probar el recorrido sin red (check-in, nota y check-out quedan pendientes y llegan al volver la red).
+   Probar también en el teléfono «Ganancias» → «Descargar el comprobante (PDF)»: se escribe en la caché de la app y abre el menú de compartir (`expo-file-system` y `expo-sharing`, D-70); en el simulador web solo se probó la descarga.
 3. Subirlo a Apklis y a la descarga directa del sitio (cuando el sitio deje de ser privado, D-06).
