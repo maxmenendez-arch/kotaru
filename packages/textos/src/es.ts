@@ -508,6 +508,15 @@ export const es = {
     },
   },
   prestador: {
+    sync: {
+      pendiente: 'Pendiente de envío',
+      enviado: 'Enviado',
+      rechazado: 'No se pudo registrar: llama a la coordinación',
+      resumenPendientes: '{n} registros pendientes de envío',
+      sinPendientes: 'Todo enviado',
+      enviarAhora: 'Enviar ahora',
+      avisoCierre: 'Tienes {n} registros sin enviar. Si sales ahora, se borran de este teléfono.',
+    },
     titulo: 'enfermera24 · Prestadores',
     ofertas: 'Ofertas',
     agenda: 'Agenda',

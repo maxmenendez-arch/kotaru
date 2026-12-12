@@ -502,6 +502,15 @@ export const en: Textos = {
     },
   },
   prestador: {
+    sync: {
+      pendiente: 'Waiting to be sent',
+      enviado: 'Sent',
+      rechazado: 'Could not be recorded: call coordination',
+      resumenPendientes: '{n} records waiting to be sent',
+      sinPendientes: 'Everything sent',
+      enviarAhora: 'Send now',
+      avisoCierre: 'You have {n} records not yet sent. If you sign out now, they will be deleted from this phone.',
+    },
     titulo: 'enfermera24 · Providers',
     ofertas: 'Offers',
     agenda: 'Schedule',

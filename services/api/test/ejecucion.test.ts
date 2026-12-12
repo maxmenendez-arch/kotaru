@@ -350,4 +350,57 @@ describe.skipIf(!url)('check-in y check-out (con Postgres)', () => {
       repetido: true,
     });
   });
+  it('criterio F1-36: un turno entero hecho sin red se sincroniza 70 h después sin perder ni duplicar nada', async () => {
+    // El turno de 12 h empezó hace 82 h; el teléfono estuvo sin red todo el turno y 70 h más.
+    const { sid, turnoId, inicio } = await turnoConfirmado('mayra', 82 * 60);
+    const codigo = await codigoDe(turnoId);
+    const checkin = { codigo, registradoEn: new Date(inicio + 4 * MIN).toISOString() };
+    const entradas = Array.from({ length: 11 }, (_, k) => ({
+      idLocal: `loc-f136-${String(k + 1).padStart(4, '0')}`,
+      turnoId,
+      tipo: 'signos_vitales',
+      datos: { temperatura: 36 + k / 10 },
+      registradoEn: new Date(inicio + (k + 1) * HORA).toISOString(),
+    }));
+    const checkout = {
+      resumen: 'Turno sin novedades, hecho sin red.',
+      registradoEn: new Date(inicio + 12 * HORA - 5 * MIN).toISOString(),
+    };
+
+    // Como la cola del teléfono: en orden y cada paso dos veces (la primera respuesta se perdió).
+    for (let vez = 0; vez < 2; vez++) {
+      const r = await pedir('POST', `/prestadores/yo/turnos/${turnoId}/checkin`, 'mayra', checkin, 'loc-f136-checkin');
+      expect(r.statusCode).toBe(200);
+      expect(r.json()).toEqual({ estado: 'en_curso', checkinEn: checkin.registradoEn });
+    }
+    for (let vez = 0; vez < 2; vez++) {
+      const r = await pedir('POST', '/prestadores/yo/bitacora', 'mayra', { entradas });
+      expect(r.statusCode).toBe(200);
+      const estados = (r.json().resultados as Array<{ estado: string }>).map((x) => x.estado);
+      expect(estados).toEqual(Array(11).fill(vez === 0 ? 'creada' : 'duplicada'));
+    }
+    for (let vez = 0; vez < 2; vez++) {
+      const r = await pedir(
+        'POST',
+        `/prestadores/yo/turnos/${turnoId}/checkout`,
+        'mayra',
+        checkout,
+        'loc-f136-checkout',
+      );
+      expect(r.statusCode).toBe(200);
+      expect(r.json()).toMatchObject({ estado: 'completado', minutosReales: 12 * 60 - 9 });
+    }
+
+    // Todo llegó una vez y con la hora del teléfono, no la de llegada.
+    const f = await fila(turnoId);
+    expect(f.checkin_en.toISOString()).toBe(checkin.registradoEn);
+    expect(f.checkout_en.toISOString()).toBe(checkout.registradoEn);
+    const b = await pool.query<{ creado_en: Date }>(
+      'SELECT creado_en FROM bitacora_entrada WHERE turno_id = $1 ORDER BY creado_en',
+      [turnoId],
+    );
+    expect(b.rows.map((x) => x.creado_en.toISOString())).toEqual(entradas.map((e) => e.registradoEn));
+    expect(await estadoSolicitud(sid)).toBe('completada');
+    expect(await transiciones(sid, 'completada')).toBe(1);
+  });
 });

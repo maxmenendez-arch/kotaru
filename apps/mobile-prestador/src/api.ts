@@ -52,13 +52,20 @@ export class Api {
     await this.almacen.escribir(CLAVE_RENOVACION, null);
   }
 
-  private async bruto(metodo: string, ruta: string, cuerpo?: unknown, token?: string) {
+  private async bruto(
+    metodo: string,
+    ruta: string,
+    cuerpo?: unknown,
+    token?: string,
+    cabeceras: Record<string, string> = {},
+  ) {
     try {
       return await this.http(`${this.base}${ruta}`, {
         method: metodo,
         headers: {
           ...(cuerpo !== undefined ? { 'content-type': 'application/json' } : {}),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
+          ...cabeceras,
         },
         body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
       });
@@ -96,12 +103,13 @@ export class Api {
     return this.bruto(metodo, ruta, cuerpo).then((r) => this.leer<T>(r));
   }
 
-  /** Petición con sesión: renueva una vez si el acceso venció. */
-  async pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+  /** Petición con sesión: renueva una vez si el acceso venció. `cabeceras` lleva p. ej. `Idempotency-Key`. */
+  async pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, cabeceras?: Record<string, string>): Promise<T> {
     if (!this.sesion) throw new ErrorApi(401, 'no_autenticado');
     if (!this.sesion.acceso && !(await this.renovar())) throw new ErrorApi(401, 'no_autenticado');
-    let r = await this.bruto(metodo, ruta, cuerpo, this.sesion?.acceso);
-    if (r.status === 401 && (await this.renovar())) r = await this.bruto(metodo, ruta, cuerpo, this.sesion?.acceso);
+    let r = await this.bruto(metodo, ruta, cuerpo, this.sesion?.acceso, cabeceras);
+    if (r.status === 401 && (await this.renovar()))
+      r = await this.bruto(metodo, ruta, cuerpo, this.sesion?.acceso, cabeceras);
     return this.leer<T>(r);
   }
 
