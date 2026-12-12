@@ -16,8 +16,14 @@ import { type FirmaTokens, type Identidad, ROLES_PERSONAL, type Rol } from './to
  * Control de acceso por defecto CERRADO: cada endpoint debe declarar quién puede usarlo
  * con @Publico(), @Autenticado() o @Roles(...). Un endpoint sin declarar se rechaza.
  */
-type Acceso = { tipo: 'publico' } | { tipo: 'autenticado' } | { tipo: 'roles'; roles: Rol[] };
+export type Acceso = { tipo: 'publico' } | { tipo: 'autenticado' } | { tipo: 'roles'; roles: Rol[] };
 const CLAVE_ACCESO = 'e24:acceso';
+
+/** Lo declarado para un manejador, con la misma prioridad que la guardia (el método manda sobre la clase). */
+export function accesoDeclarado(clase: object, manejador: object): Acceso | undefined {
+  return (Reflect.getMetadata(CLAVE_ACCESO, manejador) ?? Reflect.getMetadata(CLAVE_ACCESO, clase)) as
+    Acceso | undefined;
+}
 
 export const Publico = () => SetMetadata(CLAVE_ACCESO, { tipo: 'publico' } satisfies Acceso);
 export const Autenticado = () => SetMetadata(CLAVE_ACCESO, { tipo: 'autenticado' } satisfies Acceso);

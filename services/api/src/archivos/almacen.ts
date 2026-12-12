@@ -76,3 +76,23 @@ export class Enlaces {
     return esperada.length === recibida.length && timingSafeEqual(esperada, recibida);
   }
 }
+
+/**
+ * Cabeceras para servir un documento subido desde el mismo origen (F1-39, ASVS 12.5, A-05):
+ * las fotos se ven en el navegador aisladas con `sandbox` (sin scripts, sin origen, sin
+ * formularios); los PDF se descargan como adjunto, porque el visor de PDF del navegador no
+ * funciona aislado y así ningún contenido del archivo corre en el origen del sitio.
+ */
+export function cabecerasArchivo(tipoMime: string, id: string): Record<string, string> {
+  const seguro = id.replace(/[^0-9A-Za-z-]/g, '').slice(0, 64) || 'documento';
+  if (tipoMime === 'application/pdf') {
+    return {
+      'content-disposition': `attachment; filename="documento-${seguro}.pdf"`,
+      'content-security-policy': "default-src 'none'; sandbox",
+    };
+  }
+  return {
+    'content-disposition': 'inline',
+    'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+  };
+}

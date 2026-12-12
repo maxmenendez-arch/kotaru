@@ -14,6 +14,7 @@ import { z } from 'zod';
 import type { Entorno } from '../config/entorno';
 import { ENTORNO, PG_POOL } from '../db/tokens';
 import { IdentidadServicio, normalizarDestino, type UsuarioPublico } from './identidad.servicio';
+import { esContrasenaComun } from './contrasenas-comunes';
 import type { Identidad } from './tokens';
 
 /**
@@ -30,33 +31,12 @@ export const PARAMETROS_ARGON2 = {
 // Mínimo 12 (OWASP ASVS 2.1.1, nivel 2; D-73). Antes 10 (D-28): las ya fijadas siguen sirviendo para entrar.
 export const REGLAS_CONTRASENA = { minimo: 12, maximo: 128, intentosFallidos: 5, minutosVentana: 15 } as const;
 
-const DEMASIADO_COMUNES = new Set([
-  '1234567890',
-  '0123456789',
-  'qwertyuiop',
-  'contraseña',
-  'contrasena',
-  'password12',
-  'enfermera24',
-  'cuba123456',
-  'habana1234',
-  '123456789012',
-  'password1234',
-  'qwerty123456',
-  'contraseña123',
-  'contrasena123',
-  'enfermera2024',
-  'enfermera2025',
-  'enfermera2026',
-  'habana123456',
-  'cuba12345678',
-]);
-
 export const contrasena = z
   .string()
   .min(REGLAS_CONTRASENA.minimo)
   .max(REGLAS_CONTRASENA.maximo)
-  .refine((c) => !DEMASIADO_COMUNES.has(c.toLowerCase()) && new Set(c).size >= 4, { message: 'contrasena_debil' });
+  // Lista local de formas comunes (A-03, D-75) y al menos 4 caracteres distintos.
+  .refine((c) => !esContrasenaComun(c) && new Set(c).size >= 4, { message: 'contrasena_debil' });
 
 export const fijarContrasena = z.object({
   destino: z.string().trim().min(3).max(254),

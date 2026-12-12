@@ -596,10 +596,10 @@
       "objetivo": "Revisión interna de todos los módulos con informe de hallazgos y corrección de críticos y altos; contenedores sin root.",
       "aceptacion": ["Cero hallazgos críticos o altos abiertos"],
       "depende": ["F1-38"],
-      "estado": "parcial",
-      "intentos": 2,
+      "estado": "en_curso",
+      "intentos": 3,
       "nota": "Parte 2 de 4 (D-74): A-01 corregido, contenedores sin root (api y worker como node, web 1001, redis como redis, servicio permisos) y comprobar-compose.mjs en verificar; compose recreado desde b895b02 y sano. Siguiente: parte 3, V4 endpoint por endpoint, V12, V13, A-03, A-05 y A-07.",
-      "actualizado": "2026-12-12T08:45:15.861Z"
+      "actualizado": "2026-12-12T09:11:42.248Z"
     },
     {
       "id": "F1-40",

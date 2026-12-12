@@ -442,7 +442,8 @@ export const en: Textos = {
     documentos: 'Documents',
     sinDocumentos: 'No documents uploaded yet.',
     verDocumento: 'View document',
-    enlaceAyuda: 'The link expires in 5 minutes and the access is audited.',
+    enlaceAyuda:
+      'The link expires in 5 minutes and the access is audited. Photos open in a new tab; PDFs are downloaded.',
     notaRevision: 'Note (optional)',
     vencimientoDocumento: 'Expires on (YYYY-MM-DD, optional)',
     fechaInvalida: 'Write the date as YYYY-MM-DD or leave it empty.',

@@ -448,7 +448,8 @@ export const es = {
     documentos: 'Documentos',
     sinDocumentos: 'Aún no ha subido documentos.',
     verDocumento: 'Ver documento',
-    enlaceAyuda: 'El enlace caduca en 5 minutos y la consulta queda en la auditoría.',
+    enlaceAyuda:
+      'El enlace caduca en 5 minutos y la consulta queda en la auditoría. Las fotos se abren en otra pestaña; los PDF se descargan.',
     notaRevision: 'Nota (opcional)',
     vencimientoDocumento: 'Vence el (AAAA-MM-DD, opcional)',
     fechaInvalida: 'Escribe la fecha como AAAA-MM-DD o déjala vacía.',

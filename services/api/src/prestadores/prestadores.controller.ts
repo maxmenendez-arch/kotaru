@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Ip, Param, Post, Put, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
+import { cabecerasArchivo } from '../archivos/almacen';
 import { validar } from '../comun/validar';
 import { Autenticado, Publico, Roles, Yo } from '../identidad/acceso';
 import type { Identidad } from '../identidad/tokens';
@@ -175,8 +176,8 @@ export class DocumentosController {
     const { datos, tipoMime } = await this.prestadores.archivoFirmado(id, Number(expira), String(firma ?? ''));
     res.header('content-type', tipoMime);
     res.header('cache-control', 'no-store');
-    res.header('content-disposition', 'inline');
     res.header('x-content-type-options', 'nosniff');
+    for (const [nombre, valor] of Object.entries(cabecerasArchivo(tipoMime, id))) res.header(nombre, valor);
     return datos;
   }
 }

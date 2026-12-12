@@ -72,6 +72,37 @@ import { ReembolsosServicio } from './reembolsos/reembolsos.servicio';
 import { SolicitudesController } from './solicitudes/solicitudes.controller';
 import { SolicitudesServicio } from './solicitudes/solicitudes.servicio';
 
+/** Todos los controladores de la API (también los recorre el inventario de rutas, F1-39). */
+export const CONTROLADORES: Type[] = [
+  SaludController,
+  PanelController,
+  ReembolsosController,
+  ConciliacionController,
+  LiquidacionesController,
+  NotificacionesController,
+  IdentidadController,
+  YoController,
+  ConfiguracionController,
+  CatalogoController,
+  PacientesController,
+  InvitacionesController,
+  PrestadoresController,
+  VerificacionController,
+  DocumentosController,
+  SolicitudesController,
+  EfectivoController,
+  DiagnosticoController,
+  PagosController,
+  OfertasController,
+  AsignacionController,
+  SustitucionController,
+  EjecucionController,
+  BitacoraController,
+  ChatController,
+  IncidenciasController,
+  AuditoriaController,
+];
+
 export interface OpcionesModulo {
   notificador?: Notificador;
   /** Solo para pruebas: controladores adicionales. */
@@ -171,36 +202,7 @@ export class AppModule {
     ];
     return {
       module: AppModule,
-      controllers: [
-        SaludController,
-        PanelController,
-        ReembolsosController,
-        ConciliacionController,
-        LiquidacionesController,
-        NotificacionesController,
-        IdentidadController,
-        YoController,
-        ConfiguracionController,
-        CatalogoController,
-        PacientesController,
-        InvitacionesController,
-        PrestadoresController,
-        VerificacionController,
-        DocumentosController,
-        SolicitudesController,
-        EfectivoController,
-        DiagnosticoController,
-        PagosController,
-        OfertasController,
-        AsignacionController,
-        SustitucionController,
-        EjecucionController,
-        BitacoraController,
-        ChatController,
-        IncidenciasController,
-        AuditoriaController,
-        ...(opciones.controladoresExtra ?? []),
-      ],
+      controllers: [...CONTROLADORES, ...(opciones.controladoresExtra ?? [])],
       providers: [
         ...proveedores,
         ...servicios,

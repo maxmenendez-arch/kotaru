@@ -149,14 +149,29 @@ describe.skipIf(!url)('alta y verificación de prestadores (con Postgres)', () =
     expect(archivo.statusCode).toBe(200);
     expect(archivo.headers['content-type']).toBe('application/pdf');
     expect(archivo.headers['cache-control']).toBe('no-store');
+    // El PDF se descarga como adjunto y aislado (A-05): nada suyo corre en el origen del sitio.
+    expect(archivo.headers['content-disposition']).toBe(
+      `attachment; filename="documento-${docs.titulo_enfermeria}.pdf"`,
+    );
+    expect(archivo.headers['content-security-policy']).toBe("default-src 'none'; sandbox");
+    expect(archivo.headers['x-content-type-options']).toBe('nosniff');
     expect(archivo.rawPayload.equals(PDF)).toBe(true);
+    const foto = await app.inject({
+      method: 'GET',
+      url: (await pedir('GET', `/documentos/${docs.selfie}/enlace`, 'verificadora')).json().url,
+    });
+    expect(foto.statusCode).toBe(200);
+    expect(foto.headers['content-type']).toBe('image/png');
+    expect(foto.headers['content-disposition']).toBe('inline');
+    expect(foto.headers['content-security-policy']).toContain('sandbox');
+    expect(foto.headers['content-security-policy']).not.toContain('script-src');
     const alterada = enlace.url.replace(
       /firma=([^&]+)/,
       (_: string, f: string) => `firma=${f[0] === 'A' ? 'B' : 'A'}${f.slice(1)}`,
     );
     expect((await app.inject({ method: 'GET', url: alterada })).statusCode).toBe(403);
     const { rows } = await pool.query(`SELECT count(*)::int AS n FROM auditoria WHERE accion = 'ver_documento'`);
-    expect(rows[0].n).toBe(1);
+    expect(rows[0].n).toBe(2);
     const exp = (await pedir('GET', `/prestadores/${id.yanet}`, 'verificadora')).json();
     expect(exp.referencias).toEqual([{ nombre: 'Dra. Pérez', telefono: '+5357778888', relacion: 'jefa de sala' }]);
   });
