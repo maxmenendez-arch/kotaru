@@ -74,9 +74,9 @@ export class ContrasenaServicio {
     return this.hashFicticio;
   }
 
-  /** Fijar o cambiar: exige un código de un solo uso recién pedido para un teléfono o email PROPIO. */
-  async fijar(yo: Identidad, d: z.infer<typeof fijarContrasena>, ip?: string) {
-    const destino = normalizarDestino(d.destino);
+  /** Comprueba (y gasta) un código de un solo uso recién pedido para un teléfono o email PROPIO. */
+  async comprobarCodigoPropio(yo: Identidad, entrada: string, codigo: string): Promise<void> {
+    const destino = normalizarDestino(entrada);
     if (!destino) throw new BadRequestException({ error: 'destino_invalido' });
     const columna = destino.canal === 'sms' ? 'telefono' : 'email';
     const propio = await this.pool.query(`SELECT 1 FROM usuario WHERE id = $1 AND ${columna} = $2`, [
@@ -84,8 +84,13 @@ export class ContrasenaServicio {
       destino.destino,
     ]);
     if (!propio.rows[0]) throw new ForbiddenException({ error: 'destino_ajeno' });
-    const r = await this.identidad.verificarCodigo(d.destino, d.codigo);
+    const r = await this.identidad.verificarCodigo(entrada, codigo);
     if (r.usuario.id !== yo.usuarioId) throw new ForbiddenException({ error: 'destino_ajeno' });
+  }
+
+  /** Fijar o cambiar: exige un código de un solo uso recién pedido para un teléfono o email PROPIO. */
+  async fijar(yo: Identidad, d: z.infer<typeof fijarContrasena>, ip?: string) {
+    await this.comprobarCodigoPropio(yo, d.destino, d.codigo);
     const h = await hash(d.contrasena, PARAMETROS_ARGON2);
     await this.pool.query(
       `INSERT INTO usuario_contrasena (usuario_id, hash) VALUES ($1, $2)

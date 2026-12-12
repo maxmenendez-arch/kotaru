@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiBody, type ApiBodyOptions, ApiTags } from '@nestjs/sw
 import { z } from 'zod';
 import { validar } from '../comun/validar';
 import { Autenticado, Publico, Yo } from './acceso';
+import { BajaServicio, pedirBaja } from './baja.servicio';
 import { ContrasenaServicio, entrarConContrasena, fijarContrasena } from './contrasena.servicio';
 import { DobleFactorServicio } from './doble-factor.servicio';
 import { ExportacionServicio } from './exportacion.servicio';
@@ -149,6 +150,7 @@ export class YoController {
     private readonly dobleFactor: DobleFactorServicio,
     private readonly contrasena: ContrasenaServicio,
     private readonly exportacion: ExportacionServicio,
+    private readonly baja: BajaServicio,
   ) {}
 
   /** Descarga en JSON todos los datos propios de la cuenta (A-11, D-78). Queda en la auditoría. */
@@ -158,6 +160,30 @@ export class YoController {
   @Autenticado()
   exportarDatos(@Yo() yo: Identidad, @Ip() ip: string) {
     return this.exportacion.exportar(yo, ip);
+  }
+
+  /**
+   * Da de baja la cuenta y borra o seudonimiza sus datos personales (A-11, D-79). Se confirma con
+   * la contraseña o con un código (/auth/codigo) a un teléfono o email propio. 409 con los motivos
+   * si quedan turnos, pagos, efectivo, créditos o saldos pendientes; el personal no (403).
+   * Alcance y plazos de conservación: pendiente de validación legal.
+   */
+  @Post('baja')
+  @LimiteFrecuencia('acceso')
+  @HttpCode(200)
+  @Autenticado()
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        contrasena: { type: 'string', format: 'password' },
+        destino: { type: 'string' },
+        codigo: { type: 'string', example: '123456' },
+      },
+    },
+  })
+  darDeBaja(@Yo() yo: Identidad, @Body() cuerpo: unknown, @Ip() ip: string) {
+    return this.baja.darDeBaja(yo, validar(pedirBaja, cuerpo), ip);
   }
 
   /** Fija o cambia la contraseña: pida antes un código (/auth/codigo) a su propio teléfono o email. */

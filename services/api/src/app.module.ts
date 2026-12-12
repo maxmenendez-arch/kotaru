@@ -26,6 +26,7 @@ import { ALMACEN, CIFRADOR, ENLACES, ENTORNO, FIRMA_TOKENS, NOTIFICADOR, PG_POOL
 import { GuardiaAcceso } from './identidad/acceso';
 import { IdentidadController, YoController } from './identidad/identidad.controller';
 import { ContrasenaServicio } from './identidad/contrasena.servicio';
+import { BajaServicio } from './identidad/baja.servicio';
 import { ExportacionServicio } from './identidad/exportacion.servicio';
 import { DobleFactorServicio } from './identidad/doble-factor.servicio';
 import { IdentidadServicio } from './identidad/identidad.servicio';
@@ -177,6 +178,7 @@ export class AppModule {
       DobleFactorServicio,
       ContrasenaServicio,
       ExportacionServicio,
+      BajaServicio,
       ConfiguracionServicio,
       CatalogoServicio,
       PacientesServicio,
