@@ -802,10 +802,10 @@
       "depende": [
         "F1-22"
       ],
-      "estado": "pendiente",
-      "intentos": 0,
+      "estado": "en_curso",
+      "intentos": 1,
       "nota": "",
-      "actualizado": null,
+      "actualizado": "2026-12-12T12:33:02.327Z",
       "requiere_max": "Elegir dónde guardar las copias fuera del VPS (otro VPS o almacenamiento compatible con S3)"
     },
     {

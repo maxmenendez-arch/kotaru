@@ -62,6 +62,13 @@ TropiPay de producción (dinero real) solo arranca con `E24_ENTORNO=produccion`;
 
 Si GitHub sirvió una copia vieja, el sha256 no coincide, el contenedor sigue con la versión anterior y lo dice en su registro: espera 5 minutos más y reinicia otra vez.
 
+## Copias de seguridad (F1-40, D-81)
+
+- **Cuándo y dónde:** el worker hace una copia cada día a las 3:30 de La Habana en `/opt/e24/copias/e24-AAAA-MM-DD.copia` (volumen `codigo`, carpeta `0700`, archivos `0600`). Se guardan las de los últimos 7 días y la del domingo de las últimas 5 semanas. Por decisión de Max (12/12/2026) las copias se quedan en el VPS por ahora; el envío fuera del VPS se activa cuando elija destino (almacenamiento compatible con S3 u otro servidor).
+- **Qué llevan:** la lista de migraciones aplicadas y los datos de todas las tablas, leídos en una sola instantánea, comprimidos y cifrados con la clave de datos (`clave_datos` del volumen `secretos`, AES-256-GCM). Sin esa clave la copia no se puede leer: cuando las copias salgan del VPS, Max tendrá que guardar una copia de la clave en otro sitio seguro (nunca en el repositorio).
+- **Prueba automática:** cada copia se restaura en una base desechable (`e24_restauracion`, en el mismo Postgres) y se compara tabla por tabla (filas y huella SHA-256 del contenido); después se borra esa base. El resultado queda en la tabla `copia_seguridad` y en el registro del worker: «copia e24-… restauración ok» o una línea «ALERTA copia …».
+- **Restaurar tras un desastre** (necesita acceso al VPS por SSH, lo hace Max o quien él diga): `docker exec -it enfermera24-worker-1 node /opt/e24/actual/api/copias.js lista` para ver las copias; `… copias.js probar e24-AAAA-MM-DD.copia` para comprobar una; `… copias.js restaurar e24-AAAA-MM-DD.copia e24_restaurada` para cargarla en una base NUEVA (nunca encima de la que está en uso). Para pasar la aplicación a la base restaurada: parar `api` y `worker`, renombrar las bases con `psql` (`ALTER DATABASE e24 RENAME TO e24_vieja; ALTER DATABASE e24_restaurada RENAME TO e24;`) y arrancar de nuevo. Si el VPS se perdió entero, hace falta además la clave de datos guardada aparte.
+
 ## Volver a una versión anterior
 
 En `docs/nocturno/despliegues.md` está el commit de cada versión que quedó sana. `git checkout <commit>`, empaqueta, publica, espera y reinicia. Vuelve después a la punta de la rama.

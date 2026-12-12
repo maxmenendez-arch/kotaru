@@ -27,6 +27,7 @@ import { GuardiaAcceso } from './identidad/acceso';
 import { IdentidadController, YoController } from './identidad/identidad.controller';
 import { ContrasenaServicio } from './identidad/contrasena.servicio';
 import { BajaServicio } from './identidad/baja.servicio';
+import { CopiasServicio } from './copias/copias.servicio';
 import { ExportacionServicio } from './identidad/exportacion.servicio';
 import { DobleFactorServicio } from './identidad/doble-factor.servicio';
 import { IdentidadServicio } from './identidad/identidad.servicio';
@@ -122,7 +123,7 @@ const efimera = (entorno: Entorno, que: string) => {
   return randomBytes(32).toString('hex');
 };
 
-function crearCifrador(entorno: Entorno): Cifrador {
+export function crearCifrador(entorno: Entorno): Cifrador {
   if (!entorno.E24_CLAVE_DATOS) return new Cifrador(efimera(entorno, 'E24_CLAVE_DATOS'));
   const anteriores = (entorno.E24_CLAVES_DATOS_ANTERIORES ?? '')
     .split(',')
@@ -179,6 +180,7 @@ export class AppModule {
       ContrasenaServicio,
       ExportacionServicio,
       BajaServicio,
+      CopiasServicio,
       ConfiguracionServicio,
       CatalogoServicio,
       PacientesServicio,

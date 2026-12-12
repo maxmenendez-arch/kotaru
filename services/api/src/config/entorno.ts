@@ -28,6 +28,12 @@ const esquema = z.object({
   E24_MIGRACIONES_DIR: z.string().optional(),
   /** Carpeta de archivos cifrados (documentos de verificación). D-24. */
   E24_ARCHIVOS_DIR: z.string().optional(),
+  /** Copias de seguridad (F1-40): carpeta y base desechable para la prueba de restauración. */
+  E24_COPIAS_DIR: z.string().optional(),
+  E24_COPIAS_BASE_PRUEBA: z
+    .string()
+    .regex(/^[a-z_][a-z0-9_]{0,62}$/)
+    .optional(),
   /** Dirección pública del sitio (enlaces de vuelta y de notificación de la pasarela). */
   E24_URL_PUBLICA: z.string().url().default('https://enfermera24.com'),
   /** Pasarela de pago. La simulada está prohibida en producción (D-29); TropiPay, D-31. */

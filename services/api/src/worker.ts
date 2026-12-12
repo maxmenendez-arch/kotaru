@@ -13,12 +13,14 @@ import { ConciliacionServicio, ayerHabana } from './conciliacion/conciliacion.se
 import { leerEntorno } from './config/entorno';
 import { NotificacionesServicio } from './notificaciones/notificaciones.servicio';
 import { CalificacionesServicio } from './incidencias/calificaciones.servicio';
+import { CopiasServicio, errorSeguro } from './copias/copias.servicio';
 
 /**
  * Worker de tareas asíncronas (BullMQ). Cada minuto: latido y paso de asignación (vencer
  * ofertas, ofrecer turnos que esperan, escalar). Cada 10 segundos, entrega del outbox de
  * notificaciones (objetivo: aviso crítico en < 2 min). Cada día a las 4:00 de La Habana, conciliación
- * del día anterior contra la pasarela. Usa los mismos servicios que la API.
+ * del día anterior contra la pasarela; a las 3:30, copia de seguridad cifrada con prueba de restauración.
+ * Usa los mismos servicios que la API.
  */
 const COLA = 'e24-tareas';
 
@@ -37,6 +39,7 @@ async function arrancar(): Promise<void> {
   const conciliacion = app.get(ConciliacionServicio);
   const notificaciones = app.get(NotificacionesServicio);
   const calificaciones = app.get(CalificacionesServicio);
+  const copias = app.get(CopiasServicio);
 
   const cola = new Queue(COLA, { connection: conexion });
   await cola.upsertJobScheduler('latido-minuto', { every: 60_000 }, { name: 'latido', data: {} });
@@ -46,6 +49,12 @@ async function arrancar(): Promise<void> {
     'conciliacion-diaria',
     { pattern: '0 4 * * *', tz: 'America/Havana' },
     { name: 'conciliacion', data: {} },
+  );
+  // Copia de seguridad diaria con prueba de restauración (F1-40, D-81), antes de la conciliación.
+  await cola.upsertJobScheduler(
+    'copia-diaria',
+    { pattern: '30 3 * * *', tz: 'America/Havana' },
+    { name: 'copia', data: {} },
   );
   new Worker(
     COLA,
@@ -77,6 +86,17 @@ async function arrancar(): Promise<void> {
         const linea = `conciliación ${r.fecha}: ${r.revisados} pago(s), ${r.diferencias} diferencia(s)`;
         if (r.diferencias) console.warn(`ALERTA ${linea}`);
         else console.log(linea);
+      }
+      if (trabajo.name === 'copia') {
+        try {
+          const r = await copias.copiaDiaria();
+          const linea = `copia ${r.archivo}: ${r.tablas} tablas, ${r.filas} filas, ${r.bytes} bytes, restauración ${r.restauracion}`;
+          if (r.restauracion === 'ok')
+            console.log(`${linea}${r.borradas.length ? `, ${r.borradas.length} borrada(s)` : ''}`);
+          else console.warn(`ALERTA ${linea}: ${r.error}`);
+        } catch (e) {
+          console.warn(`ALERTA copia de seguridad: no se pudo hacer (${errorSeguro(e)})`);
+        }
       }
     },
     { connection: conexion, concurrency: 1 },
