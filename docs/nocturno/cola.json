@@ -786,10 +786,10 @@
       "depende": [
         "F1-38"
       ],
-      "estado": "en_curso",
+      "estado": "parcial",
       "intentos": 7,
-      "nota": "Parte 5 hecha (D-78): GET /yo/datos (exportación de los datos propios, auditada y con límite) desplegado 20261212-1044-61137b1. A-11 sigue abierto (alto) hasta la baja. Siguiente: parte 6 (POST /yo/baja, botones en web y app del prestador, repaso final y cierre).",
-      "actualizado": "2026-12-12T11:11:53.804Z"
+      "nota": "Parte 6 hecha (D-79): POST /yo/baja (baja con contraseña o código propio; borra o seudonimiza los datos personales y conserva la contabilidad; migración 0028) desplegado 20261212-1119-0169d08. A-11 corregido en la API. Siguiente: parte 7 (botones «Descargar mis datos» y «Darme de baja» en la web del cliente y la app del prestador, repaso final del informe y cierre).",
+      "actualizado": "2026-12-12T11:26:51.438Z"
     },
     {
       "id": "F1-40",
