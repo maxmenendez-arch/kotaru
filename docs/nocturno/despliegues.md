@@ -49,3 +49,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-12 06:25  | 20261212-1018-7a27850 | 7a27850 | F1-39 parcial (seguridad 2, parte 4: aviso de pago registrado en la misma transacción que su efecto, A-10)                                                   | sí   |
 | 2026-12-12 06:53  | 20261212-1044-61137b1 | 61137b1 | F1-39 parcial (seguridad 2, parte 5: `GET /yo/datos`, exportación en JSON de los datos propios, A-11 a medias)                                               | sí   |
 | 2026-12-12 07:26  | 20261212-1119-0169d08 | 0169d08 | F1-39 parcial (seguridad 2, parte 6: `POST /yo/baja`, baja de la cuenta conservando la contabilidad, A-11 corregido en la API; migración 0028)               | sí   |
+| 2026-12-12 08:30  | 20261212-1221-adb77ac | adb77ac | F1-39 hecho (seguridad 2, parte 7: «Descargar mis datos» y «Darme de baja» en la web del cliente y la app del prestador; repaso final de ASVS)               | sí   |

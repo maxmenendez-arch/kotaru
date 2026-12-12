@@ -786,10 +786,10 @@
       "depende": [
         "F1-38"
       ],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 8,
-      "nota": "Parte 6 hecha (D-79): POST /yo/baja (baja con contraseña o código propio; borra o seudonimiza los datos personales y conserva la contabilidad; migración 0028) desplegado 20261212-1119-0169d08. A-11 corregido en la API. Siguiente: parte 7 (botones «Descargar mis datos» y «Darme de baja» en la web del cliente y la app del prestador, repaso final del informe y cierre).",
-      "actualizado": "2026-12-12T12:11:55.691Z"
+      "nota": "Parte 7 hecha (D-80): botones «Descargar mis datos» y «Darme de baja» en la web del cliente y en la pestaña «Mi cuenta» de la app del prestador; repaso final de docs/ASVS.md: ningún crítico ni alto abierto (A-01 y A-11 corregidos). Pendiente antes del lanzamiento, fuera de F1-39: prueba de penetración externa y plan de respuesta a incidentes.",
+      "actualizado": "2026-12-12T12:22:01.088Z"
     },
     {
       "id": "F1-40",
