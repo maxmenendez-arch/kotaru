@@ -597,9 +597,9 @@
       "aceptacion": ["Cero hallazgos críticos o altos abiertos"],
       "depende": ["F1-38"],
       "estado": "parcial",
-      "intentos": 3,
-      "nota": "Parte 3 de 4 (D-75): inventario de rutas con su acceso y prueba de V4 (públicas revisadas, personal cerrado, 37 rutas con pertenencia), PDF como adjunto y fotos con CSP sandbox (A-05), lista local de contraseñas comunes (A-03), A-07 aceptado, V12 y V13 revisados. Siguiente: parte 3b (pertenencia ruta por ruta) y parte 4 (V8, V9, V11, A-09 y cierre).",
-      "actualizado": "2026-12-12T09:20:18.357Z"
+      "intentos": 4,
+      "nota": "Parte 3b hecha (D-76): las 37 rutas con pertenencia apuntan a su prueba de otra cuenta (403 o 404), 13 comprobaciones nuevas, sin cambios en la API. Siguiente: parte 4 (V8, V9, V11, A-09, repaso del informe y cierre).",
+      "actualizado": "2026-12-12T09:45:55.014Z"
     },
     {
       "id": "F1-40",

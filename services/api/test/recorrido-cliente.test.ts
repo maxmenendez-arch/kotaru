@@ -124,6 +124,7 @@ describe.skipIf(!url)('recorrido de la clienta de extremo a extremo (con Postgre
       `UPDATE servicio_catalogo SET base_legal = 'Autorización de prueba', activo = true WHERE codigo = 'cuidados_basicos_enfermeria'`,
     );
     await usuario('ana', ['cliente']);
+    await usuario('otro', ['cliente']);
     await prestadora('mayra');
     id.paciente = (
       await pedir('POST', '/pacientes', 'ana', { nombre: 'Caridad', sexo: 'mujer', salud: { movilidad: 'encamado' } })
@@ -239,6 +240,12 @@ describe.skipIf(!url)('recorrido de la clienta de extremo a extremo (con Postgre
     expect(antes).toMatchObject({ propina: null, sePuede: true, sugeridosCentavos: [200, 500, 1000] });
     expect((await pedir('POST', `/turnos/${turnoId}/propina`, 'ana', { importeCentavos: 50 })).statusCode).toBe(422);
     expect((await pedir('POST', `/turnos/${turnoId}/propina`, 'mayra', { importeCentavos: 500 })).statusCode).toBe(403);
+    // pertenencia: GET /turnos/:id/propina
+    expect([403, 404]).toContain((await pedir('GET', `/turnos/${turnoId}/propina`, 'otro')).statusCode);
+    // pertenencia: POST /turnos/:id/propina
+    expect([403, 404]).toContain(
+      (await pedir('POST', `/turnos/${turnoId}/propina`, 'otro', { importeCentavos: 500 })).statusCode,
+    );
     const tip = (await pedir('POST', `/turnos/${turnoId}/propina`, 'ana', { importeCentavos: 500 })).json();
     expect(tip).toMatchObject({ estado: 'pendiente', importeCentavos: 500 });
     // Reintentar con el mismo importe devuelve el mismo enlace.

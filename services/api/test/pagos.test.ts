@@ -114,7 +114,14 @@ describe.skipIf(!url)('pagos con tarjeta (con Postgres)', () => {
     expect(a.url).toMatch(/\/api\/v1\/pagos\/simulado\/sim_/);
     expect(a.importeCentavos).toBeGreaterThan(0);
     expect((await pool.query('SELECT count(*)::int AS n FROM pasarela_simulada')).rows[0].n).toBe(1);
+    // pertenencia: POST /solicitudes/:id/pago
     expect((await pedir('POST', `/solicitudes/${sid}/pago`, 'otro')).statusCode).toBe(404);
+    // pertenencia: POST /solicitudes/:id/confirmar
+    expect((await pedir('POST', `/solicitudes/${sid}/confirmar`, 'otro')).statusCode).toBe(404);
+    // pertenencia: POST /solicitudes/:id/cancelar
+    expect((await pedir('POST', `/solicitudes/${sid}/cancelar`, 'otro', { motivo: 'No es mía' })).statusCode).toBe(404);
+    // pertenencia: GET /pagos/:id
+    expect([403, 404]).toContain((await pedir('GET', `/pagos/${a.pagoId}`, 'otro')).statusCode);
     id.p1 = a.pagoId;
     id.ext1 = a.url.split('/').pop();
   });

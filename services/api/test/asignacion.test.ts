@@ -141,6 +141,13 @@ describe.skipIf(!url)('oferta secuencial, explicación y concurrencia (con Postg
     expect(r.json()).toEqual({ estado: 'rechazada', rechazosSinMotivoValido30d: 1 });
     const segunda = await ofertaPendiente(id.t1!);
     expect(segunda!.prestador_id).not.toBe(primera!.prestador_id);
+    const ajena = nombreDe(primera!.prestador_id);
+    // pertenencia: POST /ofertas/:id/rechazar
+    expect([403, 404]).toContain(
+      (await pedir('POST', `/ofertas/${segunda!.id}/rechazar`, ajena, { motivo: 'otro_trabajo' })).statusCode,
+    );
+    // pertenencia: POST /ofertas/:id/aceptar
+    expect([403, 404]).toContain((await pedir('POST', `/ofertas/${segunda!.id}/aceptar`, ajena)).statusCode);
     const acepta = await pedir('POST', `/ofertas/${segunda!.id}/aceptar`, nombreDe(segunda!.prestador_id));
     expect(acepta.json()).toMatchObject({ estado: 'asignado' });
     expect((await pedir('GET', `/solicitudes/${id.s1}`, 'ana')).json().estado).toBe('asignada');

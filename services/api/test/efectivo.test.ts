@@ -86,6 +86,7 @@ describe.skipIf(!url)('comisiones y efectivo (con Postgres)', () => {
     );
     for (const [nombre, roles] of [
       ['ana', ['cliente']],
+      ['otro', ['cliente']],
       ['coord', ['coordinador']],
       ['admin', ['administrador']],
       ['enfermera', ['prestador']],
@@ -165,6 +166,7 @@ describe.skipIf(!url)('comisiones y efectivo (con Postgres)', () => {
 
   it('el prestador marca el cobro, el cliente lo confirma y nace la deuda de comisión (20 %)', async () => {
     const { turno } = await turnoEnCurso(dia(3, 9));
+    // pertenencia: POST /turnos/:id/efectivo
     expect((await pedir('POST', `/turnos/${turno}/efectivo`, 'otra', { moneda: 'USD' })).statusCode).toBe(404);
     const m = await pedir('POST', `/turnos/${turno}/efectivo`, 'enfermera', { moneda: 'USD' });
     expect(m.json()).toMatchObject({ estado: 'marcado', moneda: 'USD', importeMoneda: 28, importeCentavos: 2800 });
@@ -172,11 +174,17 @@ describe.skipIf(!url)('comisiones y efectivo (con Postgres)', () => {
     expect((await pedir('POST', `/turnos/${turno}/efectivo`, 'enfermera', { moneda: 'USD' })).statusCode).toBe(200);
     expect((await pedir('POST', `/turnos/${turno}/efectivo`, 'enfermera', { moneda: 'CUP' })).statusCode).toBe(409);
     expect((await pedir('GET', '/efectivo/pendientes', 'coord')).json()).toHaveLength(1);
+    // pertenencia: GET /turnos/:id/efectivo
+    expect([403, 404]).toContain((await pedir('GET', `/turnos/${turno}/efectivo`, 'otro')).statusCode);
     expect((await pedir('GET', `/turnos/${turno}/efectivo`, 'ana')).json()).toMatchObject({
       estado: 'marcado',
       importeMoneda: 28,
     });
 
+    // pertenencia: POST /turnos/:id/efectivo/respuesta
+    expect([403, 404]).toContain(
+      (await pedir('POST', `/turnos/${turno}/efectivo/respuesta`, 'otro', { conforme: true })).statusCode,
+    );
     const r = await pedir('POST', `/turnos/${turno}/efectivo/respuesta`, 'ana', { conforme: true });
     expect(r.json()).toMatchObject({
       estado: 'confirmado',

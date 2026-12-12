@@ -265,6 +265,7 @@ describe.skipIf(!url)('confirmación previa y sustitución (con Postgres)', () =
     const quien = nombreDe(o!.prestador_id);
     await pedir('POST', `/ofertas/${o!.id}/aceptar`, quien);
     const otra = ['mayra', 'yanet', 'odalys', 'lidia'].find((n) => n !== quien)!;
+    // pertenencia: POST /prestadores/yo/turnos/:id/confirmar
     expect((await pedir('POST', `/prestadores/yo/turnos/${turnoId}/confirmar`, otra)).statusCode).toBe(403);
     const conf = await pedir('POST', `/prestadores/yo/turnos/${turnoId}/confirmar`, quien);
     expect(conf.statusCode).toBe(200);
@@ -344,6 +345,7 @@ describe.skipIf(!url)('confirmación previa y sustitución (con Postgres)', () =
     );
     expect(pb.rows).toEqual([{ puntos: 2 }]);
     // Un turno que ya no es suyo no se puede dejar otra vez.
+    // pertenencia: POST /prestadores/yo/turnos/:id/cancelar
     expect(
       (await pedir('POST', `/prestadores/yo/turnos/${b.turnoId}/cancelar`, qb, { motivo: 'personal' })).statusCode,
     ).toBe(403);

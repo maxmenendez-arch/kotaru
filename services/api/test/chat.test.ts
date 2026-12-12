@@ -279,7 +279,9 @@ describe.skipIf(!url)('chat por turno (con Postgres)', () => {
 
   it('solo escriben la clienta, la prestadora del turno y la coordinación; se cierra 24 h después', async () => {
     const { turnoId } = await turno('mayra', 120);
+    // pertenencia: POST /turnos/:id/chat
     expect((await pedir('POST', `/turnos/${turnoId}/chat`, 'yanet', { texto: 'hola' })).statusCode).toBe(403);
+    // pertenencia: GET /turnos/:id/chat
     expect((await pedir('GET', `/turnos/${turnoId}/chat`, 'otro')).statusCode).toBe(403);
     expect((await pedir('GET', `/turnos/${turnoId}/chat`)).statusCode).toBe(401);
     expect((await pedir('POST', `/turnos/${turnoId}/chat`, 'ana', { texto: '  ' })).statusCode).toBe(400);
@@ -323,6 +325,7 @@ describe.skipIf(!url)('chat por turno (con Postgres)', () => {
     const d = await pedir('GET', `/prestadores/yo/turnos/${turnoId}/direccion`, 'mayra');
     expect(d.statusCode).toBe(200);
     expect(d.json().direccion).toContain('Línea');
+    // pertenencia: GET /prestadores/yo/turnos/:id/direccion
     expect((await pedir('GET', `/prestadores/yo/turnos/${turnoId}/direccion`, 'yanet')).statusCode).toBe(403);
     expect((await pedir('GET', `/prestadores/yo/turnos/${turnoId}/direccion`, 'ana')).statusCode).toBe(403);
 

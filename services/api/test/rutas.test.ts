@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CONTROLADORES } from '../src/app.module';
 import {
@@ -51,46 +53,50 @@ const PREFIJOS_PERSONAL = [
  * Rutas con identificador abiertas a clientes, observadores o prestadores: cada una debe
  * comprobar en la API que el recurso es de quien llama (o de su familia, o un turno suyo).
  * Una ruta nueva de este tipo hace fallar la prueba hasta revisarla y apuntarla aquí.
+ *
+ * El valor es el archivo de pruebas que demuestra que otra cuenta (otro cliente, otra
+ * prestadora, un observador sin vínculo) recibe 403 o 404: lleva el comentario
+ * `// pertenencia: <método> <ruta>` justo encima de esa comprobación (F1-39, parte 3b).
  */
-const CON_PERTENENCIA = [
-  'DELETE /prestadores/yo/disponibilidad/excepciones/:id',
-  'GET /incidencias/:id',
-  'GET /liquidaciones/:id/comprobante',
-  'GET /pacientes/:id',
-  'GET /pacientes/:id/bitacora',
-  'GET /pacientes/:id/bitacora/pdf',
-  'GET /pagos/:id',
-  'GET /prestadores/yo/turnos/:id/direccion',
-  'GET /solicitudes/:id',
-  'GET /turnos/:id/calificacion',
-  'GET /turnos/:id/chat',
-  'GET /turnos/:id/codigo-checkin',
-  'GET /turnos/:id/efectivo',
-  'GET /turnos/:id/propina',
-  'POST /invitaciones/:id/aceptar',
-  'POST /ofertas/:id/aceptar',
-  'POST /ofertas/:id/rechazar',
-  'POST /ofertas/plan/:solicitudId/aceptar',
-  'POST /pacientes/:id/familiares',
-  'POST /prestadores/yo/horas-extra/:id/responder',
-  'POST /prestadores/yo/turnos/:id/cancelar',
-  'POST /prestadores/yo/turnos/:id/checkin',
-  'POST /prestadores/yo/turnos/:id/checkout',
-  'POST /prestadores/yo/turnos/:id/confirmar',
-  'POST /solicitudes/:id/cancelar',
-  'POST /solicitudes/:id/confirmar',
-  'POST /solicitudes/:id/pago',
-  'POST /turnos/:id/calificacion',
-  'POST /turnos/:id/chat',
-  'POST /turnos/:id/confirmar-checkout',
-  'POST /turnos/:id/efectivo',
-  'POST /turnos/:id/efectivo/respuesta',
-  'POST /turnos/:id/horas-extra',
-  'POST /turnos/:id/incidencias',
-  'POST /turnos/:id/propina',
-  'POST /turnos/:id/sos',
-  'PUT /pacientes/:id',
-];
+const CON_PERTENENCIA: Record<string, string> = {
+  'DELETE /prestadores/yo/disponibilidad/excepciones/:id': 'disponibilidad.test.ts',
+  'GET /incidencias/:id': 'incidencias.test.ts',
+  'GET /liquidaciones/:id/comprobante': 'ganancias.test.ts',
+  'GET /pacientes/:id': 'pacientes.test.ts',
+  'GET /pacientes/:id/bitacora': 'bitacora.test.ts',
+  'GET /pacientes/:id/bitacora/pdf': 'bitacora.test.ts',
+  'GET /pagos/:id': 'pagos.test.ts',
+  'GET /prestadores/yo/turnos/:id/direccion': 'chat.test.ts',
+  'GET /solicitudes/:id': 'solicitudes.test.ts',
+  'GET /turnos/:id/calificacion': 'incidencias.test.ts',
+  'GET /turnos/:id/chat': 'chat.test.ts',
+  'GET /turnos/:id/codigo-checkin': 'ejecucion.test.ts',
+  'GET /turnos/:id/efectivo': 'efectivo.test.ts',
+  'GET /turnos/:id/propina': 'recorrido-cliente.test.ts',
+  'POST /invitaciones/:id/aceptar': 'pacientes.test.ts',
+  'POST /ofertas/:id/aceptar': 'asignacion.test.ts',
+  'POST /ofertas/:id/rechazar': 'asignacion.test.ts',
+  'POST /ofertas/plan/:solicitudId/aceptar': 'planes.test.ts',
+  'POST /pacientes/:id/familiares': 'pacientes.test.ts',
+  'POST /prestadores/yo/horas-extra/:id/responder': 'ejecucion.test.ts',
+  'POST /prestadores/yo/turnos/:id/cancelar': 'sustitucion.test.ts',
+  'POST /prestadores/yo/turnos/:id/checkin': 'ejecucion.test.ts',
+  'POST /prestadores/yo/turnos/:id/checkout': 'ejecucion.test.ts',
+  'POST /prestadores/yo/turnos/:id/confirmar': 'sustitucion.test.ts',
+  'POST /solicitudes/:id/cancelar': 'pagos.test.ts',
+  'POST /solicitudes/:id/confirmar': 'pagos.test.ts',
+  'POST /solicitudes/:id/pago': 'pagos.test.ts',
+  'POST /turnos/:id/calificacion': 'incidencias.test.ts',
+  'POST /turnos/:id/chat': 'chat.test.ts',
+  'POST /turnos/:id/confirmar-checkout': 'ejecucion.test.ts',
+  'POST /turnos/:id/efectivo': 'efectivo.test.ts',
+  'POST /turnos/:id/efectivo/respuesta': 'efectivo.test.ts',
+  'POST /turnos/:id/horas-extra': 'ejecucion.test.ts',
+  'POST /turnos/:id/incidencias': 'incidencias.test.ts',
+  'POST /turnos/:id/propina': 'recorrido-cliente.test.ts',
+  'POST /turnos/:id/sos': 'incidencias.test.ts',
+  'PUT /pacientes/:id': 'pacientes.test.ts',
+};
 
 describe('inventario de rutas y control de acceso (F1-39, ASVS V4)', () => {
   it('recorre todos los controladores y no repite método y ruta', () => {
@@ -129,7 +135,33 @@ describe('inventario de rutas y control de acceso (F1-39, ASVS V4)', () => {
   });
 
   it('las rutas con identificador abiertas a cuentas normales son exactamente las revisadas', () => {
-    expect(rutas.filter(necesitaPertenencia).map(clave).sort()).toEqual([...CON_PERTENENCIA].sort());
+    expect(rutas.filter(necesitaPertenencia).map(clave).sort()).toEqual(Object.keys(CON_PERTENENCIA).sort());
+  });
+
+  it('cada ruta con pertenencia apunta a la prueba que rechaza a otra cuenta (403 o 404)', () => {
+    const sinPrueba: string[] = [];
+    for (const [ruta, archivo] of Object.entries(CON_PERTENENCIA)) {
+      const camino = join(__dirname, archivo);
+      if (!existsSync(camino)) {
+        sinPrueba.push(`${ruta} → ${archivo} no existe`);
+        continue;
+      }
+      const lineas = readFileSync(camino, 'utf8').split('\n');
+      const i = lineas.findIndex((l) => l.trim() === `// pertenencia: ${ruta}`);
+      if (i < 0 || !/\b40[34]\b/.test(lineas.slice(i + 1, i + 5).join('\n'))) {
+        sinPrueba.push(`${ruta} → ${archivo} sin «// pertenencia» encima de un 403 o 404`);
+      }
+    }
+    expect(sinPrueba).toEqual([]);
+    // Y cada etiqueta de las pruebas corresponde a una ruta de la lista (sin restos de rutas borradas).
+    const etiquetas = new Set(Object.values(CON_PERTENENCIA));
+    const sobrantes: string[] = [];
+    for (const archivo of etiquetas) {
+      for (const m of readFileSync(join(__dirname, archivo), 'utf8').matchAll(/^\s*\/\/ pertenencia: (.+)$/gm)) {
+        if (CON_PERTENENCIA[m[1]!.trim()] !== archivo) sobrantes.push(`${archivo}: ${m[1]}`);
+      }
+    }
+    expect(sobrantes).toEqual([]);
   });
 
   it('textos del acceso', () => {

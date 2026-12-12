@@ -173,6 +173,9 @@ describe.skipIf(!url)('planes y continuidad (con Postgres)', () => {
     const resto = await pendientes(sid);
     expect(resto).toHaveLength(14);
     expect(resto.every((o) => o.prestador_id === titular)).toBe(true);
+    // pertenencia: POST /ofertas/plan/:solicitudId/aceptar
+    const ajena = PRESTADORAS.find((n) => n !== nombreDe(titular))!;
+    expect((await pedir('POST', `/ofertas/plan/${sid}/aceptar`, ajena)).statusCode).toBe(404);
     const r = (await pedir('POST', `/ofertas/plan/${sid}/aceptar`, nombreDe(titular))).json();
     expect(r.aceptados + r.noCaben).toBe(14);
     expect(r.noCaben).toBeGreaterThan(0); // 15 días de 12 h superan su máximo semanal: rotación

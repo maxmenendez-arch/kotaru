@@ -78,6 +78,7 @@ describe.skipIf(!url)('disponibilidad de prestadores (con Postgres)', () => {
     });
     expect(b.statusCode).toBe(201);
     expect(await servicio.horasDeclaradas(prestadorId, desde, hasta)).toBe(10 + 12);
+    // pertenencia: DELETE /prestadores/yo/disponibilidad/excepciones/:id
     expect(
       (await pedir('DELETE', `/prestadores/yo/disponibilidad/excepciones/${b.json().id}`, undefined, ajeno)).statusCode,
     ).toBe(404);

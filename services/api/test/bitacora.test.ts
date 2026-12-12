@@ -287,6 +287,7 @@ describe.skipIf(!url)('bitácora de cuidados (con Postgres)', () => {
   it('quién la ve: cliente, familia activa, personal (auditado) y prestadoras que atendieron', async () => {
     const ruta = `/pacientes/${pacienteId}/bitacora`;
     expect((await pedir('GET', ruta, 'ana')).statusCode).toBe(200);
+    // pertenencia: GET /pacientes/:id/bitacora
     expect((await pedir('GET', ruta, 'otro')).statusCode).toBe(403);
     expect((await pedir('GET', ruta, 'extrano')).statusCode).toBe(403);
     expect((await pedir('GET', ruta, 'lidia')).statusCode).toBe(403); // nunca atendió a Caridad
@@ -330,6 +331,7 @@ describe.skipIf(!url)('bitácora de cuidados (con Postgres)', () => {
 
     const en = await pedir('GET', `/pacientes/${pacienteId}/bitacora/pdf?idioma=en`, 'ana');
     expect(en.rawPayload.toString('latin1')).toContain('does not give medical advice');
+    // pertenencia: GET /pacientes/:id/bitacora/pdf
     expect((await pedir('GET', `/pacientes/${pacienteId}/bitacora/pdf`, 'otro')).statusCode).toBe(403);
   });
 

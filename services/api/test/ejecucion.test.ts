@@ -201,8 +201,11 @@ describe.skipIf(!url)('check-in y check-out (con Postgres)', () => {
     const malo = codigo === '0000' ? '1111' : '0000';
     const ruta = `/prestadores/yo/turnos/${turnoId}/checkin`;
     expect((await pedir('POST', ruta, 'mayra', { codigo })).statusCode).toBe(400); // sin Idempotency-Key
+    // pertenencia: POST /prestadores/yo/turnos/:id/checkin
     expect((await pedir('POST', ruta, 'yanet', { codigo }, 'yanet-clave-0001')).statusCode).toBe(403);
     expect((await pedir('GET', `/turnos/${turnoId}/codigo-checkin`, 'yanet')).statusCode).toBe(403);
+    // pertenencia: GET /turnos/:id/codigo-checkin
+    expect([403, 404]).toContain((await pedir('GET', `/turnos/${turnoId}/codigo-checkin`, 'extrano')).statusCode);
     for (let i = 1; i <= 5; i++) {
       const r = await pedir('POST', ruta, 'mayra', { codigo: malo }, `malo-${i}-000000`);
       expect(r.statusCode).toBe(400);
@@ -276,6 +279,10 @@ describe.skipIf(!url)('check-in y check-out (con Postgres)', () => {
 
     // Horas extra: las pide el cliente; solo una pedida a la vez; la prestadora acepta (idempotente).
     expect((await pedir('POST', `/turnos/${turnoId}/horas-extra`, 'ana', { minutos: 45 })).statusCode).toBe(400);
+    // pertenencia: POST /turnos/:id/horas-extra
+    expect([403, 404]).toContain(
+      (await pedir('POST', `/turnos/${turnoId}/horas-extra`, 'extrano', { minutos: 60 })).statusCode,
+    );
     const he = await pedir('POST', `/turnos/${turnoId}/horas-extra`, 'ana', { minutos: 60 });
     expect(he.statusCode).toBe(201);
     const precio = (await pool.query('SELECT precio_centavos FROM solicitud WHERE id = $1', [sid])).rows[0]
@@ -284,6 +291,7 @@ describe.skipIf(!url)('check-in y check-out (con Postgres)', () => {
     expect((await pedir('POST', `/turnos/${turnoId}/horas-extra`, 'ana', { minutos: 30 })).statusCode).toBe(409);
     expect(await avisos(id.mayra!, 'horasExtraPrestador')).toEqual(['push']);
     const ruta = `/prestadores/yo/horas-extra/${he.json().id}/responder`;
+    // pertenencia: POST /prestadores/yo/horas-extra/:id/responder
     expect((await pedir('POST', ruta, 'yanet', { acepta: true }, 'yanet-he-000001')).statusCode).toBe(403);
     const a1 = await pedir('POST', ruta, 'mayra', { acepta: true }, 'mayra-he-000001');
     expect(a1.json()).toMatchObject({ estado: 'aceptada', minutos: 60 });
@@ -314,6 +322,11 @@ describe.skipIf(!url)('check-in y check-out (con Postgres)', () => {
       resumen: 'Turno tranquilo. Comió bien y durmió.',
       registradoEn: new Date(inicio + 9 * HORA + 2 * MIN).toISOString(),
     };
+    // pertenencia: POST /prestadores/yo/turnos/:id/checkout
+    expect([403, 404]).toContain(
+      (await pedir('POST', `/prestadores/yo/turnos/${turnoId}/checkout`, 'yanet', salida, 'yanet-checkout-01'))
+        .statusCode,
+    );
     const c1 = await pedir('POST', `/prestadores/yo/turnos/${turnoId}/checkout`, 'mayra', salida, 'co-checkout-0001');
     expect(c1.statusCode).toBe(200);
     expect(c1.json()).toMatchObject({ estado: 'completado', minutosReales: 540 });
@@ -330,6 +343,7 @@ describe.skipIf(!url)('check-in y check-out (con Postgres)', () => {
     expect(tPend.checkoutConfirmado).toBe(false);
 
     // Confirma un familiar activo del paciente; un observador ajeno no puede.
+    // pertenencia: POST /turnos/:id/confirmar-checkout
     expect(
       (await pedir('POST', `/turnos/${turnoId}/confirmar-checkout`, 'extrano', { conforme: true })).statusCode,
     ).toBe(403);

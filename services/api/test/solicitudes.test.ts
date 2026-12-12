@@ -170,6 +170,7 @@ describe.skipIf(!url)('solicitudes con precio cerrado (con Postgres)', () => {
     const det = (await pedir('GET', `/solicitudes/${s.id}`, 'ana')).json();
     expect(det.lugar.direccion.calle).toBe('Calle 23');
     expect(det.historial).toMatchObject([{ de: null, a: 'borrador', actor: 'cliente' }]);
+    // pertenencia: GET /solicitudes/:id
     expect((await pedir('GET', `/solicitudes/${s.id}`, 'otro')).statusCode).toBe(404);
     expect((await pedir('GET', `/solicitudes/${s.id}`, 'coord')).statusCode).toBe(200);
   });

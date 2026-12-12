@@ -95,8 +95,14 @@ describe.skipIf(!url)('pacientes, datos de salud cifrados y familia (con Postgre
     expect((await pedir('GET', `/pacientes/${pacienteId}`, 'otro')).json()).toEqual({
       error: 'paciente_no_encontrado',
     });
+    // pertenencia: GET /pacientes/:id
     expect((await pedir('GET', `/pacientes/${pacienteId}`, 'enfermera')).statusCode).toBe(404);
+    // pertenencia: PUT /pacientes/:id
     expect((await pedir('PUT', `/pacientes/${pacienteId}`, 'otro', abuela)).statusCode).toBe(404);
+    // pertenencia: POST /pacientes/:id/familiares
+    expect([403, 404]).toContain(
+      (await pedir('POST', `/pacientes/${pacienteId}/familiares`, 'otro', { destino: '+34 600 999 888' })).statusCode,
+    );
     // Un identificador mal formado no puede existir: 400 sin repetir el valor (D-72).
     expect((await pedir('GET', '/pacientes/no-es-uuid', 'ana')).statusCode).toBe(400);
   });
@@ -113,6 +119,7 @@ describe.skipIf(!url)('pacientes, datos de salud cifrados y familia (con Postgre
     const pendientes = (await pedir('GET', '/invitaciones', 'primo')).json();
     expect(pendientes).toEqual([{ id: inv.json().id, paciente: 'Caridad Pérez' }]);
     expect((await pedir('GET', '/invitaciones', 'otro')).json()).toEqual([]);
+    // pertenencia: POST /invitaciones/:id/aceptar
     expect((await pedir('POST', `/invitaciones/${inv.json().id}/aceptar`, 'otro')).statusCode).toBe(404);
     expect((await pedir('POST', `/invitaciones/${inv.json().id}/aceptar`, 'primo')).json()).toEqual({
       estado: 'activo',

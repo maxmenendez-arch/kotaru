@@ -226,6 +226,7 @@ describe.skipIf(!url)('incidencias y SOS (con Postgres)', () => {
     const suya = (await pedir('GET', `/incidencias/${inc.id}`, 'ana')).json();
     expect(suya.evidencias).toBeUndefined();
     expect(suya.estado).toBe('en_revision');
+    // pertenencia: GET /incidencias/:id
     expect((await pedir('GET', `/incidencias/${inc.id}`, 'mayra')).statusCode).toBe(403);
     const completa = (await pedir('GET', `/incidencias/${inc.id}`, 'coord')).json();
     expect(completa.evidencias).toHaveLength(2);
@@ -294,6 +295,7 @@ describe.skipIf(!url)('incidencias y SOS (con Postgres)', () => {
     ).toBe(8);
     // La clienta también tiene SOS; otra clienta y la coordinación no.
     expect((await pedir('POST', `/turnos/${turnoId}/sos`, 'ana', {})).statusCode).toBe(201);
+    // pertenencia: POST /turnos/:id/sos
     expect((await pedir('POST', `/turnos/${turnoId}/sos`, 'otro', {})).statusCode).toBe(403);
     expect((await pedir('POST', `/turnos/${turnoId}/sos`, 'coord', {})).statusCode).toBe(403);
     expect((await pedir('GET', '/emergencias/numeros', 'ana')).json().numeros).toHaveLength(3);
@@ -330,6 +332,7 @@ describe.skipIf(!url)('incidencias y SOS (con Postgres)', () => {
     expect(
       (await pedir('POST', `/turnos/${turnoId}/incidencias`, 'yanet', { tipo: 'robo', descripcion: 'xxx' })).statusCode,
     ).toBe(400);
+    // pertenencia: POST /turnos/:id/incidencias
     expect(
       (await pedir('POST', `/turnos/${turnoId}/incidencias`, 'otro', { tipo: 'cobro', descripcion: 'xxx' })).statusCode,
     ).toBe(403);
@@ -362,7 +365,10 @@ describe.skipIf(!url)('incidencias y SOS (con Postgres)', () => {
     expect(
       (await pedir('POST', `/turnos/${turnoId}/calificacion`, 'yanet', { nota: 4, etiquetas: ['puntual'] })).statusCode,
     ).toBe(400);
+    // pertenencia: POST /turnos/:id/calificacion
     expect((await pedir('POST', `/turnos/${turnoId}/calificacion`, 'otro', { nota: 4 })).statusCode).toBe(403);
+    // pertenencia: GET /turnos/:id/calificacion
+    expect([403, 404]).toContain((await pedir('GET', `/turnos/${turnoId}/calificacion`, 'otro')).statusCode);
     expect((await pedir('POST', `/turnos/${turnoId}/calificacion`, 'ana', { nota: 6 })).statusCode).toBe(400);
 
     // La prestadora califica con nota baja: se publican las dos y la suya abre revisión.

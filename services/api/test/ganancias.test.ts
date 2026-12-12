@@ -161,6 +161,7 @@ describe.skipIf(!url)('GET /prestadores/yo/ganancias (con Postgres)', () => {
     const pdf = await pedir('GET', `/liquidaciones/${asientoId}/comprobante`, 'enfermera');
     expect(pdf.statusCode).toBe(200);
     expect(pdf.headers['content-type']).toContain('application/pdf');
+    // pertenencia: GET /liquidaciones/:id/comprobante
     expect((await pedir('GET', `/liquidaciones/${asientoId}/comprobante`, 'otra1')).statusCode).toBe(403);
 
     // Con una tercera prestadora activa ya hay media: (690 + 600 + 300) / 3.
