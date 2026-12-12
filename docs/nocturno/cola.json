@@ -836,10 +836,10 @@
         "F1-31",
         "F1-27"
       ],
-      "estado": "pendiente",
-      "intentos": 0,
+      "estado": "en_curso",
+      "intentos": 1,
       "nota": "",
-      "actualizado": null
+      "actualizado": "2026-12-12T16:11:57.143Z"
     },
     {
       "id": "F1-43",
