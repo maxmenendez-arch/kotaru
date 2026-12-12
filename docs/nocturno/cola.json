@@ -853,10 +853,10 @@
         "F1-16",
         "F1-26"
       ],
-      "estado": "en_curso",
+      "estado": "parcial",
       "intentos": 2,
-      "nota": "Parte 1: pnpm semillas con prestadores, clientes, pacientes cifrados, solicitudes, turnos y calificaciones (D-88); falta parte 2: pagos simulados con asientos, check-in, bitácora, chat, observadores, efectivo y liquidación",
-      "actualizado": "2026-12-12T20:11:50.709Z"
+      "nota": "Parte 2: dinero en las semillas (cobros simulados, devoluciones, ganancias, efectivo, check-in y salida); check-out con tarjeta asienta la ganancia; asientos en la transacción de quien llama (D-89). Falta parte 3: bitácora, chat, observadores y liquidación",
+      "actualizado": "2026-12-12T20:36:31.137Z"
     },
     {
       "id": "F1-44",

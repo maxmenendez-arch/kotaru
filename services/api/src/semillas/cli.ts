@@ -26,7 +26,8 @@ async function principal(): Promise<number> {
         `${r.solicitudes} solicitudes (${Object.entries(r.porEstado)
           .map(([e, n]) => `${e} ${n}`)
           .join(', ')}), ` +
-        `${r.calificaciones} calificaciones`,
+        `${r.calificaciones} calificaciones, ${r.pagos} pagos con tarjeta (${r.reembolsos} devueltos), ` +
+        `${r.cobrosEfectivo} cobros en efectivo, ${r.asientos} asientos`,
     );
     return 0;
   } catch (error) {
