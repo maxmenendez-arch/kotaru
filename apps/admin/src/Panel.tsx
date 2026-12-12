@@ -8,6 +8,7 @@ import { Catalogo } from './Catalogo';
 import { Finanzas } from './Finanzas';
 import { Incidencias } from './Incidencias';
 import { Indicadores } from './Indicadores';
+import { Sistema } from './Sistema';
 import { Api } from './api';
 import {
   puedeAsignarAMano,
@@ -22,6 +23,7 @@ import {
   puedeVerFinanzas,
   puedeVerIncidencias,
   puedeVerIndicadores,
+  puedeVerSistema,
   puedeVerVerificacion,
 } from './logica';
 import { AltaTelefono, Cola, Monitor } from './Operaciones';
@@ -40,6 +42,7 @@ type Vista =
   | 'incidencias'
   | 'finanzas'
   | 'indicadores'
+  | 'sistema'
   | 'auditoria';
 
 const idiomaNavegador = idiomaPreferido(typeof navigator === 'undefined' ? undefined : navigator.languages);
@@ -55,6 +58,7 @@ export function vistasPara(roles: readonly string[]): Vista[] {
   if (puedeVerIncidencias(roles)) vistas.push('incidencias');
   if (puedeVerFinanzas(roles)) vistas.push('finanzas');
   if (puedeVerIndicadores(roles)) vistas.push('indicadores');
+  if (puedeVerSistema(roles)) vistas.push('sistema');
   if (puedeVerAuditoria(roles)) vistas.push('auditoria');
   return vistas;
 }
@@ -70,6 +74,7 @@ const TITULO: Record<Vista, ClaveTexto> = {
   incidencias: 'panel.incidencias',
   finanzas: 'panel.finanzas',
   indicadores: 'panel.indicadores',
+  sistema: 'panel.sistema',
   auditoria: 'panel.auditoria',
 };
 
@@ -168,6 +173,7 @@ export function Panel({ api: apiInicial, idioma = idiomaNavegador }: { api?: Api
             <Finanzas api={api} idioma={idioma} roles={yo.roles} usuarioId={yo.usuarioId} />
           )}
           {vista === 'indicadores' && puedeVerIndicadores(yo.roles) && <Indicadores api={api} idioma={idioma} />}
+          {vista === 'sistema' && puedeVerSistema(yo.roles) && <Sistema api={api} idioma={idioma} />}
           {vista === 'auditoria' && puedeVerAuditoria(yo.roles) && <Auditoria api={api} idioma={idioma} />}
         </>
       )}

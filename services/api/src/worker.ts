@@ -16,6 +16,7 @@ import { NotificacionesServicio } from './notificaciones/notificaciones.servicio
 import { CalificacionesServicio } from './incidencias/calificaciones.servicio';
 import { CopiasServicio, errorSeguro } from './copias/copias.servicio';
 import { hoyEnLaHabana } from './catalogo/catalogo.servicio';
+import { CLAVE_TAREAS, type ResultadoTarea } from './panel/sistema.servicio';
 
 /**
  * Worker de tareas asíncronas (BullMQ). Cada minuto: latido y paso de asignación (vencer
@@ -65,7 +66,7 @@ async function arrancar(): Promise<void> {
     `SELECT 1 FROM copia_seguridad WHERE restauracion = 'ok' AND creada_en > now() - interval '26 hours'`,
   );
   if (!reciente.rowCount) await cola.add('copia', {}, { delay: 120_000, jobId: `copia-arranque-${hoyEnLaHabana()}` });
-  new Worker(
+  const trabajador = new Worker(
     COLA,
     async (trabajo) => {
       if (trabajo.name === 'latido')
@@ -112,6 +113,14 @@ async function arrancar(): Promise<void> {
     },
     { connection: conexion, concurrency: 1 },
   );
+  // Última vuelta de cada tarea y su resultado, para el estado del sistema en el panel (D-83).
+  const anotar = (nombre: string, resultado: ResultadoTarea) =>
+    conexion.hset(CLAVE_TAREAS, nombre, JSON.stringify({ en: new Date().toISOString(), resultado })).catch(() => {});
+  trabajador.on('completed', (trabajo) => void anotar(trabajo.name, 'ok'));
+  trabajador.on('failed', (trabajo, e) => {
+    if (trabajo) void anotar(trabajo.name, 'fallida');
+    log.error(`tarea ${trabajo?.name ?? '?'} fallida (${errorSeguro(e)})`);
+  });
   log.info(`worker ${entorno.version} en marcha`);
   vigilarVersion();
 }

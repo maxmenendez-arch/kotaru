@@ -886,3 +886,58 @@ export function textoValorAuditoria(valor: unknown): string | null {
 
 /** Identificador corto (los primeros 8 caracteres) para no ocupar la fila. */
 export const idCorto = (id: string | null) => (id ? (id.length > 12 ? `${id.slice(0, 8)}…` : id) : null);
+
+/* Panel 3 (F1-41, D-83): estado técnico del sistema, sobre GET /panel/sistema. */
+
+export const puedeVerSistema = (roles: readonly string[]) =>
+  ['administrador', 'coordinador', 'soporte'].some((r) => roles.includes(r));
+
+export type CodigoAlertaSistema =
+  | 'worker_sin_latido'
+  | 'copia_vencida'
+  | 'copia_fallida'
+  | 'avisos_fallidos'
+  | 'avisos_atascados'
+  | 'tareas_fallidas'
+  | 'errores_5xx'
+  | 'redis_error'
+  | 'base_error';
+
+export interface AlertaSistema {
+  codigo: CodigoAlertaSistema;
+  nivel: 'critica' | 'aviso';
+  valor?: number;
+}
+
+export interface EstadoSistema {
+  version: string;
+  entorno: string;
+  hora: string;
+  baseDeDatos: 'ok' | 'error';
+  redis: 'ok' | 'error' | 'sin_configurar';
+  ultimoLatido: string | null;
+  tareas: Array<{ nombre: string; en: string; resultado: 'ok' | 'fallida' }>;
+  ultimaCopia: { archivo: string; creadaEn: string; restauracion: 'ok' | 'fallida' | 'pendiente' } | null;
+  ultimaCopiaOk: string | null;
+  avisosFallidos24h: number;
+  avisosAtascados: number;
+  api: {
+    ventanaMinutos: number;
+    desde: string;
+    arrancadaEn: string;
+    peticiones: { total: number; '2xx': number; '3xx': number; '4xx': number; '5xx': number };
+    rutas: Array<{ ruta: string; peticiones: number; errores5xx: number; p50: number | null; p95: number | null }>;
+    errores: Array<{ ruta: string; estado: number; en: string }>;
+  };
+  alertas: AlertaSistema[];
+}
+
+/** Frase de una alerta del sistema, en palabras (no solo en color). */
+export function textoAlertaSistema(idioma: Idioma, a: AlertaSistema): string {
+  return t(idioma, `panel.sis.alerta.${a.codigo}`, { n: a.valor ?? 0 });
+}
+
+/** Críticas primero; dentro de cada nivel, el orden de la API. */
+export function ordenarAlertas(alertas: readonly AlertaSistema[]): AlertaSistema[] {
+  return [...alertas.filter((a) => a.nivel === 'critica'), ...alertas.filter((a) => a.nivel !== 'critica')];
+}

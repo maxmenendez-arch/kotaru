@@ -8,6 +8,7 @@ import { marca } from '@e24/config';
 import { AppModule, type OpcionesModulo } from './app.module';
 import { TAMANO_MAXIMO } from './archivos/almacen';
 import { ponerCabeceras } from './comun/entradas';
+import { metricasApi } from './comun/metricas';
 import { RegistroNest, registro } from './comun/registro';
 import type { Entorno } from './config/entorno';
 
@@ -46,7 +47,7 @@ export async function crearAplicacion(
     });
   // Registro de acceso (F1-41, D-82): método, ruta declarada (con «:id», nunca la URL real ni la
   // consulta), estado y milisegundos. Sin IP, cabeceras ni cuerpo. Las comprobaciones de salud
-  // que salen bien no se registran (Docker las hace cada pocos segundos).
+  // que salen bien no se registran (Docker las hace cada pocos segundos) ni cuentan en las métricas.
   const acceso = registro('http');
   app
     .getHttpAdapter()
@@ -67,6 +68,13 @@ export async function crearAplicacion(
           ms: Math.round(respuesta.elapsedTime),
           peticion: peticion.id,
         };
+        // Métricas de la última hora para el panel (D-83), con la ruta sin el prefijo /api/v1.
+        metricasApi.registrar(
+          peticion.method,
+          ruta.startsWith(`/${PREFIJO_API}`) ? ruta.slice(PREFIJO_API.length + 1) : ruta,
+          estado,
+          campos.ms,
+        );
         if (estado >= 500) acceso.error('petición con error', campos);
         else acceso.info('petición', campos);
       },

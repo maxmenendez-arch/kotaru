@@ -7,6 +7,7 @@ import type { Identidad } from '../identidad/tokens';
 import { periodoIndicadores, resolverPeriodo } from './indicadores';
 import { IndicadoresServicio } from './indicadores.servicio';
 import { PanelServicio, altaTelefonica, filtroCola } from './panel.servicio';
+import { SistemaServicio } from './sistema.servicio';
 
 const buscarCliente = z.object({ destino: z.string().trim().min(3).max(254) });
 
@@ -21,6 +22,7 @@ export class PanelController {
   constructor(
     private readonly panel: PanelServicio,
     private readonly indicadoresClave: IndicadoresServicio,
+    private readonly sistema: SistemaServicio,
   ) {}
 
   /** Monitor: sin asignar, sin confirmar (< 24 h), check-ins tardíos (> 15 min), llamadas pendientes e incidencias. */
@@ -62,5 +64,15 @@ export class PanelController {
     const periodo = resolverPeriodo(validar(periodoIndicadores, consulta));
     if (!periodo) throw new BadRequestException({ error: 'rango_invalido' });
     return this.indicadoresClave.calcular(periodo.desde, periodo.hasta);
+  }
+
+  /**
+   * Estado técnico (F1-41, D-83): versión, peticiones y latencias de la última hora, latido del
+   * worker, última copia de seguridad, avisos sin entregar y las alertas que salen de ahí.
+   */
+  @Get('sistema')
+  @Roles('coordinador', 'soporte', 'administrador')
+  estadoSistema() {
+    return this.sistema.estado();
   }
 }
