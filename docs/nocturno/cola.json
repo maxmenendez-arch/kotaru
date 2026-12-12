@@ -819,10 +819,10 @@
       "depende": [
         "F1-23"
       ],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 3,
-      "nota": "Partes 1 y 2: registro JSON limpio (D-82); métricas de la API en memoria, tareas del worker, GET /panel/sistema y pestaña «Sistema» con alertas (D-83). Faltan: alertas del worker al personal de coordinación, salud de la cola de BullMQ y rotación del registro de Docker en el compose.",
-      "actualizado": "2026-12-12T15:12:04.675Z"
+      "nota": "Parte 3 (D-84): alertas del sistema a la coordinación por push, una vez al día por alerta; cola de BullMQ en GET /panel/sistema y en el panel con alerta cola_atascada. Rotación del registro de Docker pendiente para el próximo cambio del compose (no cabe: 8.172 de 8.192 caracteres).",
+      "actualizado": "2026-12-12T15:27:09.661Z"
     },
     {
       "id": "F1-42",

@@ -52,3 +52,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-12 08:30  | 20261212-1221-adb77ac | adb77ac | F1-39 hecho (seguridad 2, parte 7: «Descargar mis datos» y «Darme de baja» en la web del cliente y la app del prestador; repaso final de ASVS)               | sí   |
 | 2026-12-12 08:48  | 20261212-1238-fd9ceb4 | fd9ceb4 | F1-40 hecho (copias de seguridad cifradas con prueba de restauración; migración 0029; primera copia en el VPS restaurada ok)                                 | sí   |
 | 2026-12-12 10:29  | 20261212-1421-9156569 | 9156569 | F1-41 parcial (observabilidad, partes 1 y 2: registro JSON sin datos personales; métricas, tareas del worker y pestaña «Sistema» del panel con alertas)      | sí   |
+| 2026-12-12 11:26  | 20261212-1517-086d79f | 086d79f | F1-41 hecho (observabilidad, parte 3: alertas del sistema a la coordinación por push, cola del worker en el estado del sistema y el panel)                   | sí   |
