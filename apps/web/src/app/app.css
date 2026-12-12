@@ -292,3 +292,35 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* Tu cuenta y tus datos (D-80) */
+.app-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.app-baja {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.app-baja fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.app-opcion {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 48px;
+}
+.app-motivos {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}

@@ -196,8 +196,8 @@ export function ListaBitacora({ respuesta, idioma, t }: { respuesta: RespuestaBi
   );
 }
 
-/** Guarda el PDF con un enlace de objeto (el enlace directo no llevaría la sesión). */
-function guardarArchivo(blob: Blob, nombre: string) {
+/** Guarda un archivo con un enlace de objeto (el enlace directo no llevaría la sesión). */
+export function guardarArchivo(blob: Blob, nombre: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

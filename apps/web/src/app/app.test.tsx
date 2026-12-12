@@ -7,6 +7,7 @@ import { App, DOMINIO_DEMO, Entrar, FormularioPaciente, preferenciasIniciales } 
 import { t as traducir } from '@e24/textos';
 import { MisSolicitudes, PagoVuelta, Pedir, textoPago } from './Pedir';
 import { pedidoNuevo } from './pedido';
+import { ARCHIVO_DATOS, cuerpoBaja, MiCuenta, MOTIVOS_BAJA, motivosBaja } from './MiCuenta';
 import {
   ConfirmarSalida,
   type FichaPrestador,
@@ -692,5 +693,73 @@ describe('seguimiento (F1-31)', () => {
     expect(['pendiente', 'completado', 'cancelado', 'no_presentado'].some(turnoActivo)).toBe(false);
     expect(notaLegible(4.75, 'en')).toBe('4.8');
     expect(notaLegible(5, 'es-CU')).toBe('5');
+  });
+});
+
+describe('tu cuenta y tus datos (A-11, D-80)', () => {
+  const sinRed = new Api('/api/v1', (async () => new Response('{}')) as unknown as typeof fetch);
+  const tEs = (clave: Parameters<typeof traducir>[1], v?: Record<string, string | number>) =>
+    traducir('es-CU', clave, v);
+  const tEn = (clave: Parameters<typeof traducir>[1], v?: Record<string, string | number>) => traducir('en', clave, v);
+  const pieza = (t: typeof tEs, idioma: 'es-CU' | 'en') =>
+    renderToStaticMarkup(<MiCuenta api={sinRed} t={t} idioma={idioma} error={() => 'x'} deBaja={() => undefined} />);
+
+  it('ofrece descargar los datos y darse de baja, en los dos idiomas', () => {
+    const es = pieza(tEs, 'es-CU');
+    expect(es).toContain('Tu cuenta y tus datos');
+    expect(es).toContain('Descargar mis datos');
+    expect(es).toContain('Darme de baja');
+    const en = pieza(tEn, 'en');
+    expect(en).toContain('Download my data');
+    expect(en).toContain('Delete my account');
+    expect(ARCHIVO_DATOS).toBe('enfermera24-mis-datos.json');
+  });
+
+  it('lo que se borra y lo que se conserva lleva «pendiente de validación legal»', () => {
+    expect(tEs('cuenta.bajaAyuda')).toContain('pendiente de validación legal');
+    expect(tEs('cuenta.bajaPrestador')).toContain('pendiente de validación legal');
+    expect(tEn('cuenta.bajaAyuda')).toContain('pending legal validation');
+    expect(tEs('cuenta.hecha')).toContain('enfermera24');
+  });
+
+  it('cada motivo del 409 tiene su frase en español y en inglés', () => {
+    for (const m of MOTIVOS_BAJA) {
+      expect(tEs(`cuenta.motivos.${m}`)).not.toContain('cuenta.');
+      expect(tEn(`cuenta.motivos.${m}`)).not.toContain('cuenta.');
+    }
+    for (const c of ['confirmacion_invalida', 'destino_ajeno', 'baja_no_permitida', 'cuenta_ya_de_baja'])
+      expect(traducir('es-CU', `errores.${c}` as Parameters<typeof traducir>[1])).not.toContain('errores.');
+  });
+
+  it('el 409 de la baja llega con sus motivos (solo los conocidos); otros errores no tienen', async () => {
+    const { f, llamadas } = fetchFalso({
+      'POST /api/v1/yo/baja': () => [
+        409,
+        { error: 'baja_no_permitida', motivos: ['turnos_pendientes', 'raro', 'saldo_pendiente'] },
+      ],
+    });
+    const api = new Api('/api/v1', f);
+    api.abrir({ acceso: 'a', renovacion: 'r' });
+    const e = await api.pedir('POST', '/yo/baja', { contrasena: 'x' }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ErrorApi);
+    expect(motivosBaja(e)).toEqual(['turnos_pendientes', 'saldo_pendiente']);
+    expect(llamadas[0]!.ruta).toBe('POST /api/v1/yo/baja');
+    expect(motivosBaja(new ErrorApi(403, 'confirmacion_invalida', {}))).toEqual([]);
+    expect(motivosBaja(new ErrorApi(409, 'otra_cosa', { motivos: ['turnos_pendientes'] }))).toEqual([]);
+    expect(motivosBaja(new Error('x'))).toEqual([]);
+  });
+
+  it('el cuerpo de la baja lleva un solo modo y solo si está completo', () => {
+    const vacio = { contrasena: '', destino: '', codigo: '' };
+    expect(cuerpoBaja('contrasena', vacio)).toBeNull();
+    expect(cuerpoBaja('contrasena', { ...vacio, contrasena: 'una frase larga', destino: '+5355555555' })).toEqual({
+      contrasena: 'una frase larga',
+    });
+    expect(cuerpoBaja('codigo', { ...vacio, destino: ' +5355555555 ', codigo: '123 456' })).toEqual({
+      destino: '+5355555555',
+      codigo: '123456',
+    });
+    expect(cuerpoBaja('codigo', { ...vacio, destino: '+5355555555', codigo: '12345' })).toBeNull();
+    expect(cuerpoBaja('codigo', { ...vacio, destino: '', codigo: '123456' })).toBeNull();
   });
 });

@@ -14,6 +14,8 @@ export class ErrorApi extends Error {
   constructor(
     readonly estado: number,
     readonly codigo: string,
+    /** El cuerpo del error tal cual (por ejemplo, los `motivos` de un 409 de la baja). */
+    readonly detalle: Record<string, unknown> = {},
   ) {
     super(codigo);
   }
@@ -94,7 +96,7 @@ export class Api {
   private async leer<T>(r: Response): Promise<T> {
     if (r.status === 204) return undefined as T;
     const datos = (await r.json().catch(() => ({}))) as { error?: string };
-    if (!r.ok) throw new ErrorApi(r.status, datos.error ?? 'desconocido');
+    if (!r.ok) throw new ErrorApi(r.status, datos.error ?? 'desconocido', datos);
     return datos as T;
   }
 

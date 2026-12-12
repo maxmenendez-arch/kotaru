@@ -65,7 +65,17 @@ import {
   type GananciasMes,
   type LiquidacionPropia,
 } from './ganancias';
-import { guardarPdf } from './guardar-pdf';
+import {
+  ARCHIVO_DATOS,
+  cuerpoBaja,
+  motivosBaja,
+  RUTA_BAJA,
+  RUTA_DATOS,
+  type DatosBaja,
+  type ModoBaja,
+  type MotivoBaja,
+} from './cuenta';
+import { guardarJson, guardarPdf } from './guardar-pdf';
 import { cuentaAtras, MOTIVOS_RECHAZO, ofertasVigentes, type MotivoRechazo, type Oferta } from './ofertas';
 import { almacenEnMemoria, almacenTolerante, type AlmacenSeguro } from './sesion';
 import { claveEstado, ColaSincronizacion, resumir, type Operacion, type TipoOperacion } from './sincronizacion';
@@ -89,9 +99,9 @@ export default function App() {
   const api = useMemo(() => new Api(almacenDelDispositivo(), BASE), []);
   const [idioma, setIdioma] = useState<Idioma>(() => idiomaPreferido(getLocales().map((l) => l.languageTag)));
   const [estado, setEstado] = useState<'cargando' | 'fuera' | 'dentro'>('cargando');
-  const [pestana, setPestana] = useState<'ofertas' | 'agenda' | 'disponibilidad' | 'documentos' | 'ganancias'>(
-    'ofertas',
-  );
+  const [pestana, setPestana] = useState<
+    'ofertas' | 'agenda' | 'disponibilidad' | 'documentos' | 'ganancias' | 'cuenta'
+  >('ofertas');
   const t: T = useCallback((c, v) => traducir(idioma, c, v), [idioma]);
   // Pantalla estrecha o letra muy grande: las pestañas van una debajo de otra.
   const estrecho = useWindowDimensions().width < 260;
@@ -155,6 +165,15 @@ export default function App() {
     await api.salir();
     setEstado('fuera');
   };
+  // Tras la baja (D-80) la API ya revocó las sesiones: se borra la cola y la sesión del teléfono.
+  const [despedida, setDespedida] = useState(false);
+  const alDarseDeBaja = async () => {
+    if (cola) await cola.cola.borrarAlCerrarSesion(true);
+    setOps([]);
+    await api.cerrarLocal();
+    setDespedida(true);
+    setEstado('fuera');
+  };
 
   return (
     <ScrollView style={e.raiz} contentContainerStyle={e.pagina}>
@@ -167,7 +186,22 @@ export default function App() {
           {t('prestador.idioma')}
         </Boton>
       </View>
-      {estado === 'fuera' && <Entrar api={api} idioma={idioma} t={t} alEntrar={() => setEstado('dentro')} />}
+      {estado === 'fuera' && despedida && (
+        <Text style={[e.aviso, e.pie]} accessibilityLiveRegion="polite">
+          {t('cuenta.hecha')}
+        </Text>
+      )}
+      {estado === 'fuera' && (
+        <Entrar
+          api={api}
+          idioma={idioma}
+          t={t}
+          alEntrar={() => {
+            setDespedida(false);
+            setEstado('dentro');
+          }}
+        />
+      )}
       {estado === 'dentro' && (
         <>
           <EstadoEnvio
@@ -178,7 +212,7 @@ export default function App() {
             alEnviar={() => void sincronizar(true)}
           />
           <View style={[e.pestanas, estrecho && e.pestanasEnColumna]} accessibilityRole="tablist">
-            {(['ofertas', 'agenda', 'disponibilidad', 'documentos', 'ganancias'] as const).map((p) => (
+            {(['ofertas', 'agenda', 'disponibilidad', 'documentos', 'ganancias', 'cuenta'] as const).map((p) => (
               <Boton key={p} variante={pestana === p ? 'primario' : 'secundario'} onPress={() => setPestana(p)}>
                 {t(`prestador.${p}`)}
               </Boton>
@@ -193,6 +227,15 @@ export default function App() {
           )}
           {pestana === 'documentos' && <Documentos api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />}
           {pestana === 'ganancias' && <Ganancias api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />}
+          {pestana === 'cuenta' && (
+            <Cuenta
+              api={api}
+              idioma={idioma}
+              t={t}
+              alPerderSesion={alPerderSesion}
+              alDarseDeBaja={() => void alDarseDeBaja()}
+            />
+          )}
           <View style={e.pie}>
             {confirmarSalida > 0 ? (
               <View style={e.tarjeta}>
@@ -1251,6 +1294,182 @@ function Liquidacion({
         <Text style={mensaje.error ? e.error : e.texto} accessibilityLiveRegion="polite">
           {mensaje.texto}
         </Text>
+      )}
+    </View>
+  );
+}
+
+/** Mi cuenta (A-11, D-80): descargar mis datos y darme de baja. Lo que impide la baja lo dice la API. */
+function Cuenta({
+  api,
+  idioma,
+  t,
+  alPerderSesion,
+  alDarseDeBaja,
+}: Props & { alPerderSesion: () => void; alDarseDeBaja: () => void }) {
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [motivos, setMotivos] = useState<MotivoBaja[]>([]);
+  const [abierta, setAbierta] = useState(false);
+  const [modo, setModo] = useState<ModoBaja>('contrasena');
+  const [datos, setDatos] = useState<DatosBaja>({ contrasena: '', destino: '', codigo: '' });
+  const [codigoEnviado, setCodigoEnviado] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const cuerpo = cuerpoBaja(modo, datos);
+
+  const conEspera = async (accion: () => Promise<void>) => {
+    setOcupado(true);
+    setError(null);
+    setMotivos([]);
+    try {
+      await accion();
+    } catch (x) {
+      if (x instanceof ErrorApi && x.estado === 401 && x.codigo === 'no_autenticado') return alPerderSesion();
+      const m = motivosBaja(x);
+      setMotivos(m);
+      if (!m.length)
+        setError(
+          x instanceof ErrorApi && x.codigo === 'sin_conexion'
+            ? t('comun.sinConexion')
+            : textoError(idioma, x instanceof ErrorApi ? x.codigo : undefined),
+        );
+    } finally {
+      setOcupado(false);
+    }
+  };
+  const descargar = () =>
+    conEspera(async () => {
+      await guardarJson(await api.descargar(RUTA_DATOS), ARCHIVO_DATOS);
+      setAviso(t('cuenta.descargado', { archivo: ARCHIVO_DATOS }));
+    });
+  const pedirCodigo = () =>
+    conEspera(async () => {
+      await api.publica('POST', '/auth/codigo', { destino: datos.destino.trim(), idioma });
+      setCodigoEnviado(true);
+    });
+  const confirmar = () =>
+    conEspera(async () => {
+      if (!cuerpo) return;
+      await api.pedir('POST', RUTA_BAJA, cuerpo);
+      alDarseDeBaja();
+    });
+  const cambiar = (k: keyof DatosBaja) => (v: string) => setDatos((d) => ({ ...d, [k]: v }));
+
+  return (
+    <View style={e.contenido}>
+      <Text style={e.subtitulo} accessibilityRole="header">
+        {t('cuenta.titulo')}
+      </Text>
+      {aviso && (
+        <Text style={e.aviso} accessibilityLiveRegion="polite">
+          {aviso}
+        </Text>
+      )}
+      {error && (
+        <Text style={e.error} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      )}
+      {motivos.length > 0 && (
+        <View accessibilityLiveRegion="polite">
+          <Text style={e.error}>{t('cuenta.noSePuede')}</Text>
+          {motivos.map((m) => (
+            <Text key={m} style={e.texto}>
+              {`• ${t(`cuenta.motivos.${m}`)}`}
+            </Text>
+          ))}
+        </View>
+      )}
+      <Text style={e.texto}>{t('cuenta.descargarAyuda')}</Text>
+      <Boton variante="secundario" desactivado={ocupado} onPress={() => void descargar()}>
+        {t('cuenta.descargar')}
+      </Boton>
+      {!abierta ? (
+        <Boton variante="secundario" desactivado={ocupado} onPress={() => setAbierta(true)}>
+          {t('cuenta.baja')}
+        </Boton>
+      ) : (
+        <View style={e.tarjeta}>
+          <Text style={e.subtitulo} accessibilityRole="header">
+            {t('cuenta.baja')}
+          </Text>
+          <Text style={e.texto}>{t('cuenta.bajaPrestador')}</Text>
+          <Text style={e.aviso}>{t('cuenta.bajaIrreversible')}</Text>
+          <View style={e.fila} accessibilityRole="radiogroup">
+            <Boton
+              rol="radio"
+              marcado={modo === 'contrasena'}
+              variante={modo === 'contrasena' ? 'primario' : 'secundario'}
+              onPress={() => setModo('contrasena')}
+            >
+              {t('cuenta.conContrasena')}
+            </Boton>
+            <Boton
+              rol="radio"
+              marcado={modo === 'codigo'}
+              variante={modo === 'codigo' ? 'primario' : 'secundario'}
+              onPress={() => setModo('codigo')}
+            >
+              {t('cuenta.conCodigo')}
+            </Boton>
+          </View>
+          {modo === 'contrasena' ? (
+            <>
+              <Text style={e.etiqueta}>{t('cuenta.contrasena')}</Text>
+              <TextInput
+                style={e.campo}
+                value={datos.contrasena}
+                onChangeText={cambiar('contrasena')}
+                secureTextEntry
+                autoComplete="current-password"
+                accessibilityLabel={t('cuenta.contrasena')}
+              />
+            </>
+          ) : (
+            <>
+              <Text style={e.etiqueta}>{t('cuenta.destino')}</Text>
+              <TextInput
+                style={e.campo}
+                value={datos.destino}
+                onChangeText={cambiar('destino')}
+                autoComplete="tel"
+                accessibilityLabel={t('cuenta.destino')}
+              />
+              <Boton
+                variante="secundario"
+                desactivado={ocupado || datos.destino.trim().length < 3}
+                onPress={() => void pedirCodigo()}
+              >
+                {t('cuenta.pedirCodigo')}
+              </Boton>
+              {codigoEnviado && <Text style={e.texto}>{t('cuenta.codigoEnviado')}</Text>}
+              <Text style={e.etiqueta}>{t('cuenta.codigo')}</Text>
+              <TextInput
+                style={e.campo}
+                value={datos.codigo}
+                onChangeText={cambiar('codigo')}
+                keyboardType="number-pad"
+                maxLength={6}
+                autoComplete="one-time-code"
+                accessibilityLabel={t('cuenta.codigo')}
+              />
+            </>
+          )}
+          <Boton desactivado={ocupado || !cuerpo} onPress={() => void confirmar()}>
+            {t('cuenta.confirmar')}
+          </Boton>
+          <Boton
+            variante="secundario"
+            onPress={() => {
+              setAbierta(false);
+              setDatos({ contrasena: '', destino: '', codigo: '' });
+              setMotivos([]);
+              setError(null);
+            }}
+          >
+            {t('cuenta.cancelar')}
+          </Boton>
+        </View>
       )}
     </View>
   );

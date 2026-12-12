@@ -4,6 +4,7 @@ import { Aviso, Boton, Campo, Selector, Tarjeta } from '@e24/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { almacen, Api, ErrorApi, type Sesion } from './api';
 import { type Pedido, pagoDeRuta, pasoParaRepetir, pedidoRepetido } from './pedido';
+import { MiCuenta } from './MiCuenta';
 import { MisSolicitudes, PagoVuelta, Pedir, type Resultado, type ServicioCatalogo, type SolicitudBreve } from './Pedir';
 import './app.css';
 
@@ -39,6 +40,8 @@ export function App(props: { api?: Api }) {
   const [api] = useState(() => props.api ?? new Api());
   const [prefs, setPrefs] = useState<Preferencias>(preferenciasIniciales);
   const [dentro, setDentro] = useState(api.conSesion);
+  /** Tras darse de baja (D-80): se vuelve a la entrada con el mensaje de despedida. */
+  const [despedida, setDespedida] = useState(false);
   // Vuelta de la pasarela de pago: /app/pago/<id>. Tras verlo, se vuelve a /app.
   const [pagoId, setPagoId] = useState(() =>
     typeof window === 'undefined' ? null : pagoDeRuta(window.location.pathname),
@@ -80,9 +83,24 @@ export function App(props: { api?: Api }) {
           ahorro={prefs.ahorro}
           salir={() => api.salir().then(() => setDentro(false))}
           sesionCaducada={() => setDentro(false)}
+          deBaja={() => {
+            setDespedida(true);
+            setDentro(false);
+          }}
         />
       ) : (
-        <Entrar api={api} t={t} idioma={prefs.idioma} entrar={() => setDentro(true)} />
+        <>
+          {despedida && <Aviso tipo="exito">{t('cuenta.hecha')}</Aviso>}
+          <Entrar
+            api={api}
+            t={t}
+            idioma={prefs.idioma}
+            entrar={() => {
+              setDespedida(false);
+              setDentro(true);
+            }}
+          />
+        </>
       )}
       <PanelPreferencias prefs={prefs} cambiar={cambiar} t={t} />
       <footer>{t('sitio.pie')}</footer>
@@ -225,6 +243,7 @@ function Inicio({
   ahorro,
   salir,
   sesionCaducada,
+  deBaja,
 }: {
   api: Api;
   t: T;
@@ -232,6 +251,7 @@ function Inicio({
   ahorro: boolean;
   salir: () => void;
   sesionCaducada: () => void;
+  deBaja: () => void;
 }) {
   const [pacientes, setPacientes] = useState<Paciente[] | null>(null);
   const [invitaciones, setInvitaciones] = useState<Invitacion[]>([]);
@@ -388,6 +408,7 @@ function Inicio({
           )
         }
       />
+      <MiCuenta api={api} t={t} idioma={idioma} error={aError} deBaja={deBaja} />
       <Boton variante="secundario" ancho onClick={salir}>
         {t('cliente.salir')}
       </Boton>
