@@ -31,7 +31,7 @@ describe('contador de ventanas fijas', () => {
   });
 
   it('las políticas cubren registro, códigos, ofertas y pagos, con más margen por IP que por usuario (CGNAT de ETECSA)', () => {
-    for (const g of ['codigo', 'acceso', 'registro', 'ofertas', 'pagos', 'notificacion_pago'] as const) {
+    for (const g of ['codigo', 'acceso', 'registro', 'ofertas', 'pagos', 'notificacion_pago', 'exportacion'] as const) {
       const p = POLITICAS[g];
       expect(p.porIp.max).toBeGreaterThan(0);
       if (p.porUsuario) expect(p.porIp.max).toBeGreaterThan(p.porUsuario.max);

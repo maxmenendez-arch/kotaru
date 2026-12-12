@@ -15,7 +15,7 @@ import { Reflector } from '@nestjs/core';
  * Los datos móviles de ETECSA salen por pocas IP compartidas (CGNAT), así que el límite por IP
  * es amplio y el fino es por usuario o por destino (los códigos ya tienen el suyo en la base).
  */
-export type GrupoLimite = 'codigo' | 'acceso' | 'registro' | 'ofertas' | 'pagos' | 'notificacion_pago';
+export type GrupoLimite = 'codigo' | 'acceso' | 'registro' | 'ofertas' | 'pagos' | 'notificacion_pago' | 'exportacion';
 
 export interface Ventana {
   max: number;
@@ -40,6 +40,8 @@ export const POLITICAS: Politicas = {
   pagos: { porIp: { max: 120, segundos: 600 }, porUsuario: { max: 10, segundos: 600 } },
   // Avisos de la pasarela (firmados y verificados contra su API): solo frena inundaciones.
   notificacion_pago: { porIp: { max: 300, segundos: 60 } },
+  // Exportar los datos propios (GET /yo/datos): consulta pesada, no hace falta más de unas pocas por hora.
+  exportacion: { porIp: { max: 30, segundos: 3600 }, porUsuario: { max: 5, segundos: 3600 } },
 };
 
 const CLAVE_LIMITE = 'e24:limite';

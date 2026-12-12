@@ -5,3 +5,5 @@ paquete-salida
 pnpm-lock.yaml
 docs/especificacion.md
 deploy/docker-compose.yml
+# Los escribe scripts/cola.mjs con JSON.stringify (D-78): Prettier los reformateaba en cada pasada.
+docs/nocturno/*.json

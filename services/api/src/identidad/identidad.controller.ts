@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, HttpCode, Ip, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Ip, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, type ApiBodyOptions, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { validar } from '../comun/validar';
 import { Autenticado, Publico, Yo } from './acceso';
 import { ContrasenaServicio, entrarConContrasena, fijarContrasena } from './contrasena.servicio';
 import { DobleFactorServicio } from './doble-factor.servicio';
+import { ExportacionServicio } from './exportacion.servicio';
 import { IdentidadServicio } from './identidad.servicio';
 import { SesionesServicio } from './sesiones.servicio';
 import { type Identidad, ROLES_PERSONAL } from './tokens';
@@ -147,7 +148,17 @@ export class YoController {
   constructor(
     private readonly dobleFactor: DobleFactorServicio,
     private readonly contrasena: ContrasenaServicio,
+    private readonly exportacion: ExportacionServicio,
   ) {}
+
+  /** Descarga en JSON todos los datos propios de la cuenta (A-11, D-78). Queda en la auditoría. */
+  @Get('datos')
+  @LimiteFrecuencia('exportacion')
+  @Header('Content-Disposition', 'attachment; filename="enfermera24-mis-datos.json"')
+  @Autenticado()
+  exportarDatos(@Yo() yo: Identidad, @Ip() ip: string) {
+    return this.exportacion.exportar(yo, ip);
+  }
 
   /** Fija o cambia la contraseña: pida antes un código (/auth/codigo) a su propio teléfono o email. */
   @Post('contrasena')
