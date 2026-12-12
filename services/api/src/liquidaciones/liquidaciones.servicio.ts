@@ -36,12 +36,14 @@ export class LiquidacionesServicio {
     const filas = [];
     for (const r of rows) {
       const s = await this.contabilidad.saldoPrestador(r.id, ahora);
-      const hecha = await this.pool.query('SELECT id FROM asiento WHERE clave_idempotencia = $1', [
+      const hecha = await this.pool.query<{ id: string }>('SELECT id FROM asiento WHERE clave_idempotencia = $1', [
         `liquidacion:${semana}:${r.id}`,
       ]);
+      const asientoId = hecha.rows[0]?.id ?? null;
       // Fuera quien no tiene nada pendiente, salvo que ya se le liquidó esta semana (para verlo hecho).
-      if (s.porPagar === 0 && s.deuda === 0 && !hecha.rows[0]) continue;
-      filas.push({ prestadorId: r.id, nombre: r.nombre, ...s, liquidadaEstaSemana: !!hecha.rows[0] });
+      if (s.porPagar === 0 && s.deuda === 0 && !asientoId) continue;
+      // `asientoId`: la liquidación de esta semana, para descargar su comprobante desde el panel (D-62).
+      filas.push({ prestadorId: r.id, nombre: r.nombre, ...s, liquidadaEstaSemana: !!asientoId, asientoId });
     }
     return { semana, prestadores: filas };
   }

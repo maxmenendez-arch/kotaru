@@ -85,6 +85,7 @@ describe.skipIf(!url)('liquidación semanal asistida (con Postgres)', () => {
         nombre: 'Yanet Núñez',
         liquidable: 8000,
         liquidadaEstaSemana: false,
+        asientoId: null,
       }),
     ]);
 
@@ -97,6 +98,7 @@ describe.skipIf(!url)('liquidación semanal asistida (con Postgres)', () => {
     expect((await pedir('GET', '/liquidaciones/propuesta', 'finanzas')).json().prestadores[0]).toMatchObject({
       liquidable: 0,
       liquidadaEstaSemana: true,
+      asientoId,
     });
     const auditoria = await pool.query(`SELECT 1 FROM auditoria WHERE accion = 'liquidar' AND entidad_id = $1`, [
       asientoId,

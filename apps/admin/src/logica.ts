@@ -757,3 +757,58 @@ export function claveAlerta(tipo: string): ClaveTexto {
     ? (`panel.fin.a_${tipo as (typeof TIPOS_ALERTA)[number]}` as const)
     : 'panel.fin.a_otra';
 }
+
+/* ── Panel 3 (F1-34): liquidaciones semanales (API de F1-22) ─────────────────────────────── */
+
+/** Quién ve y ejecuta las liquidaciones (la API exige lo mismo: `ROLES_LIQUIDAN`). */
+export const puedeLiquidar = (roles: readonly string[]) => ['administrador', 'finanzas'].some((r) => roles.includes(r));
+
+/** Una fila de `GET /liquidaciones/propuesta` (importes en centavos). */
+export interface FilaLiquidacion {
+  prestadorId: string;
+  nombre: string | null;
+  porPagar: number;
+  retenido: number;
+  disponible: number;
+  deuda: number;
+  liquidable: number;
+  liquidadaEstaSemana: boolean;
+  /** La liquidación de esta semana, si ya se hizo (para su comprobante). */
+  asientoId: string | null;
+}
+
+export interface PropuestaLiquidacion {
+  /** Lunes de la semana en La Habana (AAAA-MM-DD). */
+  semana: string;
+  prestadores: FilaLiquidacion[];
+}
+
+/** Respuesta de `POST /liquidaciones`. */
+export interface ResultadoLiquidacion {
+  semana: string;
+  asientoId: string | null;
+  pagado: number;
+  compensado: number;
+  repetida: boolean;
+}
+
+/** Qué se puede hacer con una fila: liquidar (con algo que pagar), ya hecha o nada que pagar. */
+export function estadoLiquidacion(f: FilaLiquidacion): 'hecha' | 'liquidable' | 'nada' {
+  if (f.liquidadaEstaSemana) return 'hecha';
+  return f.liquidable > 0 ? 'liquidable' : 'nada';
+}
+
+/** Rutas de los PDF (el panel los baja con sesión: un enlace directo no la llevaría). */
+const idiomaPdf = (idioma: Idioma) => (idioma === 'en' ? 'en' : 'es');
+
+export const rutaComprobante = (asientoId: string, idioma: Idioma) =>
+  `/liquidaciones/${encodeURIComponent(asientoId)}/comprobante?idioma=${idiomaPdf(idioma)}`;
+
+export const rutaCertificado = (prestadorId: string, anio: number, idioma: Idioma) =>
+  `/liquidaciones/certificado?anio=${anio}&prestadorId=${encodeURIComponent(prestadorId)}&idioma=${idiomaPdf(idioma)}`;
+
+/** Año del certificado: el de La Habana hoy; en enero, el anterior (el año que acaba de cerrarse). */
+export function anioCertificado(ahora = Date.now()): number {
+  const [anio, mes] = localHabana(ahora).fecha.split('-').map(Number);
+  return mes === 1 ? anio! - 1 : anio!;
+}

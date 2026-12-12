@@ -8,6 +8,14 @@ import {
   type CobroEfectivoPendiente,
   type Conciliacion,
   FILTROS_REEMBOLSOS,
+  type FilaLiquidacion as DatosLiquidacion,
+  type PropuestaLiquidacion,
+  type ResultadoLiquidacion,
+  anioCertificado,
+  estadoLiquidacion,
+  puedeLiquidar,
+  rutaCertificado,
+  rutaComprobante,
   type FiltroReembolsos,
   type Reembolso,
   TEXTO_MINIMO_REEMBOLSO,
@@ -427,7 +435,192 @@ export function Conciliaciones({ api, idioma, ahora }: { api: Api; idioma: Idiom
   );
 }
 
-/** Pestaña «Finanzas»: reembolsos (lista, pedir, segunda aprobación), efectivo sin confirmar y conciliación. */
+/** Guarda un PDF con un enlace de objeto (un enlace directo no llevaría la sesión). */
+function guardarArchivo(blob: Blob, nombre: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombre;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Un prestador en la liquidación de la semana: saldos en palabras, liquidar con confirmación y sus PDF. */
+export function FilaLiquidacion({
+  api,
+  idioma,
+  fila: f,
+  ahora,
+  alLiquidar,
+}: {
+  api: Api;
+  idioma: Idioma;
+  fila: DatosLiquidacion;
+  ahora?: number;
+  /** Tras pagar, con el mensaje: la lista se vuelve a pedir. */
+  alLiquidar?: (texto: string, tipo: TipoAviso) => void;
+}) {
+  const [confirmando, setConfirmando] = useState(false);
+  const [ocupado, setOcupado] = useState<'liquidar' | 'comprobante' | 'certificado' | null>(null);
+  const [mensaje, setMensaje] = useState<Mensaje | null>(null);
+  const nombre = f.nombre ?? t(idioma, 'panel.fin.sinNombre');
+  const estado = estadoLiquidacion(f);
+  const anio = anioCertificado(ahora);
+  const clases = ['incidencia'];
+  if (estado === 'liquidable') clases.push('reembolso--pendiente');
+
+  const liquidar = async () => {
+    setOcupado('liquidar');
+    setMensaje(null);
+    try {
+      const r = await api.pedir<ResultadoLiquidacion>('POST', '/liquidaciones', { prestadorId: f.prestadorId });
+      setConfirmando(false);
+      const texto = r.repetida
+        ? t(idioma, 'panel.fin.liquidadoRepetida', { nombre })
+        : r.pagado === 0 && r.compensado === 0
+          ? t(idioma, 'panel.fin.liquidadoNada', { nombre })
+          : t(idioma, 'panel.fin.liquidado', { nombre, pagado: usd(r.pagado), compensado: usd(r.compensado) });
+      const tipo: TipoAviso = r.repetida || r.pagado === 0 ? 'atencion' : 'exito';
+      if (alLiquidar) alLiquidar(texto, tipo);
+      else setMensaje({ tipo, texto });
+    } catch (e) {
+      setMensaje({ tipo: 'peligro', texto: t(idioma, 'panel.errorApi', { codigo: codigoDe(e) }) });
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  const bajar = async (que: 'comprobante' | 'certificado') => {
+    setOcupado(que);
+    setMensaje(null);
+    try {
+      const ruta =
+        que === 'comprobante' && f.asientoId
+          ? rutaComprobante(f.asientoId, idioma)
+          : rutaCertificado(f.prestadorId, anio, idioma);
+      const archivo =
+        que === 'comprobante' && f.asientoId
+          ? `comprobante-${f.asientoId.slice(0, 8)}.pdf`
+          : `certificado-ingresos-${anio}-${f.prestadorId.slice(0, 8)}.pdf`;
+      guardarArchivo(await api.descargar(ruta), archivo);
+      setMensaje({ tipo: 'exito', texto: t(idioma, 'panel.fin.descargado', { archivo }) });
+    } catch (e) {
+      setMensaje({ tipo: 'peligro', texto: t(idioma, 'panel.errorApi', { codigo: codigoDe(e) }) });
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  return (
+    <li className={clases.join(' ')}>
+      <h4 className="incidencia__titulo">
+        {nombre}
+        {' · '}
+        {estado === 'hecha' ? '✓ ' : ''}
+        {estado === 'liquidable'
+          ? `${t(idioma, 'panel.fin.l_liquidable')}: ${usd(f.liquidable)}`
+          : t(idioma, estado === 'hecha' ? 'panel.fin.l_hecha' : 'panel.fin.l_nada')}
+      </h4>
+      <p className="detalle">
+        {t(idioma, 'panel.fin.l_porPagar')}: {usd(f.porPagar)}
+        {' · '}
+        {t(idioma, 'panel.fin.l_retenido')}: {usd(f.retenido)}
+        {' · '}
+        {t(idioma, 'panel.fin.l_disponible')}: {usd(f.disponible)}
+        {' · '}
+        {t(idioma, 'panel.fin.l_deuda')}: {usd(f.deuda)}
+      </p>
+      {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
+      {estado === 'liquidable' && !confirmando && (
+        <Boton variante="primario" onClick={() => setConfirmando(true)}>
+          {t(idioma, 'panel.fin.liquidar', { importe: usd(f.liquidable) })}
+        </Boton>
+      )}
+      {estado === 'liquidable' && confirmando && (
+        <div role="group" aria-label={t(idioma, 'panel.fin.liquidar', { importe: usd(f.liquidable) })}>
+          <p>
+            <strong>{t(idioma, 'panel.fin.confirmarLiquidar', { importe: usd(f.liquidable), nombre })}</strong>
+          </p>
+          <div className="fila-acciones">
+            <Boton variante="primario" onClick={() => void liquidar()} cargando={ocupado === 'liquidar'}>
+              {t(idioma, 'panel.fin.confirmar')}
+            </Boton>
+            <Boton variante="secundario" onClick={() => setConfirmando(false)} disabled={ocupado === 'liquidar'}>
+              {t(idioma, 'panel.fin.noLiquidar')}
+            </Boton>
+          </div>
+        </div>
+      )}
+      <div className="fila-acciones">
+        {f.asientoId && (
+          <Boton variante="secundario" onClick={() => void bajar('comprobante')} cargando={ocupado === 'comprobante'}>
+            {t(idioma, 'panel.fin.comprobante')}
+          </Boton>
+        )}
+        <Boton variante="secundario" onClick={() => void bajar('certificado')} cargando={ocupado === 'certificado'}>
+          {t(idioma, 'panel.fin.certificado', { anio })}
+        </Boton>
+      </div>
+    </li>
+  );
+}
+
+/** Liquidación semanal asistida (F1-22): la propuesta de la semana y pagar uno a uno. */
+export function Liquidaciones({ api, idioma, ahora }: { api: Api; idioma: Idioma; ahora?: number }) {
+  const [propuesta, setPropuesta] = useState<PropuestaLiquidacion | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [cargando, setCargando] = useState(false);
+  const [mensaje, setMensaje] = useState<Mensaje | null>(null);
+  const cargar = useCallback(() => {
+    setCargando(true);
+    setError(null);
+    api
+      .pedir<PropuestaLiquidacion>('GET', '/liquidaciones/propuesta')
+      .then(setPropuesta)
+      .catch((e: unknown) => setError(codigoDe(e)))
+      .finally(() => setCargando(false));
+  }, [api]);
+  useEffect(cargar, [cargar]);
+
+  return (
+    <section aria-labelledby="titulo-liquidaciones">
+      <h3 id="titulo-liquidaciones">{t(idioma, 'panel.fin.liquidaciones')}</h3>
+      <p className="detalle">{t(idioma, 'panel.fin.liquidacionesAyuda')}</p>
+      {propuesta && <p>{t(idioma, 'panel.fin.semana', { semana: propuesta.semana })}</p>}
+      {error && <Aviso tipo="peligro">{t(idioma, 'panel.errorApi', { codigo: error })}</Aviso>}
+      {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
+      <Boton variante="secundario" onClick={cargar} cargando={cargando}>
+        {t(idioma, 'panel.actualizarAhora')}
+      </Boton>
+      {!propuesta && !error && <p role="status">{t(idioma, 'comun.cargando')}</p>}
+      {propuesta && propuesta.prestadores.length === 0 && (
+        <p className="vacio">{t(idioma, 'panel.fin.liquidacionesVacio')}</p>
+      )}
+      {propuesta && propuesta.prestadores.length > 0 && (
+        <ul className="incidencias" aria-live="polite">
+          {propuesta.prestadores.map((f) => (
+            <FilaLiquidacion
+              key={f.prestadorId}
+              api={api}
+              idioma={idioma}
+              fila={f}
+              ahora={ahora}
+              alLiquidar={(texto, tipo) => {
+                setMensaje({ tipo, texto });
+                cargar();
+              }}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Pestaña «Finanzas»: reembolsos (lista, pedir, segunda aprobación), efectivo sin confirmar, conciliación y liquidaciones. */
 export function Finanzas({
   api,
   idioma,
@@ -507,6 +700,7 @@ export function Finanzas({
       <PedirReembolso api={api} idioma={idioma} alPedir={cargar} />
       {puedeVerEfectivo(roles) && <CobrosEfectivo api={api} idioma={idioma} />}
       {puedeVerConciliacion(roles) && <Conciliaciones api={api} idioma={idioma} />}
+      {puedeLiquidar(roles) && <Liquidaciones api={api} idioma={idioma} />}
     </section>
   );
 }
