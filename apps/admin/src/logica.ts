@@ -539,6 +539,56 @@ export const TIPOS_SENAL: SenalFuga['tipo'][] = [
   'caida_disponibilidad',
 ];
 
+/* F1-42, parte 3 (D-87): acciones sobre una señal (encuesta, crédito de regreso, tarea para coordinación). */
+
+export type TipoAccionRetencion = 'encuesta' | 'credito_regreso' | 'tarea';
+
+export interface AccionRetencionVista {
+  id: string;
+  tipo: TipoAccionRetencion;
+  senal: { tipo: SenalFuga['tipo']; clienteId: string | null; prestadorId: string };
+  importeUsd: number | null;
+  estado: 'abierta' | 'hecha' | null;
+  nota: string | null;
+  creadaEn: string;
+  cerradaEn: string | null;
+}
+
+export interface AccionesRetencion {
+  diasEntreAcciones: number;
+  creditoPorDefectoUsd: number;
+  creditoMaximoUsd: number;
+  recientes: AccionRetencionVista[];
+  tareas: AccionRetencionVista[];
+}
+
+export const RUTA_ACCIONES_RETENCION = '/panel/retencion/acciones';
+export const rutaCerrarTareaRetencion = (id: string) => `/panel/retencion/tareas/${encodeURIComponent(id)}/hecha`;
+
+/** Quién puede actuar sobre una señal: coordinación y administración (finanzas solo mira). */
+export const puedeActuarRetencion = (roles: readonly string[]) =>
+  ['administrador', 'coordinador'].some((r) => roles.includes(r));
+
+/**
+ * Acciones que admite una señal y si ya están hechas: la encuesta y el crédito solo con cliente y no
+ * se repiten al mismo par en el plazo de la API; la tarea, mientras haya una abierta para esa señal y par.
+ */
+export function accionesDeSenal(
+  s: Pick<SenalFuga, 'tipo' | 'clienteId' | 'prestadorId'>,
+  acciones: AccionesRetencion | null,
+): Array<{ tipo: TipoAccionRetencion; hecha: boolean }> {
+  const tipos: TipoAccionRetencion[] = s.clienteId ? ['encuesta', 'credito_regreso', 'tarea'] : ['tarea'];
+  const mismoPar = (a: AccionRetencionVista) =>
+    a.senal.prestadorId === s.prestadorId && (a.senal.clienteId ?? null) === (s.clienteId ?? null);
+  return tipos.map((tipo) => ({
+    tipo,
+    hecha:
+      tipo === 'tarea'
+        ? (acciones?.tareas ?? []).some((a) => mismoPar(a) && a.senal.tipo === s.tipo)
+        : (acciones?.recientes ?? []).some((a) => mismoPar(a) && a.tipo === tipo),
+  }));
+}
+
 /** Ruta de la API de retención para los últimos `dias` días hasta `ahora` (mismo periodo que los indicadores). */
 export function rutaRetencion(dias: number, ahora = Date.now()): string {
   return rutaIndicadores(dias, ahora).replace('/panel/indicadores?', '/panel/retencion?');

@@ -70,6 +70,7 @@ import { DiagnosticoServicio } from './diagnostico/diagnostico.servicio';
 import { PanelController } from './panel/panel.controller';
 import { IndicadoresServicio } from './panel/indicadores.servicio';
 import { RetencionServicio } from './panel/retencion.servicio';
+import { AccionesRetencionServicio } from './panel/acciones-retencion.servicio';
 import { SistemaServicio } from './panel/sistema.servicio';
 import { PanelServicio } from './panel/panel.servicio';
 import { ReembolsosController } from './reembolsos/reembolsos.controller';
@@ -198,6 +199,7 @@ export class AppModule {
       PanelServicio,
       IndicadoresServicio,
       RetencionServicio,
+      AccionesRetencionServicio,
       SistemaServicio,
       ReembolsosServicio,
       ConciliacionServicio,

@@ -240,6 +240,24 @@ export const en: Textos = {
     senalDetalle: 'Client {cliente} · provider {prestador} · {n} times · last: {fecha}',
     senalDetalleCaida:
       'Provider {prestador} · {disponibles} h per week available in the next 14 days, worked {trabajadas} h per week in the last 28 · last service: {fecha}',
+    accionRetencion: {
+      encuesta: 'Send survey',
+      credito_regreso: 'Give a come-back credit ({importe})',
+      tarea: 'Create a coordination task',
+    },
+    accionHecha: {
+      encuesta: 'Survey sent',
+      credito_regreso: 'Credit given',
+      tarea: 'Task open',
+    },
+    accionesAyuda:
+      'Actions never penalise anyone. The survey and the credit reach the client as a notice and are not repeated for the same pair within {dias} days. The task is to call or review with the provider, who has the right to explain.',
+    confirmarCredito: 'Give a {importe} credit to client {cliente}? It is audited.',
+    accionError: 'The action could not be done: {codigo}',
+    tareasRetencion: 'Coordination tasks ({n})',
+    sinTareas: 'No open tasks.',
+    tareaDetalle: '{senal} · client {cliente} · provider {prestador} · created {fecha}',
+    marcarHecha: 'Mark done',
     embudo: 'Request funnel',
     embudoAyuda:
       'Of the requests created in the period, how many reached each step. Conversion is measured from the previous step. Counts only.',
@@ -794,6 +812,8 @@ export const en: Textos = {
     cancelacion: '{marca}: the service on {fecha} was cancelled. Check the app.',
     emergencia: '{marca}: urgent notice about the service on {fecha}. Open the app or call coordination.',
     alertaSistema: '{marca} system alert: {alerta} See the «System» tab in the panel.',
+    encuestaRetencion: '{marca}: how was our service? Tell us in the app what we can do better.',
+    creditoRegreso: '{marca}: we left you a {importe} credit for your next service. We hope to see you soon.',
   },
   acceso: {
     tuTelefonoOEmail: 'Your phone or email',

@@ -243,6 +243,24 @@ export const es = {
     senalDetalle: 'Cliente {cliente} · prestador {prestador} · {n} veces · último: {fecha}',
     senalDetalleCaida:
       'Prestador {prestador} · {disponibles} h por semana disponibles en los próximos 14 días, trabajó {trabajadas} h por semana en los últimos 28 · último servicio: {fecha}',
+    accionRetencion: {
+      encuesta: 'Enviar encuesta',
+      credito_regreso: 'Dar crédito de regreso ({importe})',
+      tarea: 'Crear tarea para coordinación',
+    },
+    accionHecha: {
+      encuesta: 'Encuesta enviada',
+      credito_regreso: 'Crédito dado',
+      tarea: 'Tarea abierta',
+    },
+    accionesAyuda:
+      'Las acciones no sancionan a nadie. La encuesta y el crédito llegan al cliente por aviso y no se repiten al mismo par en {dias} días. La tarea es para llamar o revisar con el prestador, que tiene derecho a explicarse.',
+    confirmarCredito: '¿Dar un crédito de {importe} al cliente {cliente}? Queda auditado.',
+    accionError: 'No se pudo hacer la acción: {codigo}',
+    tareasRetencion: 'Tareas de coordinación ({n})',
+    sinTareas: 'No hay tareas abiertas.',
+    tareaDetalle: '{senal} · cliente {cliente} · prestador {prestador} · creada {fecha}',
+    marcarHecha: 'Marcar hecha',
     embudo: 'Embudo de solicitudes',
     embudoAyuda:
       'De las solicitudes creadas en el periodo, cuántas llegaron a cada paso. La conversión se mide desde el paso anterior. Solo recuentos.',
@@ -800,6 +818,8 @@ export const es = {
     cancelacion: '{marca}: se canceló el servicio del {fecha}. Revise la app.',
     emergencia: '{marca}: aviso urgente sobre el servicio del {fecha}. Abra la app o llame a coordinación.',
     alertaSistema: '{marca}, alerta del sistema: {alerta} Mire la pestaña «Sistema» del panel.',
+    encuestaRetencion: '{marca}: ¿cómo le fue con nuestro servicio? Cuéntenos en la app qué podemos mejorar.',
+    creditoRegreso: '{marca}: le dejamos un crédito de {importe} para su próximo servicio. Le esperamos.',
   },
   acceso: {
     tuTelefonoOEmail: 'Tu teléfono o email',

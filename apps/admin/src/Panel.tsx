@@ -172,7 +172,9 @@ export function Panel({ api: apiInicial, idioma = idiomaNavegador }: { api?: Api
           {vista === 'finanzas' && puedeVerFinanzas(yo.roles) && (
             <Finanzas api={api} idioma={idioma} roles={yo.roles} usuarioId={yo.usuarioId} />
           )}
-          {vista === 'indicadores' && puedeVerIndicadores(yo.roles) && <Indicadores api={api} idioma={idioma} />}
+          {vista === 'indicadores' && puedeVerIndicadores(yo.roles) && (
+            <Indicadores api={api} idioma={idioma} roles={yo.roles} />
+          )}
           {vista === 'sistema' && puedeVerSistema(yo.roles) && <Sistema api={api} idioma={idioma} />}
           {vista === 'auditoria' && puedeVerAuditoria(yo.roles) && <Auditoria api={api} idioma={idioma} />}
         </>

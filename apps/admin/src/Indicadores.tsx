@@ -10,6 +10,7 @@ import {
   PERIODOS_INDICADORES,
   cifraIndicador,
   horaCuba,
+  puedeActuarRetencion,
   rutaIndicadores,
   textoBase,
   textoMeta,
@@ -38,7 +39,7 @@ export function TarjetaIndicador({ idioma, indicador: i }: { idioma: Idioma; ind
   );
 }
 
-export function Indicadores({ api, idioma }: { api: Api; idioma: Idioma }) {
+export function Indicadores({ api, idioma, roles = [] }: { api: Api; idioma: Idioma; roles?: readonly string[] }) {
   const [dias, setDias] = useState<number>(30);
   const [informe, setInforme] = useState<InformeIndicadores | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +97,7 @@ export function Indicadores({ api, idioma }: { api: Api; idioma: Idioma }) {
           </ul>
         </>
       )}
-      <Retencion api={api} idioma={idioma} dias={dias} version={version} />
+      <Retencion api={api} idioma={idioma} dias={dias} version={version} puedeActuar={puedeActuarRetencion(roles)} />
     </section>
   );
 }

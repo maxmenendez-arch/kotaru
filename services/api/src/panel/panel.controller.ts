@@ -1,10 +1,11 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Ip, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Ip, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { validar } from '../comun/validar';
 import { Roles, Yo } from '../identidad/acceso';
 import type { Identidad } from '../identidad/tokens';
 import { periodoIndicadores, resolverPeriodo } from './indicadores';
+import { AccionesRetencionServicio, accionRetencion, cierreTarea } from './acciones-retencion.servicio';
 import { IndicadoresServicio } from './indicadores.servicio';
 import { PanelServicio, altaTelefonica, filtroCola } from './panel.servicio';
 import { RetencionServicio } from './retencion.servicio';
@@ -24,6 +25,7 @@ export class PanelController {
     private readonly panel: PanelServicio,
     private readonly indicadoresClave: IndicadoresServicio,
     private readonly retencionServicio: RetencionServicio,
+    private readonly accionesRetencion: AccionesRetencionServicio,
     private readonly sistema: SistemaServicio,
   ) {}
 
@@ -78,6 +80,31 @@ export class PanelController {
     const periodo = resolverPeriodo(validar(periodoIndicadores, consulta));
     if (!periodo) throw new BadRequestException({ error: 'rango_invalido' });
     return this.retencionServicio.calcular(periodo.desde, periodo.hasta);
+  }
+
+  /** Acciones de los últimos 30 días y bandeja de tareas abiertas de la coordinación (F1-42, D-87). */
+  @Get('retencion/acciones')
+  @Roles('coordinador', 'finanzas', 'administrador')
+  accionesRetencionRecientes() {
+    return this.accionesRetencion.listar();
+  }
+
+  /**
+   * Acción sobre una señal de fuga (F1-42, D-87): encuesta al cliente, crédito de regreso o tarea para
+   * la coordinación. Auditada; la misma encuesta o crédito al mismo par no se repite en 30 días.
+   */
+  @Post('retencion/acciones')
+  @Roles('coordinador', 'administrador')
+  accionRetencion(@Yo() yo: Identidad, @Body() cuerpo: unknown, @Ip() ip: string) {
+    return this.accionesRetencion.crear(yo, validar(accionRetencion, cuerpo), ip);
+  }
+
+  /** Marca hecha una tarea de la bandeja de retención, con una nota opcional. */
+  @Post('retencion/tareas/:id/hecha')
+  @HttpCode(200)
+  @Roles('coordinador', 'administrador')
+  cerrarTareaRetencion(@Yo() yo: Identidad, @Param('id') id: string, @Body() cuerpo: unknown, @Ip() ip: string) {
+    return this.accionesRetencion.cerrarTarea(yo, id, validar(cierreTarea, cuerpo ?? {}).nota, ip);
   }
 
   /**

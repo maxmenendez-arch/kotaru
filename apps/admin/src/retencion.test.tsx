@@ -1,7 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { type InformeRetencion, rutaRetencion } from './logica';
-import { VistaRetencion } from './Retencion';
+import {
+  type AccionesRetencion,
+  type InformeRetencion,
+  accionesDeSenal,
+  puedeActuarRetencion,
+  rutaCerrarTareaRetencion,
+  rutaRetencion,
+} from './logica';
+import { type Actuar, VistaRetencion } from './Retencion';
 
 const informe: InformeRetencion = {
   desde: '2026-11-12T16:00:00.000Z',
@@ -98,5 +105,79 @@ describe('F1-42: retención y fuga en el panel', () => {
     // Sin embudo (API anterior): no se pinta la sección.
     const sin = renderToStaticMarkup(<VistaRetencion idioma="es-CU" informe={{ ...informe, embudo: undefined }} />);
     expect(sin).not.toContain('Embudo de solicitudes');
+  });
+
+  const C1 = '11111111-1111-4111-8111-111111111111';
+  const P1 = '22222222-2222-4222-8222-222222222222';
+  const P5 = '55555555-5555-4555-8555-555555555555';
+  const acciones: AccionesRetencion = {
+    diasEntreAcciones: 30,
+    creditoPorDefectoUsd: 5,
+    creditoMaximoUsd: 25,
+    recientes: [
+      {
+        id: 'a1',
+        tipo: 'encuesta',
+        senal: { tipo: 'par_sin_volver', clienteId: C1, prestadorId: P1 },
+        importeUsd: null,
+        estado: null,
+        nota: null,
+        creadaEn: '2026-12-11T14:00:00.000Z',
+        cerradaEn: null,
+      },
+    ],
+    tareas: [
+      {
+        id: 't1',
+        tipo: 'tarea',
+        senal: { tipo: 'caida_disponibilidad', clienteId: null, prestadorId: P5 },
+        importeUsd: null,
+        estado: 'abierta',
+        nota: 'Llamar el lunes',
+        creadaEn: '2026-12-12T14:00:00.000Z',
+        cerradaEn: null,
+      },
+    ],
+  };
+  const actuar: Actuar = { acciones, ocupado: false, onAccion: () => undefined, onCerrar: () => undefined };
+
+  it('acciones posibles por señal: sin cliente solo la tarea; las hechas no se repiten', () => {
+    expect(puedeActuarRetencion(['coordinador'])).toBe(true);
+    expect(puedeActuarRetencion(['administrador'])).toBe(true);
+    expect(puedeActuarRetencion(['finanzas'])).toBe(false);
+    expect(rutaCerrarTareaRetencion('t1')).toBe('/panel/retencion/tareas/t1/hecha');
+    expect(accionesDeSenal(informe.senales[0]!, acciones)).toEqual([
+      { tipo: 'encuesta', hecha: true },
+      { tipo: 'credito_regreso', hecha: false },
+      { tipo: 'tarea', hecha: false },
+    ]);
+    expect(accionesDeSenal(informe.senales[2]!, acciones)).toEqual([{ tipo: 'tarea', hecha: true }]);
+    // La tarea abierta es de otra señal del mismo prestador: esta sí admite una.
+    expect(accionesDeSenal({ ...informe.senales[2]!, tipo: 'par_sin_volver' }, acciones)).toEqual([
+      { tipo: 'tarea', hecha: false },
+    ]);
+    expect(accionesDeSenal(informe.senales[1]!, null).every((a) => !a.hecha)).toBe(true);
+  });
+
+  it('botones por señal y bandeja de tareas en los dos idiomas; finanzas no ve botones', () => {
+    const es = renderToStaticMarkup(<VistaRetencion idioma="es-CU" informe={informe} actuar={actuar} />);
+    expect(es).toContain('Las acciones no sancionan a nadie');
+    expect(es).toContain('Encuesta enviada');
+    expect(es).toContain('Dar crédito de regreso (5.00 USD)');
+    expect(es).toContain('Crear tarea para coordinación');
+    expect(es).toContain('Tarea abierta');
+    expect(es).toContain('Tareas de coordinación (1)');
+    expect(es).toContain('Llamar el lunes');
+    expect(es).toContain('Marcar hecha');
+    const en = renderToStaticMarkup(
+      <VistaRetencion idioma="en" informe={informe} actuar={{ ...actuar, acciones: { ...acciones, tareas: [] } }} />,
+    );
+    expect(en).toContain('Send survey');
+    expect(en).toContain('Give a come-back credit (5.00 USD)');
+    expect(en).toContain('Coordination tasks (0)');
+    expect(en).toContain('No open tasks.');
+    const soloLectura = renderToStaticMarkup(<VistaRetencion idioma="es-CU" informe={informe} />);
+    expect(soloLectura).not.toContain('<button');
+    expect(soloLectura).not.toContain('Tareas de coordinación');
   });
 });

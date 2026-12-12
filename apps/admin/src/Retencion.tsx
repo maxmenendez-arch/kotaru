@@ -1,25 +1,51 @@
 import type { Idioma } from '@e24/config';
 import { t } from '@e24/textos';
-import { Aviso } from '@e24/ui';
-import { useEffect, useState } from 'react';
+import { Aviso, Boton } from '@e24/ui';
+import { useCallback, useEffect, useState } from 'react';
 import { type Api, ErrorApi } from './api';
 import {
+  type AccionesRetencion,
   type EmbudoSolicitudes,
   type InformeRetencion,
+  RUTA_ACCIONES_RETENCION,
+  type SenalFuga,
   TIPOS_SENAL,
+  type TipoAccionRetencion,
+  accionesDeSenal,
   cifraIndicador,
   horaCuba,
   idCorto,
+  rutaCerrarTareaRetencion,
   rutaRetencion,
+  usd,
 } from './logica';
 
-/* F1-42 (D-85, D-86): recompra a 30, 60 y 90 días, clientes con 2 o más servicios, señales de fuga y embudo. Solo lectura. */
+/*
+ * F1-42 (D-85, D-86, D-87): recompra a 30, 60 y 90 días, clientes con 2 o más servicios, señales de
+ * fuga y embudo; y, para coordinación y administración, acciones por señal y la bandeja de tareas.
+ */
+
+/** Lo que hace falta para actuar; sin ello la vista es de solo lectura (finanzas). */
+export interface Actuar {
+  acciones: AccionesRetencion | null;
+  onAccion: (tipo: TipoAccionRetencion, senal: SenalFuga) => void;
+  onCerrar: (id: string) => void;
+  ocupado: boolean;
+}
 
 const fraccion = (idioma: Idioma, valor: number | null) =>
   cifraIndicador(idioma, 'fraccion', valor) ?? t(idioma, 'panel.sinDatos');
 
 /** El informe ya cargado: tarjetas de recompra y lista de señales agrupadas por tipo. */
-export function VistaRetencion({ idioma, informe }: { idioma: Idioma; informe: InformeRetencion }) {
+export function VistaRetencion({
+  idioma,
+  informe,
+  actuar,
+}: {
+  idioma: Idioma;
+  informe: InformeRetencion;
+  actuar?: Actuar;
+}) {
   return (
     <>
       <ul className="indicadores">
@@ -43,6 +69,9 @@ export function VistaRetencion({ idioma, informe }: { idioma: Idioma; informe: I
         </li>
       </ul>
       <h4>{t(idioma, 'panel.senalesFuga')}</h4>
+      {actuar?.acciones && (
+        <p className="detalle">{t(idioma, 'panel.accionesAyuda', { dias: actuar.acciones.diasEntreAcciones })}</p>
+      )}
       {informe.senales.length === 0 ? (
         <p className="detalle">{t(idioma, 'panel.sinSenales')}</p>
       ) : (
@@ -70,6 +99,7 @@ export function VistaRetencion({ idioma, informe }: { idioma: Idioma; informe: I
                           n: s.cuenta,
                           fecha: horaCuba(s.ultimo),
                         })}
+                    {actuar?.acciones && <BotonesSenal idioma={idioma} senal={s} actuar={actuar} />}
                   </li>
                 ))}
               </ul>
@@ -77,8 +107,65 @@ export function VistaRetencion({ idioma, informe }: { idioma: Idioma; informe: I
           );
         })
       )}
+      {actuar?.acciones && <BandejaTareas idioma={idioma} actuar={actuar} />}
       {informe.embudo && <VistaEmbudo idioma={idioma} embudo={informe.embudo} />}
     </>
+  );
+}
+
+/** Botones de una señal; los ya hechos salen como texto, no como botón. */
+function BotonesSenal({ idioma, senal, actuar }: { idioma: Idioma; senal: SenalFuga; actuar: Actuar }) {
+  const importe = usd(Math.round((actuar.acciones?.creditoPorDefectoUsd ?? 0) * 100));
+  return (
+    <span className="acciones-senal">
+      {accionesDeSenal(senal, actuar.acciones).map(({ tipo, hecha }) =>
+        hecha ? (
+          <span key={tipo} className="detalle">
+            {' · '}
+            {t(idioma, `panel.accionHecha.${tipo}`)}
+          </span>
+        ) : (
+          <Boton
+            key={tipo}
+            variante="secundario"
+            disabled={actuar.ocupado}
+            onClick={() => actuar.onAccion(tipo, senal)}
+          >
+            {t(idioma, `panel.accionRetencion.${tipo}`, { importe })}
+          </Boton>
+        ),
+      )}
+    </span>
+  );
+}
+
+/** Tareas abiertas de coordinación (llamar o revisar con el prestador), de la más antigua a la más nueva. */
+function BandejaTareas({ idioma, actuar }: { idioma: Idioma; actuar: Actuar }) {
+  const tareas = actuar.acciones?.tareas ?? [];
+  return (
+    <section aria-labelledby="titulo-tareas-retencion">
+      <h4 id="titulo-tareas-retencion">{t(idioma, 'panel.tareasRetencion', { n: tareas.length })}</h4>
+      {tareas.length === 0 ? (
+        <p className="detalle">{t(idioma, 'panel.sinTareas')}</p>
+      ) : (
+        <ul>
+          {tareas.map((a) => (
+            <li key={a.id}>
+              {t(idioma, 'panel.tareaDetalle', {
+                senal: t(idioma, `panel.senal.${a.senal.tipo}`),
+                cliente: idCorto(a.senal.clienteId) ?? '—',
+                prestador: idCorto(a.senal.prestadorId) ?? '',
+                fecha: horaCuba(a.creadaEn),
+              })}
+              {a.nota && <span className="detalle"> · {a.nota}</span>}{' '}
+              <Boton variante="secundario" disabled={actuar.ocupado} onClick={() => actuar.onCerrar(a.id)}>
+                {t(idioma, 'panel.marcarHecha')}
+              </Boton>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -113,9 +200,72 @@ function VistaEmbudo({ idioma, embudo }: { idioma: Idioma; embudo: EmbudoSolicit
 }
 
 /** Carga el informe de retención del mismo periodo que los indicadores. */
-export function Retencion({ api, idioma, dias, version }: { api: Api; idioma: Idioma; dias: number; version: number }) {
+export function Retencion({
+  api,
+  idioma,
+  dias,
+  version,
+  puedeActuar = false,
+}: {
+  api: Api;
+  idioma: Idioma;
+  dias: number;
+  version: number;
+  puedeActuar?: boolean;
+}) {
   const [informe, setInforme] = useState<InformeRetencion | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [acciones, setAcciones] = useState<AccionesRetencion | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [errorAccion, setErrorAccion] = useState<string | null>(null);
+  const codigo = (e: unknown) => (e instanceof ErrorApi ? e.codigo : 'desconocido');
+
+  const cargarAcciones = useCallback(() => {
+    if (!puedeActuar) return Promise.resolve();
+    return api
+      .pedir<AccionesRetencion>('GET', RUTA_ACCIONES_RETENCION)
+      .then(setAcciones)
+      .catch(() => setAcciones(null));
+  }, [api, puedeActuar]);
+
+  useEffect(() => {
+    void cargarAcciones();
+  }, [cargarAcciones, version]);
+
+  const hacer = (peticion: () => Promise<unknown>) => {
+    setOcupado(true);
+    setErrorAccion(null);
+    peticion()
+      .then(cargarAcciones)
+      .catch((e: unknown) => setErrorAccion(codigo(e)))
+      .finally(() => setOcupado(false));
+  };
+
+  const actuar: Actuar | undefined = puedeActuar
+    ? {
+        acciones,
+        ocupado,
+        onAccion: (tipo, senal) => {
+          if (
+            tipo === 'credito_regreso' &&
+            !window.confirm(
+              t(idioma, 'panel.confirmarCredito', {
+                importe: usd(Math.round((acciones?.creditoPorDefectoUsd ?? 0) * 100)),
+                cliente: idCorto(senal.clienteId) ?? '',
+              }),
+            )
+          )
+            return;
+          hacer(() =>
+            api.pedir('POST', RUTA_ACCIONES_RETENCION, {
+              tipo,
+              senal: { tipo: senal.tipo, clienteId: senal.clienteId, prestadorId: senal.prestadorId },
+            }),
+          );
+        },
+        onCerrar: (id) => hacer(() => api.pedir('POST', rutaCerrarTareaRetencion(id), {})),
+      }
+    : undefined;
 
   useEffect(() => {
     setError(null);
@@ -131,7 +281,8 @@ export function Retencion({ api, idioma, dias, version }: { api: Api; idioma: Id
       <p className="detalle">{t(idioma, 'panel.retencionAyuda')}</p>
       {error && <Aviso tipo="peligro">{t(idioma, 'panel.errorApi', { codigo: error })}</Aviso>}
       {!informe && !error && <p role="status">{t(idioma, 'comun.cargando')}</p>}
-      {informe && <VistaRetencion idioma={idioma} informe={informe} />}
+      {errorAccion && <Aviso tipo="peligro">{t(idioma, 'panel.accionError', { codigo: errorAccion })}</Aviso>}
+      {informe && <VistaRetencion idioma={idioma} informe={informe} actuar={actuar} />}
     </section>
   );
 }
