@@ -900,6 +900,7 @@ export type CodigoAlertaSistema =
   | 'avisos_atascados'
   | 'tareas_fallidas'
   | 'errores_5xx'
+  | 'cola_atascada'
   | 'redis_error'
   | 'base_error';
 
@@ -921,6 +922,8 @@ export interface EstadoSistema {
   ultimaCopiaOk: string | null;
   avisosFallidos24h: number;
   avisosAtascados: number;
+  /** Trabajos de la cola del worker; null si Redis no responde (D-84). */
+  cola?: { espera: number; activos: number; fallidos: number; retrasados: number } | null;
   api: {
     ventanaMinutos: number;
     desde: string;

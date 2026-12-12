@@ -16,7 +16,7 @@ import { NotificacionesServicio } from './notificaciones/notificaciones.servicio
 import { CalificacionesServicio } from './incidencias/calificaciones.servicio';
 import { CopiasServicio, errorSeguro } from './copias/copias.servicio';
 import { hoyEnLaHabana } from './catalogo/catalogo.servicio';
-import { CLAVE_TAREAS, type ResultadoTarea } from './panel/sistema.servicio';
+import { CLAVE_TAREAS, COLA_TAREAS, SistemaServicio, type ResultadoTarea } from './panel/sistema.servicio';
 
 /**
  * Worker de tareas asíncronas (BullMQ). Cada minuto: latido y paso de asignación (vencer
@@ -25,7 +25,7 @@ import { CLAVE_TAREAS, type ResultadoTarea } from './panel/sistema.servicio';
  * del día anterior contra la pasarela; a las 3:30, copia de seguridad cifrada con prueba de restauración.
  * Usa los mismos servicios que la API.
  */
-const COLA = 'e24-tareas';
+const COLA = COLA_TAREAS;
 const log = registro('worker');
 
 async function arrancar(): Promise<void> {
@@ -44,6 +44,7 @@ async function arrancar(): Promise<void> {
   const notificaciones = app.get(NotificacionesServicio);
   const calificaciones = app.get(CalificacionesServicio);
   const copias = app.get(CopiasServicio);
+  const sistema = app.get(SistemaServicio);
 
   const cola = new Queue(COLA, { connection: conexion });
   await cola.upsertJobScheduler('latido-minuto', { every: 60_000 }, { name: 'latido', data: {} });
@@ -69,8 +70,15 @@ async function arrancar(): Promise<void> {
   const trabajador = new Worker(
     COLA,
     async (trabajo) => {
-      if (trabajo.name === 'latido')
+      if (trabajo.name === 'latido') {
         await conexion.set('e24:worker:ultimo_latido', new Date().toISOString(), 'EX', 300);
+        // Alertas del sistema a la coordinación, una vez al día por alerta (D-84). Si falla, solo se registra.
+        try {
+          await sistema.avisarCoordinacion();
+        } catch (e) {
+          log.error(`alertas a la coordinación: no se pudieron encolar (${errorSeguro(e)})`);
+        }
+      }
       if (trabajo.name === 'asignacion') {
         // Primero confirmación previa y sustituciones (F1-24): un turno sustituido se ofrece en la misma vuelta.
         const p = await sustitucion.procesar();

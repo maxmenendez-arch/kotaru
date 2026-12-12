@@ -7,7 +7,16 @@ import { Metricas, clase, percentil } from '../src/comun/metricas';
 import { leerEntorno } from '../src/config/entorno';
 import { migrar } from '../src/db/migrar';
 import { SesionesServicio } from '../src/identidad/sesiones.servicio';
-import { alertasSistema, leerTareas, type DatosSistema } from '../src/panel/sistema.servicio';
+import { renderizar } from '../src/notificaciones/notificaciones.servicio';
+import {
+  ALERTAS_PARA_COORDINACION,
+  ESPERA_COLA_ATASCADA,
+  SistemaServicio,
+  alertasSistema,
+  leerTareas,
+  textoAlerta,
+  type DatosSistema,
+} from '../src/panel/sistema.servicio';
 
 const url = process.env.DATABASE_URL_PRUEBAS;
 const MIN = 60_000;
@@ -148,6 +157,44 @@ describe('alertas del sistema (reglas puras)', () => {
   });
 });
 
+describe('cola del worker y alertas para la coordinación (D-84)', () => {
+  const ahora = Date.parse('2027-01-01T12:00:00Z');
+  const sano: DatosSistema = {
+    baseDeDatos: 'ok',
+    redis: 'ok',
+    ultimoLatido: new Date(ahora - 30_000).toISOString(),
+    tareas: [],
+    ultimaCopia: null,
+    ultimaCopiaOk: new Date(ahora - HORA).toISOString(),
+    avisosFallidos24h: 0,
+    avisosAtascados: 0,
+    api: { peticiones: { total: 0, '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0 } },
+  };
+
+  it('la cola solo alerta cuando se acumula la espera', () => {
+    const cola = { espera: ESPERA_COLA_ATASCADA, activos: 1, fallidos: 30, retrasados: 5 };
+    expect(alertasSistema({ ...sano, cola }, ahora)).toEqual([]);
+    expect(alertasSistema({ ...sano, cola: null }, ahora)).toEqual([]);
+    expect(alertasSistema({ ...sano, cola: { ...cola, espera: ESPERA_COLA_ATASCADA + 1 } }, ahora)).toEqual([
+      { codigo: 'cola_atascada', nivel: 'aviso', valor: ESPERA_COLA_ATASCADA + 1 },
+    ]);
+  });
+
+  it('a la coordinación no van las que impiden avisar, la del worker ni los 5xx', () => {
+    for (const c of ['base_error', 'redis_error', 'worker_sin_latido', 'errores_5xx'] as const)
+      expect(ALERTAS_PARA_COORDINACION).not.toContain(c);
+    for (const codigo of ALERTAS_PARA_COORDINACION)
+      for (const idioma of ['es-CU', 'en']) {
+        const texto = textoAlerta(idioma, { codigo, nivel: 'aviso', valor: 4 });
+        expect(texto).not.toContain('panel.sis');
+        expect(texto).not.toMatch(/\{\w+\}/);
+      }
+    expect(textoAlerta('en', { codigo: 'avisos_fallidos', nivel: 'aviso', valor: 4 })).toContain(
+      '4 notice(s) undelivered',
+    );
+  });
+});
+
 describe.skipIf(!url)('estado del sistema en el panel (con Postgres)', () => {
   let pool: Pool;
   let app: NestFastifyApplication;
@@ -248,5 +295,62 @@ describe.skipIf(!url)('estado del sistema en el panel (con Postgres)', () => {
     // Nada personal: ni el teléfono ni el id del usuario de los avisos.
     expect(r.body).not.toContain('+5351239900');
     expect(r.body).not.toContain(id.cliente!);
+  });
+
+  it('el worker avisa a la coordinación activa, en su idioma y una vez al día por alerta (D-84)', async () => {
+    await pool.query('DELETE FROM notificacion');
+    const coordEn = await pool.query<{ id: string }>(
+      `INSERT INTO usuario (roles, telefono, idioma) VALUES ('{coordinador}', '+5351239990', 'en') RETURNING id`,
+    );
+    await pool.query(
+      `INSERT INTO usuario (roles, telefono, estado) VALUES ('{coordinador}', '+5351239991', 'suspendido')`,
+    );
+    const sistema = app.get(SistemaServicio);
+    // Ahora: copia fallida y un aviso fallido de la prueba anterior ya borrado; se añade uno nuevo.
+    await pool.query(
+      `INSERT INTO notificacion (clave, evento, critico, usuario_id, canal, plantilla, estado, proximo_intento)
+       VALUES ('k9', 'aviso', false, $1, 'sms', 'p', 'fallida', now())`,
+      [id.cliente],
+    );
+    const ahora = Date.now();
+    const r = await sistema.avisarCoordinacion(ahora);
+    expect(r.alertas).toBe(2); // copia_fallida y avisos_fallidos
+    const filas = async () =>
+      (
+        await pool.query<{
+          usuario_id: string;
+          clave: string;
+          canal: string;
+          plantilla: string;
+          datos: { alerta: string };
+        }>(
+          `SELECT usuario_id, clave, canal, plantilla, datos FROM notificacion WHERE clave LIKE 'sistema:%' ORDER BY usuario_id, clave`,
+        )
+      ).rows;
+    let avisos = await filas();
+    const destinatarios = new Set(avisos.map((a) => a.usuario_id));
+    // Las dos personas de coordinación activas (con y sin doble factor), no la suspendida, ni soporte, ni la clienta.
+    expect([...destinatarios].sort()).toEqual([id.coord, id.coordSin2fa, coordEn.rows[0]!.id].sort());
+    expect(avisos).toHaveLength(6);
+    expect(avisos.every((a) => a.canal === 'push' && a.plantilla === 'alertaSistema')).toBe(true);
+    expect(new Set(avisos.map((a) => a.clave.replace(/:\d{4}-\d{2}-\d{2}$/, '')))).toEqual(
+      new Set(['sistema:copia_fallida', 'sistema:avisos_fallidos']),
+    );
+    const enIngles = avisos.find((a) => a.usuario_id === coordEn.rows[0]!.id && a.clave.startsWith('sistema:copia'))!;
+    expect(enIngles.datos.alerta).toContain('restore test');
+    const enEspanol = avisos.find((a) => a.usuario_id === id.coord && a.clave.startsWith('sistema:copia'))!;
+    expect(enEspanol.datos.alerta).toContain('prueba de restauración');
+    // El texto que sale lleva la marca y la alerta, sin llaves sin rellenar.
+    const texto = renderizar('alertaSistema', 'es-CU', enEspanol.datos);
+    expect(texto).toMatch(/^enfermera24, alerta del sistema: La última copia/);
+    expect(texto).not.toMatch(/\{\w+\}/);
+    // Otra vuelta el mismo día no repite nada.
+    await sistema.avisarCoordinacion(ahora + 60_000);
+    avisos = await filas();
+    expect(avisos).toHaveLength(6);
+    // Sin alertas que avisar, no se consulta a nadie.
+    await pool.query(`UPDATE copia_seguridad SET restauracion = 'ok'`);
+    await pool.query(`DELETE FROM notificacion WHERE clave NOT LIKE 'sistema:%'`);
+    expect(await sistema.avisarCoordinacion(ahora)).toEqual({ alertas: 0, personas: 0 });
   });
 });

@@ -70,6 +70,21 @@ export function InformeSistema({ idioma, estado: s }: { idioma: Idioma; estado: 
         </dd>
         <dt>{t(idioma, 'panel.sis.avisos')}</dt>
         <dd>{s.avisosFallidos24h}</dd>
+        {s.redis !== 'sin_configurar' && (
+          <>
+            <dt>{t(idioma, 'panel.sis.cola')}</dt>
+            <dd>
+              {s.cola
+                ? t(idioma, 'panel.sis.colaDe', {
+                    espera: s.cola.espera,
+                    activos: s.cola.activos,
+                    retrasados: s.cola.retrasados,
+                    fallidos: s.cola.fallidos,
+                  })
+                : t(idioma, 'panel.sis.sinCola')}
+            </dd>
+          </>
+        )}
       </dl>
       <h3>{t(idioma, 'panel.sis.peticiones')}</h3>
       <p>

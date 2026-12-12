@@ -12,6 +12,7 @@ const CODIGOS: AlertaSistema['codigo'][] = [
   'avisos_atascados',
   'tareas_fallidas',
   'errores_5xx',
+  'cola_atascada',
   'redis_error',
   'base_error',
 ];
@@ -31,6 +32,7 @@ const estado: EstadoSistema = {
   ultimaCopiaOk: '2026-12-12T08:30:00.000Z',
   avisosFallidos24h: 0,
   avisosAtascados: 0,
+  cola: { espera: 0, activos: 1, fallidos: 2, retrasados: 5 },
   api: {
     ventanaMinutos: 60,
     desde: '2026-12-12T14:01:00.000Z',
@@ -89,7 +91,16 @@ describe('panel 3: estado del sistema (F1-41)', () => {
     expect(html).toContain('12 en total: 9 bien, 2 rechazadas (4xx), 1 con error del servidor (5xx)');
     expect(html).toContain('GET /panel/monitor');
     expect(html).toContain('GET /pacientes/:id (500)');
+    expect(html).toContain('Cola del worker');
+    expect(html).toContain('0 en espera, 1 en curso, 5 programadas, 2 fallidas guardadas');
     expect(html).not.toContain('panel.sis');
+    // Sin poder leer la cola, se dice; sin Redis configurado, la línea no sale.
+    expect(renderToStaticMarkup(<InformeSistema idioma="en" estado={{ ...estado, cola: null }} />)).toContain(
+      'Worker queue</dt><dd>could not be read',
+    );
+    expect(
+      renderToStaticMarkup(<InformeSistema idioma="es-CU" estado={{ ...estado, redis: 'sin_configurar' }} />),
+    ).not.toContain('Cola del worker');
   });
 
   it('con alertas: el nivel en palabras y nada sin traducir, también en inglés', () => {
