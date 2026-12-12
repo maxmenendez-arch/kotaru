@@ -11,6 +11,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { FIRMA_TOKENS } from '../db/tokens';
 import { type FirmaTokens, type Identidad, ROLES_PERSONAL, type Rol } from './tokens';
+import { registro } from '../comun/registro';
 
 /**
  * Control de acceso por defecto CERRADO: cada endpoint debe declarar quién puede usarlo
@@ -52,7 +53,9 @@ export class GuardiaAcceso implements CanActivate {
       ctx.getClass(),
     ]);
     if (!acceso) {
-      console.error(`Endpoint sin control de acceso declarado: ${ctx.getClass().name}.${ctx.getHandler().name}`);
+      registro('acceso').error(
+        `Endpoint sin control de acceso declarado: ${ctx.getClass().name}.${ctx.getHandler().name}`,
+      );
       throw new ForbiddenException({ error: 'acceso_no_declarado' });
     }
     if (acceso.tipo === 'publico') return true;

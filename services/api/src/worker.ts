@@ -6,6 +6,7 @@ import { Redis } from 'ioredis';
 import { Pool } from 'pg';
 import { AppModule } from './app.module';
 import { vigilarConexiones } from './comun/conexiones';
+import { RegistroNest, registro } from './comun/registro';
 import { AsignacionServicio } from './asignacion/asignacion.servicio';
 import { EjecucionServicio } from './ejecucion/ejecucion.servicio';
 import { SustitucionServicio } from './sustitucion/sustitucion.servicio';
@@ -24,6 +25,7 @@ import { hoyEnLaHabana } from './catalogo/catalogo.servicio';
  * Usa los mismos servicios que la API.
  */
 const COLA = 'e24-tareas';
+const log = registro('worker');
 
 async function arrancar(): Promise<void> {
   const entorno = leerEntorno();
@@ -32,7 +34,7 @@ async function arrancar(): Promise<void> {
   const pool = new Pool({ connectionString: entorno.DATABASE_URL, max: 5 });
   vigilarConexiones('worker', { pool, redis: conexion });
   const app = await NestFactory.createApplicationContext(AppModule.registrar(entorno, pool, conexion), {
-    logger: ['warn', 'error'],
+    logger: new RegistroNest('worker'),
   });
   const asignacion = app.get(AsignacionServicio);
   const sustitucion = app.get(SustitucionServicio);
@@ -71,44 +73,46 @@ async function arrancar(): Promise<void> {
       if (trabajo.name === 'asignacion') {
         // Primero confirmación previa y sustituciones (F1-24): un turno sustituido se ofrece en la misma vuelta.
         const p = await sustitucion.procesar();
-        if (p.recordatorios || p.autoconfirmados || p.sustituidos)
-          console.log(`confirmación previa: ${JSON.stringify(p)}`);
+        if (p.recordatorios || p.autoconfirmados || p.sustituidos) log.info('confirmación previa', { ...p });
         // Más de 15 min sin check-in: alerta a la coordinación y aviso al cliente (F1-25).
         const retrasos = await ejecucion.alertarRetrasos();
-        if (retrasos.alertas) console.warn(`ALERTA check-in: ${retrasos.alertas} turno(s) con retraso sin check-in`);
+        if (retrasos.alertas)
+          log.alerta(`check-in: ${retrasos.alertas} turno(s) con retraso sin check-in`, { turnos: retrasos.alertas });
         const r = await asignacion.procesar();
-        if (r.vencidas || r.ofrecidas || r.escaladas) console.log(`asignación: ${JSON.stringify(r)}`);
+        if (r.vencidas || r.ofrecidas || r.escaladas) log.info('asignación', { ...r });
         // Calificaciones con 7 días desde el fin del servicio sin la otra parte: se publican (F1-28).
         const cal = await calificaciones.publicarVencidas();
-        if (cal.publicadas) console.log(`calificaciones publicadas: ${cal.publicadas}`);
+        if (cal.publicadas) log.info(`calificaciones publicadas: ${cal.publicadas}`, { publicadas: cal.publicadas });
       }
       if (trabajo.name === 'notificaciones') {
         const r = await notificaciones.procesar();
-        if (r.enviadas || r.reintentos || r.fallidas || r.sinDestino)
-          console.log(`notificaciones: ${JSON.stringify(r)}`);
-        if (r.fallidas) console.warn(`ALERTA notificaciones: ${r.fallidas} aviso(s) sin entregar tras los reintentos`);
+        if (r.enviadas || r.reintentos || r.fallidas || r.sinDestino) log.info('notificaciones', { ...r });
+        if (r.fallidas)
+          log.alerta(`notificaciones: ${r.fallidas} aviso(s) sin entregar tras los reintentos`, {
+            fallidas: r.fallidas,
+          });
       }
       if (trabajo.name === 'conciliacion') {
         const r = await conciliacion.conciliar(ayerHabana(Date.now()));
         const linea = `conciliación ${r.fecha}: ${r.revisados} pago(s), ${r.diferencias} diferencia(s)`;
-        if (r.diferencias) console.warn(`ALERTA ${linea}`);
-        else console.log(linea);
+        if (r.diferencias) log.alerta(linea, { diferencias: r.diferencias });
+        else log.info(linea);
       }
       if (trabajo.name === 'copia') {
         try {
           const r = await copias.copiaDiaria();
           const linea = `copia ${r.archivo}: ${r.tablas} tablas, ${r.filas} filas, ${r.bytes} bytes, restauración ${r.restauracion}`;
           if (r.restauracion === 'ok')
-            console.log(`${linea}${r.borradas.length ? `, ${r.borradas.length} borrada(s)` : ''}`);
-          else console.warn(`ALERTA ${linea}: ${r.error}`);
+            log.info(`${linea}${r.borradas.length ? `, ${r.borradas.length} borrada(s)` : ''}`);
+          else log.alerta(`${linea}: ${r.error}`);
         } catch (e) {
-          console.warn(`ALERTA copia de seguridad: no se pudo hacer (${errorSeguro(e)})`);
+          log.alerta(`copia de seguridad: no se pudo hacer (${errorSeguro(e)})`);
         }
       }
     },
     { connection: conexion, concurrency: 1 },
   );
-  console.log(`worker ${entorno.version} en marcha`);
+  log.info(`worker ${entorno.version} en marcha`);
   vigilarVersion();
 }
 
@@ -127,7 +131,7 @@ function vigilarVersion(): void {
   setInterval(() => {
     try {
       if (realpathSync(enlace) !== inicial) {
-        console.log('versión nueva instalada: reinicio el worker');
+        log.info('versión nueva instalada: reinicio el worker');
         process.exit(0);
       }
     } catch {
@@ -137,6 +141,6 @@ function vigilarVersion(): void {
 }
 
 arrancar().catch((error: unknown) => {
-  console.error('No pude arrancar el worker:', error instanceof Error ? error.message : error);
+  log.error(`No pude arrancar el worker: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);
 });

@@ -14,6 +14,7 @@ import { CIFRADOR, PG_POOL } from '../db/tokens';
 import { claveIdempotencia } from '../ejecucion/ejecucion.servicio';
 import type { Identidad } from '../identidad/tokens';
 import { fechaCorta, NotificacionesServicio } from '../notificaciones/notificaciones.servicio';
+import { registro } from '../comun/registro';
 
 const HORA = 3_600_000;
 const PERSONAL = ['coordinador', 'soporte', 'administrador'] as const;
@@ -218,8 +219,13 @@ export class IncidenciasServicio {
       await this.auditar(c, yo, rol, d.tipo === 'sos' ? 'sos_activado' : 'incidencia_reportada', id);
       await c.query('COMMIT');
       if (gravedad === 'critica') {
-        console.warn(
-          `ALERTA ${d.tipo === 'sos' ? 'SOS' : 'incidencia crítica'}: ${id} en el turno ${t.id} (${d.tipo})`,
+        registro('incidencias').alerta(
+          `${d.tipo === 'sos' ? 'SOS' : 'incidencia crítica'}: ${id} en el turno ${t.id} (${d.tipo})`,
+          {
+            incidencia: id,
+            turno: t.id,
+            tipo: d.tipo,
+          },
         );
       }
       return { ...this.resumen(fila), duplicada: false };

@@ -819,10 +819,10 @@
       "depende": [
         "F1-23"
       ],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "parcial",
+      "intentos": 1,
+      "nota": "Parte 1: registro JSON limpio (registro.ts), acceso HTTP, Nest y worker por la misma vía y prueba de que no hay datos personales (D-82). Faltan métricas, alertas al coordinador e indicadores en el panel.",
+      "actualizado": "2026-12-12T13:21:06.189Z"
     },
     {
       "id": "F1-42",

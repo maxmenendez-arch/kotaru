@@ -1,3 +1,4 @@
+import { registro as registroEstructurado } from './registro';
 /**
  * Errores de las conexiones de fondo (F1-39, D-73). `pg.Pool` y `ioredis` emiten el evento
  * `error` cuando se cae una conexión ociosa (por ejemplo, al reiniciar el proyecto Postgres
@@ -49,7 +50,7 @@ export function registroEspaciado(
 export function vigilarConexiones(
   proceso: string,
   conexiones: { pool: Emisor; redis?: Emisor },
-  registro: Registro = console,
+  registro: Registro = registroEstructurado(proceso),
   intervaloMs = 60_000,
 ): void {
   const pg = registroEspaciado(registro, intervaloMs);

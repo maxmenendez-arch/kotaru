@@ -8,6 +8,7 @@ import { marca } from '@e24/config';
 import { AppModule, type OpcionesModulo } from './app.module';
 import { TAMANO_MAXIMO } from './archivos/almacen';
 import { ponerCabeceras } from './comun/entradas';
+import { RegistroNest, registro } from './comun/registro';
 import type { Entorno } from './config/entorno';
 
 /** Redes privadas en las que confiamos como proxy (Caddy de vigía → Caddy de enfermera24 → API). */
@@ -24,7 +25,7 @@ export async function crearAplicacion(
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.registrar(entorno, pool, redis, opciones),
     new FastifyAdapter({ trustProxy: PROXIES_CONFIABLES, bodyLimit: 1_048_576 }),
-    { logger: entorno.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'] },
+    { logger: entorno.NODE_ENV === 'test' ? false : new RegistroNest('API') },
   );
   // Documentos y fotos llegan como cuerpo binario (sin multipart): más simple para la app sin conexión.
   app
@@ -43,6 +44,33 @@ export async function crearAplicacion(
       ponerCabeceras(respuesta);
       return cuerpo;
     });
+  // Registro de acceso (F1-41, D-82): método, ruta declarada (con «:id», nunca la URL real ni la
+  // consulta), estado y milisegundos. Sin IP, cabeceras ni cuerpo. Las comprobaciones de salud
+  // que salen bien no se registran (Docker las hace cada pocos segundos).
+  const acceso = registro('http');
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook(
+      'onResponse',
+      async (
+        peticion: { method: string; id: string; routeOptions?: { url?: string } },
+        respuesta: { statusCode: number; elapsedTime: number },
+      ) => {
+        const ruta = peticion.routeOptions?.url ?? '(sin ruta)';
+        const estado = respuesta.statusCode;
+        if (ruta === `/${PREFIJO_API}/salud` && estado < 400) return;
+        const campos = {
+          metodo: peticion.method,
+          ruta,
+          estado,
+          ms: Math.round(respuesta.elapsedTime),
+          peticion: peticion.id,
+        };
+        if (estado >= 500) acceso.error('petición con error', campos);
+        else acceso.info('petición', campos);
+      },
+    );
   app.setGlobalPrefix(PREFIJO_API);
   app.enableShutdownHooks();
 

@@ -74,6 +74,7 @@ import { ReembolsosController } from './reembolsos/reembolsos.controller';
 import { ReembolsosServicio } from './reembolsos/reembolsos.servicio';
 import { SolicitudesController } from './solicitudes/solicitudes.controller';
 import { SolicitudesServicio } from './solicitudes/solicitudes.servicio';
+import { registro } from './comun/registro';
 
 /** Todos los controladores de la API (también los recorre el inventario de rutas, F1-39). */
 export const CONTROLADORES: Type[] = [
@@ -119,7 +120,7 @@ export interface OpcionesModulo {
 
 const efimera = (entorno: Entorno, que: string) => {
   // Solo en desarrollo y pruebas: leerEntorno exige los secretos en piloto y producción.
-  if (entorno.NODE_ENV !== 'test') console.warn(`AVISO: sin ${que}; uso un valor efímero (solo desarrollo)`);
+  if (entorno.NODE_ENV !== 'test') registro('API').aviso(`AVISO: sin ${que}; uso un valor efímero (solo desarrollo)`);
   return randomBytes(32).toString('hex');
 };
 

@@ -62,6 +62,10 @@ TropiPay de producción (dinero real) solo arranca con `E24_ENTORNO=produccion`;
 
 Si GitHub sirvió una copia vieja, el sha256 no coincide, el contenedor sigue con la versión anterior y lo dice en su registro: espera 5 minutos más y reinicia otra vez.
 
+## Registro de la API y el worker (F1-41, D-82)
+
+Cada línea del registro de los contenedores `api` y `worker` es un JSON: `{"t":"…","nivel":"info|aviso|error|alerta","origen":"API|worker|http|…","msg":"…", …}`. Las líneas de comprobación del despliegue siguen en `msg` con el mismo texto («instalada la version …» la escribe el instalador del compose en texto plano, como antes; «migraciones: …», «API <versión> (piloto) escuchando en :3000», «worker <versión> en marcha»), así que basta con buscar ese texto. Las alertas llevan `"nivel":"alerta"` y su `msg` empieza por «ALERTA». Nunca hay datos personales: los campos con nombre de dato personal salen como «[oculto]» y los teléfonos, emails y tokens, enmascarados.
+
 ## Copias de seguridad (F1-40, D-81)
 
 - **Cuándo y dónde:** el worker hace una copia cada día a las 3:30 de La Habana (y a los 2 minutos de arrancar si no hay ninguna buena de las últimas 26 horas) en `/opt/e24/copias/e24-AAAA-MM-DD.copia` (volumen `codigo`, carpeta `0700`, archivos `0600`). Se guardan las de los últimos 7 días y la del domingo de las últimas 5 semanas. Por decisión de Max (12/12/2026) las copias se quedan en el VPS por ahora; el envío fuera del VPS se activa cuando elija destino (almacenamiento compatible con S3 u otro servidor).

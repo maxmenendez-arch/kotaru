@@ -1,3 +1,5 @@
+import { registro } from '../comun/registro';
+
 /**
  * Interfaz de notificaciones (SMS, push, email). El proveedor real se elige por
  * configuración; mientras no haya cuenta con un proveedor que entregue en Cuba se usa el
@@ -46,7 +48,13 @@ export class NotificadorSimulado implements Notificador {
     this.enviados.push(mensaje);
     if (this.enviados.length > 500) this.enviados.shift();
     if (!this.silencioso)
-      console.log(`[notificador simulado] ${mensaje.canal} «${mensaje.plantilla}» a ${enmascarar(mensaje.destino)}`);
+      registro('notificador').info(
+        `[notificador simulado] ${mensaje.canal} «${mensaje.plantilla}» a ${enmascarar(mensaje.destino)}`,
+        {
+          canal: mensaje.canal,
+          plantilla: mensaje.plantilla,
+        },
+      );
     return { id: `sim-${++this.secuencia}` };
   }
 
