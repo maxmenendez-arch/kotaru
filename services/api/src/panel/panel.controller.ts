@@ -7,6 +7,7 @@ import type { Identidad } from '../identidad/tokens';
 import { periodoIndicadores, resolverPeriodo } from './indicadores';
 import { IndicadoresServicio } from './indicadores.servicio';
 import { PanelServicio, altaTelefonica, filtroCola } from './panel.servicio';
+import { RetencionServicio } from './retencion.servicio';
 import { SistemaServicio } from './sistema.servicio';
 
 const buscarCliente = z.object({ destino: z.string().trim().min(3).max(254) });
@@ -22,6 +23,7 @@ export class PanelController {
   constructor(
     private readonly panel: PanelServicio,
     private readonly indicadoresClave: IndicadoresServicio,
+    private readonly retencionServicio: RetencionServicio,
     private readonly sistema: SistemaServicio,
   ) {}
 
@@ -64,6 +66,18 @@ export class PanelController {
     const periodo = resolverPeriodo(validar(periodoIndicadores, consulta));
     if (!periodo) throw new BadRequestException({ error: 'rango_invalido' });
     return this.indicadoresClave.calcular(periodo.desde, periodo.hasta);
+  }
+
+  /**
+   * Retención y fuga (F1-42, D-85): recompra a 30, 60 y 90 días por cohortes, clientes con 2 o más
+   * servicios y señales de fuga por par cliente-prestador (solo identificadores y recuentos).
+   */
+  @Get('retencion')
+  @Roles('coordinador', 'finanzas', 'administrador')
+  retencion(@Query() consulta: unknown) {
+    const periodo = resolverPeriodo(validar(periodoIndicadores, consulta));
+    if (!periodo) throw new BadRequestException({ error: 'rango_invalido' });
+    return this.retencionServicio.calcular(periodo.desde, periodo.hasta);
   }
 
   /**
