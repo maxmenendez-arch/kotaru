@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Api, ErrorApi } from './api';
+import { Api, CuerpoBinario, ErrorApi } from './api';
 import { almacenEnMemoria, CLAVE_RENOVACION } from './sesion';
 
 const respuesta = (estado: number, cuerpo: unknown) =>
@@ -36,5 +36,28 @@ describe('cliente de la API del prestador', () => {
     const e = await api.publica('POST', '/auth/codigo', { destino: 'x' }).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(ErrorApi);
     expect((e as ErrorApi).codigo).toBe('sin_conexion');
+  });
+
+  it('un cuerpo binario va tal cual con su tipo, sin JSON (documentos, D-68)', async () => {
+    const almacen = almacenEnMemoria();
+    await almacen.escribir(CLAVE_RENOVACION, 'r1');
+    const vistos: Array<{ tipo: string | undefined; cuerpo: unknown }> = [];
+    const api = new Api(almacen, '', async (url, init) => {
+      if (String(url).endsWith('/auth/renovar')) return respuesta(200, { acceso: 'a', renovacion: 'r2' });
+      vistos.push({ tipo: (init?.headers as Record<string, string>)['content-type'], cuerpo: init?.body });
+      return respuesta(201, { id: 'd1' });
+    });
+    await api.cargar();
+    const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
+    expect(
+      await api.pedir('POST', '/prestadores/yo/documentos?tipo=otro', new CuerpoBinario(bytes, 'application/pdf')),
+    ).toEqual({
+      id: 'd1',
+    });
+    await api.pedir('POST', '/x', { a: 1 });
+    expect(vistos).toEqual([
+      { tipo: 'application/pdf', cuerpo: bytes },
+      { tipo: 'application/json', cuerpo: '{"a":1}' },
+    ]);
   });
 });

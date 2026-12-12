@@ -8,6 +8,8 @@
 // y al volver la red («Enviar ahora» a 100 %, el evento «online» a 200 %) llega cada uno una vez y en orden.
 // F1-37: «Disponibilidad»: la semana tipo con sus horas, añadir una franja de noche, un solape que impide guardar,
 // quitarlo, guardar la semana entera (PUT), un día suelto mal escrito que no se envía, uno bueno (POST) y quitar otro (DELETE).
+// «Documentos»: avisos de vencidos, por vencer y reverificación; el más urgente primero, el rechazado con su nota y sin el borrado;
+// subir un documento: sin archivo o con fecha pasada no se envía; con todo bien, un POST binario con su tipo y queda «En revisión».
 /* global document */
 // Playwright no es dependencia del repo: viene instalado en el entorno de las pasadas.
 import { createRequire } from 'node:module';
@@ -47,6 +49,71 @@ for (const zoom of [1, 2]) {
     },
   ];
   const disp = [];
+  // Documentos simulados (F1-37, D-68): fechas relativas a hoy en La Habana.
+  const hoyCuba = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Havana' }).format(new Date(ahora));
+  const fechaMas = (dias) => new Date(Date.parse(hoyCuba) + dias * 86_400_000).toISOString().slice(0, 10);
+  const perfil = {
+    nombre: 'Prestadora Sintética',
+    tipo: 'enfermeria',
+    estado: 'aprobado',
+    certificaciones: ['titulo_enfermeria'],
+    antecedentesVerificados: true,
+    codigoConductaAceptado: true,
+    reverificarAntes: fechaMas(20),
+    documentos: [
+      {
+        id: 'd1',
+        tipo: 'selfie',
+        estado: 'aprobado',
+        tipoMime: 'image/jpeg',
+        tamano: 180_000,
+        vencimiento: null,
+        borrado: false,
+        nota: null,
+      },
+      {
+        id: 'd2',
+        tipo: 'carne_identidad',
+        estado: 'aprobado',
+        tipoMime: 'image/jpeg',
+        tamano: 2_450_000,
+        vencimiento: fechaMas(-3),
+        borrado: false,
+        nota: null,
+      },
+      {
+        id: 'd3',
+        tipo: 'otro',
+        estado: 'rechazado',
+        tipoMime: 'application/pdf',
+        tamano: 90_000,
+        vencimiento: null,
+        borrado: false,
+        nota: 'Ilegible, vuelve a escanearlo',
+      },
+      {
+        id: 'd4',
+        tipo: 'titulo_enfermeria',
+        estado: 'aprobado',
+        tipoMime: 'application/pdf',
+        tamano: 300_000,
+        vencimiento: fechaMas(10),
+        borrado: false,
+        nota: null,
+      },
+      {
+        id: 'd5',
+        tipo: 'antecedentes_penales',
+        estado: 'aprobado',
+        tipoMime: null,
+        tamano: null,
+        vencimiento: fechaMas(-400),
+        borrado: true,
+        nota: null,
+      },
+    ],
+  };
+  const subidas = [];
   await pag.route('**/api/v1/**', async (ruta) => {
     const req = ruta.request();
     const camino = new URL(req.url()).pathname.replace(/^.*\/api\/v1/, '');
@@ -67,6 +134,28 @@ for (const zoom of [1, 2]) {
         },
       });
     if (sinRed && req.method() !== 'GET') return ruta.abort('internetdisconnected');
+    if (camino === '/prestadores/yo' && req.method() === 'GET') return json(200, perfil);
+    if (camino === '/prestadores/yo/documentos' && req.method() === 'POST') {
+      const q = new URL(req.url()).searchParams;
+      const cuerpo = req.postDataBuffer() ?? Buffer.alloc(0);
+      subidas.push({
+        tipoMime: req.headers()['content-type'],
+        tipo: q.get('tipo'),
+        vencimiento: q.get('vencimiento'),
+        bytes: cuerpo.toString('hex'),
+      });
+      perfil.documentos.push({
+        id: `s${subidas.length}`,
+        tipo: q.get('tipo'),
+        estado: 'pendiente',
+        tipoMime: req.headers()['content-type'],
+        tamano: cuerpo.length,
+        vencimiento: q.get('vencimiento'),
+        borrado: false,
+        nota: null,
+      });
+      return json(201, { id: `s${subidas.length}`, estado: 'pendiente' });
+    }
     if (camino === '/prestadores/yo/disponibilidad') {
       if (req.method() === 'PUT') {
         disp.push(['PUT', req.postDataJSON()]);
@@ -364,6 +453,67 @@ for (const zoom of [1, 2]) {
   await pag.screenshot({ path: `${SAL}/prestador-dias-sueltos-${zoom}.png`, fullPage: true });
   const dDisp = await desborda();
   comprobar(dDisp.length === 0, `zoom ${zoom}: disponibilidad sin desbordes ${dDisp.join(' | ')}`);
+  // F1-37: «Documentos».
+  await pag.getByRole('button', { name: 'Documentos', exact: true }).click();
+  await pag.getByText('Mis documentos').waitFor();
+  await pag.getByText('Carné de identidad').first().waitFor();
+  comprobar(
+    (await pag.getByText(/^Documentos vencidos: 1\./).count()) === 1 &&
+      (await pag.getByText(/^Documentos que vencen en los próximos 30 días: 1\./).count()) === 1 &&
+      (await pag.getByText(`Tu reverificación anual es antes del ${fechaMas(20)}.`).count()) === 1,
+    `zoom ${zoom}: avisos de vencidos, por vencer y reverificación`,
+  );
+  const tiposEnOrden = await pag
+    .getByText(
+      /^(Carné de identidad|Otro documento|Título de enfermería|Foto de tu cara \(selfie\)|Certificado de antecedentes penales)$/,
+    )
+    .evaluateAll((els) => els.filter((x) => !x.closest('[role=radio]')).map((x) => x.textContent));
+  comprobar(
+    JSON.stringify(tiposEnOrden) ===
+      JSON.stringify(['Carné de identidad', 'Otro documento', 'Título de enfermería', 'Foto de tu cara (selfie)']),
+    `zoom ${zoom}: vencido, rechazado, por vencer y aprobado, en ese orden y sin el borrado (${tiposEnOrden.join(', ')})`,
+  );
+  comprobar(
+    (await pag.getByText(`Venció el ${fechaMas(-3)}`).count()) === 1 &&
+      (await pag.getByText(`Vence el ${fechaMas(10)} · Vence en 10 días`).count()) === 1 &&
+      (await pag.getByText('Nota de verificación: Ilegible, vuelve a escanearlo').count()) === 1 &&
+      (await pag.getByText('2,5 MB').count()) === 1,
+    `zoom ${zoom}: fechas, nota del verificador y tamaño en palabras`,
+  );
+  // Subir un documento.
+  const enviarDoc = pag.getByRole('button', { name: 'Subir documento', exact: true });
+  await pag.getByRole('radio', { name: 'Carné de identidad' }).click();
+  await pag.getByLabel('Vence el (AAAA-MM-DD, si tiene fecha)').fill(fechaMas(-1));
+  await enviarDoc.click();
+  await pag.getByText('Elige la foto o el PDF.').waitFor();
+  const [selector] = await Promise.all([
+    pag.waitForEvent('filechooser'),
+    pag.getByRole('button', { name: 'Elegir foto o PDF' }).click(),
+  ]);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+  await selector.setFiles({ name: 'carne-sintetico.jpg', mimeType: 'image/jpeg', buffer: jpeg });
+  await pag.getByText(/^carne-sintetico\.jpg · 1 KB$/).waitFor();
+  await enviarDoc.click();
+  await pag.getByText('Esa fecha ya pasó: sube el documento renovado.').waitFor();
+  comprobar(subidas.length === 0, `zoom ${zoom}: sin archivo o con la fecha pasada no se sube nada`);
+  await pag.getByLabel('Vence el (AAAA-MM-DD, si tiene fecha)').fill(fechaMas(400));
+  await enviarDoc.click();
+  await pag.getByText('Documento subido: queda en revisión.').waitFor();
+  comprobar(
+    JSON.stringify(subidas) ===
+      JSON.stringify([
+        { tipoMime: 'image/jpeg', tipo: 'carne_identidad', vencimiento: fechaMas(400), bytes: jpeg.toString('hex') },
+      ]),
+    `zoom ${zoom}: un POST binario con el tipo, el vencimiento y el archivo tal cual`,
+  );
+  await pag.getByText('En revisión', { exact: true }).waitFor();
+  comprobar(
+    (await pag.getByText(`Vence el ${fechaMas(400)}`).count()) === 1,
+    `zoom ${zoom}: el documento subido aparece «En revisión» con su fecha`,
+  );
+  await pag.screenshot({ path: `${SAL}/prestador-documentos-${zoom}.png`, fullPage: true });
+  const dDocs = await desborda();
+  comprobar(dDocs.length === 0, `zoom ${zoom}: documentos sin desbordes ${dDocs.join(' | ')}`);
   // Los envíos cortados a propósito (sin red) dejan su traza de red; cualquier otro error cuenta.
   const inesperados = errores.filter((x) => !/ERR_INTERNET_DISCONNECTED/.test(x));
   comprobar(

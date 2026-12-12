@@ -572,9 +572,9 @@
       "aceptacion": ["APK de menos de 30 MB"],
       "depende": ["F1-36", "F1-19"],
       "estado": "parcial",
-      "intentos": 2,
-      "nota": "Partes 1 y 2 (D-66, D-67): configuración del APK, lógica y pestaña «Disponibilidad» (semana tipo con PUT entero, días sueltos con POST/DELETE) con recorrido a 360 px. Faltan documentos, ganancias y pagos con horas del mes frente a la media (necesita ruta nueva en la API) y compilar el APK, que espera la cuenta de Expo de Max (docs/APK.md).",
-      "actualizado": "2026-12-12T05:17:05.338Z",
+      "intentos": 3,
+      "nota": "Partes 1 a 3 (D-66, D-67, D-68): APK configurado, pestañas «Disponibilidad» y «Documentos» (lista, avisos, requisitos y subida binaria). Faltan ganancias y pagos con horas del mes frente a la media (ruta nueva en la API, se despliega) y compilar el APK, que espera la cuenta de Expo de Max (docs/APK.md).",
+      "actualizado": "2026-12-12T05:51:21.377Z",
       "requiere_max": "Cuenta de Expo (o permitir los dominios de Android y Gradle) para compilar el APK"
     },
     {

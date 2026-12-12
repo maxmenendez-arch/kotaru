@@ -21,6 +21,14 @@ export class ErrorApi extends Error {
 
 type Fetch = typeof fetch;
 
+/** Cuerpo binario (documentos y fotos, sin multipart): se envía tal cual con su tipo (D-68). */
+export class CuerpoBinario {
+  constructor(
+    readonly datos: Blob | ArrayBuffer | Uint8Array,
+    readonly tipo: string,
+  ) {}
+}
+
 export class Api {
   private sesion: Sesion | null = null;
   private renovando: Promise<boolean> | null = null;
@@ -63,11 +71,20 @@ export class Api {
       return await this.http(`${this.base}${ruta}`, {
         method: metodo,
         headers: {
-          ...(cuerpo !== undefined ? { 'content-type': 'application/json' } : {}),
+          ...(cuerpo instanceof CuerpoBinario
+            ? { 'content-type': cuerpo.tipo }
+            : cuerpo !== undefined
+              ? { 'content-type': 'application/json' }
+              : {}),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
           ...cabeceras,
         },
-        body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
+        body:
+          cuerpo instanceof CuerpoBinario
+            ? (cuerpo.datos as BodyInit)
+            : cuerpo !== undefined
+              ? JSON.stringify(cuerpo)
+              : undefined,
       });
     } catch {
       throw new ErrorApi(0, 'sin_conexion');

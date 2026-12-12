@@ -1,6 +1,7 @@
 import type { Idioma } from '@e24/config';
 import { idiomaPreferido, t as traducir, textoError, type ClaveTexto } from '@e24/textos';
 import { randomUUID } from 'expo-crypto';
+import * as DocumentPicker from 'expo-document-picker';
 import { getLocales } from 'expo-localization';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
@@ -14,7 +15,7 @@ import {
   type AccionTurno,
 } from './acciones-turno';
 import { agruparAgenda, type DiaAgenda, nombreServicio, type TurnoAgenda } from './agenda';
-import { Api, ErrorApi, type Sesion } from './api';
+import { Api, CuerpoBinario, ErrorApi, type Sesion } from './api';
 import {
   claveDia,
   cuerpoSemana,
@@ -33,6 +34,19 @@ import {
   type ResumenDisponibilidad,
 } from './disponibilidad';
 import type { ColaAbierta } from './cola-cifrada';
+import {
+  avisosDocumentos,
+  documentosEnPantalla,
+  hoyHabana,
+  problemaSubida,
+  rutaSubida,
+  textoTamano,
+  TIPOS_DOCUMENTO,
+  type Aviso,
+  type DocumentoEnPantalla,
+  type PerfilPropio,
+  type TipoDocumento,
+} from './documentos';
 import { abrirColaDelDispositivo } from './cola-dispositivo';
 import { cuentaAtras, MOTIVOS_RECHAZO, ofertasVigentes, type MotivoRechazo, type Oferta } from './ofertas';
 import { almacenEnMemoria, almacenTolerante, type AlmacenSeguro } from './sesion';
@@ -57,7 +71,7 @@ export default function App() {
   const api = useMemo(() => new Api(almacenDelDispositivo(), BASE), []);
   const [idioma, setIdioma] = useState<Idioma>(() => idiomaPreferido(getLocales().map((l) => l.languageTag)));
   const [estado, setEstado] = useState<'cargando' | 'fuera' | 'dentro'>('cargando');
-  const [pestana, setPestana] = useState<'ofertas' | 'agenda' | 'disponibilidad'>('ofertas');
+  const [pestana, setPestana] = useState<'ofertas' | 'agenda' | 'disponibilidad' | 'documentos'>('ofertas');
   const t: T = useCallback((c, v) => traducir(idioma, c, v), [idioma]);
   // Pantalla estrecha o letra muy grande: las pestañas van una debajo de otra.
   const estrecho = useWindowDimensions().width < 260;
@@ -144,7 +158,7 @@ export default function App() {
             alEnviar={() => void sincronizar(true)}
           />
           <View style={[e.pestanas, estrecho && e.pestanasEnColumna]} accessibilityRole="tablist">
-            {(['ofertas', 'agenda', 'disponibilidad'] as const).map((p) => (
+            {(['ofertas', 'agenda', 'disponibilidad', 'documentos'] as const).map((p) => (
               <Boton key={p} variante={pestana === p ? 'primario' : 'secundario'} onPress={() => setPestana(p)}>
                 {t(`prestador.${p}`)}
               </Boton>
@@ -157,6 +171,7 @@ export default function App() {
           {pestana === 'disponibilidad' && (
             <Disponibilidad api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />
           )}
+          {pestana === 'documentos' && <Documentos api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />}
           <View style={e.pie}>
             {confirmarSalida > 0 ? (
               <View style={e.tarjeta}>
@@ -730,6 +745,184 @@ function Disponibilidad({ api, idioma, t, alPerderSesion }: Props & { alPerderSe
   );
 }
 
+function textoAviso(a: Aviso, t: T): string {
+  if ('n' in a) return t(`prestador.docs.avisos.${a.clave}`, { n: a.n });
+  if ('fecha' in a) return t(`prestador.docs.avisos.${a.clave}`, { fecha: a.fecha });
+  return t('prestador.docs.avisos.requisitos', {
+    lista: a.faltan.map((f) => t(`prestador.docs.tipos.${f}`)).join(', '),
+  });
+}
+
+function textoVencimiento(d: DocumentoEnPantalla, t: T): string | null {
+  if (!d.vencimiento || d.dias === null) return null;
+  if (d.dias < 0) return t('prestador.docs.vencioEl', { fecha: d.vencimiento });
+  if (d.dias === 0) return t('prestador.docs.venceHoy');
+  if (d.dias === 1) return t('prestador.docs.venceManana');
+  if (d.dias <= 30)
+    return `${t('prestador.docs.venceEl', { fecha: d.vencimiento })} · ${t('prestador.docs.venceEnDias', { n: d.dias })}`;
+  return t('prestador.docs.venceEl', { fecha: d.vencimiento });
+}
+
+/** Documentos del prestador (F1-37, D-68): estado de cada uno, vencimientos y lo que falta, desde `GET /prestadores/yo`. */
+function Documentos({ api, idioma, t, alPerderSesion }: Props & { alPerderSesion: () => void }) {
+  const cargar = useCallback(() => api.pedir<PerfilPropio>('GET', '/prestadores/yo'), [api]);
+  const { datos, recargar, textoDeError } = useCargar(cargar, 300_000, alPerderSesion, idioma);
+  const hoy = hoyHabana();
+  const docs = useMemo(() => documentosEnPantalla(datos?.documentos, hoy), [datos, hoy]);
+  const avisos = useMemo(() => (datos ? avisosDocumentos(datos, hoy) : []), [datos, hoy]);
+
+  return (
+    <View style={e.contenido}>
+      <Text style={e.subtitulo} accessibilityRole="header">
+        {t('prestador.docs.titulo')}
+      </Text>
+      {textoDeError && <Text style={e.error}>{textoDeError}</Text>}
+      {avisos.map((a) => (
+        <Text
+          key={a.clave}
+          style={a.clave === 'vencidos' || a.clave === 'reverificarVencida' ? e.error : e.aviso}
+          accessibilityLiveRegion="polite"
+        >
+          {textoAviso(a, t)}
+        </Text>
+      ))}
+      {datos && docs.length === 0 && <Text style={e.texto}>{t('prestador.docs.sinDocumentos')}</Text>}
+      {docs.map((d) => {
+        const vence = textoVencimiento(d, t);
+        const mal = d.situacion === 'vencido' || d.situacion === 'rechazado';
+        return (
+          <View key={d.id} style={e.tarjeta}>
+            <Text style={e.etiqueta}>{t(`prestador.docs.tipos.${d.tipo}`)}</Text>
+            <Text style={mal ? e.error : d.situacion === 'vencePronto' ? e.aviso : e.texto}>
+              {t(`prestador.docs.situacion.${d.situacion}`)}
+            </Text>
+            {vence && <Text style={mal ? e.error : e.texto}>{vence}</Text>}
+            {d.nota && <Text style={e.suave}>{t('prestador.docs.nota', { nota: d.nota })}</Text>}
+            {d.tamano !== null && <Text style={e.suave}>{textoTamano(d.tamano, idioma)}</Text>}
+          </View>
+        );
+      })}
+      {datos && <SubirDocumento api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} alSubir={recargar} />}
+    </View>
+  );
+}
+
+/** Subida de un documento como cuerpo binario (`POST /prestadores/yo/documentos?tipo=&vencimiento=`, D-68). */
+function SubirDocumento({
+  api,
+  idioma,
+  t,
+  alPerderSesion,
+  alSubir,
+}: Props & { alPerderSesion: () => void; alSubir: () => Promise<void> }) {
+  const [tipo, setTipo] = useState<TipoDocumento | null>(null);
+  const [vencimiento, setVencimiento] = useState('');
+  const [archivo, setArchivo] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
+  const [intento, setIntento] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const problema = problemaSubida(
+    tipo,
+    vencimiento,
+    archivo ? { tamano: archivo.size ?? null, mime: archivo.mimeType ?? null } : null,
+    hoyHabana(),
+  );
+
+  const elegir = async () => {
+    setAviso(null);
+    const r = await DocumentPicker.getDocumentAsync({
+      type: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+      copyToCacheDirectory: true,
+      multiple: false,
+    });
+    if (!r.canceled && r.assets[0]) setArchivo(r.assets[0]);
+  };
+  const subir = async () => {
+    setIntento(true);
+    setFallo(null);
+    setAviso(null);
+    if (problema || !tipo || !archivo?.mimeType) return;
+    setOcupado(true);
+    try {
+      const datos = await (await fetch(archivo.uri)).blob();
+      await api.pedir('POST', rutaSubida(tipo, vencimiento), new CuerpoBinario(datos, archivo.mimeType));
+      setTipo(null);
+      setVencimiento('');
+      setArchivo(null);
+      setIntento(false);
+      setAviso(t('prestador.docs.subir.enviado'));
+      await alSubir();
+    } catch (x) {
+      const err = x instanceof ErrorApi ? x : new ErrorApi(0, 'desconocido');
+      if (err.estado === 401) alPerderSesion();
+      setFallo(textoError(idioma, err.codigo));
+    }
+    setOcupado(false);
+  };
+
+  return (
+    <View style={e.tarjeta}>
+      <Text style={e.etiqueta} accessibilityRole="header">
+        {t('prestador.docs.subir.titulo')}
+      </Text>
+      <Text style={e.suave}>{t('prestador.docs.subir.ayuda')}</Text>
+      <Text style={e.texto}>{t('prestador.docs.subir.tipo')}</Text>
+      <View style={e.fila} accessibilityRole="radiogroup">
+        {TIPOS_DOCUMENTO.map((x) => (
+          <Boton
+            key={x}
+            variante={tipo === x ? 'primario' : 'secundario'}
+            onPress={() => setTipo(x)}
+            rol="radio"
+            marcado={tipo === x}
+          >
+            {t(`prestador.docs.tipos.${x}`)}
+          </Boton>
+        ))}
+      </View>
+      <Text style={e.texto}>{t('prestador.docs.subir.vencimiento')}</Text>
+      <TextInput
+        style={e.campo}
+        value={vencimiento}
+        onChangeText={setVencimiento}
+        accessibilityLabel={t('prestador.docs.subir.vencimiento')}
+        placeholder="2027-12-31"
+        inputMode="numeric"
+      />
+      <Boton variante="secundario" onPress={() => void elegir()}>
+        {t('prestador.docs.subir.elegir')}
+      </Boton>
+      {archivo && (
+        <Text style={e.texto}>
+          {t('prestador.docs.subir.elegido', {
+            nombre: archivo.name,
+            tamano: textoTamano(archivo.size ?? null, idioma),
+          })}
+        </Text>
+      )}
+      {intento && problema && (
+        <Text style={e.error} accessibilityLiveRegion="polite">
+          {t(`prestador.docs.subir.problemas.${problema}`)}
+        </Text>
+      )}
+      {fallo && (
+        <Text style={e.error} accessibilityLiveRegion="polite">
+          {fallo}
+        </Text>
+      )}
+      {aviso && (
+        <Text style={e.aviso} accessibilityLiveRegion="polite">
+          {aviso}
+        </Text>
+      )}
+      <Boton onPress={() => void subir()} desactivado={ocupado}>
+        {t('prestador.docs.subir.enviar')}
+      </Boton>
+    </View>
+  );
+}
+
 function CampoHora({
   etiqueta,
   valor,
@@ -992,6 +1185,7 @@ const e = StyleSheet.create({
   boton: {
     minHeight: tactil,
     minWidth: tactil,
+    maxWidth: '100%',
     borderRadius: 8,
     paddingHorizontal: espacio(2),
     justifyContent: 'center',
@@ -1000,8 +1194,20 @@ const e = StyleSheet.create({
   },
   botonPrimario: { backgroundColor: color.primario },
   botonSecundario: { backgroundColor: color.fondo, borderWidth: 2, borderColor: color.primario },
-  textoPrimario: { fontSize: letra.base, fontWeight: '700', color: color.sobrePrimario },
-  textoSecundario: { fontSize: letra.base, fontWeight: '700', color: color.primario },
+  textoPrimario: {
+    fontSize: letra.base,
+    fontWeight: '700',
+    color: color.sobrePrimario,
+    flexShrink: 1,
+    textAlign: 'center',
+  },
+  textoSecundario: {
+    fontSize: letra.base,
+    fontWeight: '700',
+    color: color.primario,
+    flexShrink: 1,
+    textAlign: 'center',
+  },
   desactivado: { opacity: 0.45 },
   pulsado: { opacity: 0.8 },
 });
