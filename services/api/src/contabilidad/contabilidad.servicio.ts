@@ -77,6 +77,8 @@ export class ContabilidadServicio {
       referencia?: string;
       creadoPor?: string;
       lineas: Linea[];
+      /** Solo para las semillas de demostración (D-89): fecha del asiento; por defecto, ahora. */
+      creadoEn?: Date;
     },
   ): Promise<{ id: string; repetido: boolean }> {
     const lineas = a.lineas.filter((l) => l.importe !== 0);
@@ -85,9 +87,10 @@ export class ContabilidadServicio {
       throw new BadRequestException({ error: 'importe_no_entero' });
     if (lineas.reduce((s, l) => s + l.importe, 0) !== 0) throw new BadRequestException({ error: 'asiento_no_cuadra' });
     const nuevo = await db.query<{ id: string }>(
-      `INSERT INTO asiento (tipo, referencia, clave_idempotencia, descripcion, creado_por) VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO asiento (tipo, referencia, clave_idempotencia, descripcion, creado_por, creado_en)
+       VALUES ($1, $2, $3, $4, $5, coalesce($6::timestamptz, now()))
        ON CONFLICT (clave_idempotencia) DO NOTHING RETURNING id`,
-      [a.tipo, a.referencia ?? null, a.clave, a.descripcion, a.creadoPor ?? null],
+      [a.tipo, a.referencia ?? null, a.clave, a.descripcion, a.creadoPor ?? null, a.creadoEn ?? null],
     );
     if (!nuevo.rows[0]) {
       const existente = await db.query<{ id: string }>('SELECT id FROM asiento WHERE clave_idempotencia = $1', [
@@ -105,9 +108,13 @@ export class ContabilidadServicio {
     return { id, repetido: false };
   }
 
-  /** Ejecuta `f` en una transacción propia si no viene una. */
+  /**
+   * Ejecuta `f` en la transacción de quien llama si recibe un cliente de la base (`PoolClient`) y, si no,
+   * en una propia. El cliente se reconoce por `release`: `connect` lo tienen también los clientes, y con
+   * esa prueba los asientos iban en otra conexión, fuera de la transacción de quien llamaba (D-89).
+   */
   private async enTransaccion<T>(db: Db | undefined, f: (c: Db) => Promise<T>): Promise<T> {
-    if (db && !(db as Pool).connect) return f(db);
+    if (db && typeof (db as PoolClient).release === 'function') return f(db);
     const c = await this.pool.connect();
     try {
       await c.query('BEGIN');
@@ -123,9 +130,10 @@ export class ContabilidadServicio {
   }
 
   /** Cobro con tarjeta confirmado por la pasarela: el dinero entra y se debe al cliente hasta prestar el servicio. */
-  cobro(o: { pagoId: string; importe: number }, db?: Db) {
+  cobro(o: { pagoId: string; importe: number; creadoEn?: Date }, db?: Db) {
     return this.enTransaccion(db, (c) =>
       this.asentar(c, {
+        creadoEn: o.creadoEn,
         tipo: 'cobro',
         clave: `cobro:${o.pagoId}`,
         referencia: o.pagoId,
@@ -139,11 +147,15 @@ export class ContabilidadServicio {
   }
 
   /** Servicio con tarjeta completado: el bruto pasa al prestador (retenido 48 h) menos la comisión. */
-  ganancia(o: { turnoId: string; prestadorId: string; bruto: number; comision: number; ahora?: number }, db?: Db) {
+  ganancia(
+    o: { turnoId: string; prestadorId: string; bruto: number; comision: number; ahora?: number; creadoEn?: Date },
+    db?: Db,
+  ) {
     if (o.comision < 0 || o.comision > o.bruto) throw new BadRequestException({ error: 'comision_invalida' });
     return this.enTransaccion(db, async (c) => {
       await this.cuentasPrestador(c, o.prestadorId);
       return this.asentar(c, {
+        creadoEn: o.creadoEn,
         tipo: 'ganancia',
         clave: `ganancia:${o.turnoId}`,
         referencia: o.turnoId,
@@ -186,9 +198,13 @@ export class ContabilidadServicio {
    * Reembolso al cliente. Por defecto sale de los anticipos (cobro aún no convertido en
    * ganancia); si el servicio ya se pagó al prestador, lo asume la plataforma (`ajustes`).
    */
-  reembolso(o: { clave: string; pagoId: string; importe: number; desde?: 'anticipos' | 'ajustes' }, db?: Db) {
+  reembolso(
+    o: { clave: string; pagoId: string; importe: number; desde?: 'anticipos' | 'ajustes'; creadoEn?: Date },
+    db?: Db,
+  ) {
     return this.enTransaccion(db, (c) =>
       this.asentar(c, {
+        creadoEn: o.creadoEn,
         tipo: 'reembolso',
         clave: `reembolso:${o.clave}`,
         referencia: o.pagoId,
@@ -225,10 +241,11 @@ export class ContabilidadServicio {
   }
 
   /** Servicio en efectivo: el prestador cobró en mano y debe la comisión a la plataforma. D-14. */
-  deudaEfectivo(o: { turnoId: string; prestadorId: string; comision: number }, db?: Db) {
+  deudaEfectivo(o: { turnoId: string; prestadorId: string; comision: number; creadoEn?: Date }, db?: Db) {
     return this.enTransaccion(db, async (c) => {
       await this.cuentasPrestador(c, o.prestadorId);
       return this.asentar(c, {
+        creadoEn: o.creadoEn,
         tipo: 'deuda_efectivo',
         clave: `deuda_efectivo:${o.turnoId}`,
         referencia: o.turnoId,

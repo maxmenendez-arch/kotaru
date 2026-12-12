@@ -4,6 +4,8 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { crearAplicacion } from '../src/aplicacion';
 import { leerEntorno } from '../src/config/entorno';
+import { localHabana } from '@e24/config';
+import { ConciliacionServicio } from '../src/conciliacion/conciliacion.servicio';
 import { ConfiguracionServicio } from '../src/configuracion/configuracion.servicio';
 import { Cifrador, contextoCampo } from '../src/cripto/cifrado';
 import { migrar } from '../src/db/migrar';
@@ -122,6 +124,48 @@ describe.skipIf(!url)('semillas: carga en Postgres', () => {
          SELECT t.a FROM transicion_solicitud t WHERE t.solicitud_id = s.id ORDER BY t.creado_en DESC, t.id DESC LIMIT 1)`),
     ).toBe(0);
 
+    // Dinero (D-89): cobros con la pasarela simulada, devoluciones de las cancelaciones, ganancias con
+    // tarjeta y deudas de efectivo, todo en el libro, que cuadra asiento por asiento y en total.
+    const tarjeta = plan.solicitudes.filter((x) => x.formaPago === 'tarjeta');
+    const terminadas = (x: (typeof plan.solicitudes)[number]) =>
+      x.resultado === 'completada' || x.resultado === 'calificada';
+    expect(r.pagos).toBe(tarjeta.length);
+    expect(r.pagos).toBeGreaterThan(0);
+    expect(r.reembolsos).toBe(tarjeta.filter((x) => x.resultado === 'cancelada_cliente').length);
+    const efectivoHecho = plan.solicitudes.filter((x) => x.formaPago === 'efectivo' && terminadas(x));
+    expect(r.cobrosEfectivo).toBe(efectivoHecho.length);
+    expect(r.cobrosEfectivo).toBeGreaterThan(0);
+    expect(await cuenta('SELECT count(*) n FROM asiento')).toBe(r.asientos);
+    expect(
+      await cuenta(`SELECT count(*) n FROM (SELECT asiento_id FROM movimiento_contable GROUP BY asiento_id
+                      HAVING sum(importe_centavos) <> 0 OR count(*) < 2) x`),
+    ).toBe(0);
+    expect(await cuenta('SELECT coalesce(sum(importe_centavos), 0) n FROM movimiento_contable')).toBe(0);
+    // Cada turno completado tiene su asiento: ganancia con tarjeta, deuda en efectivo.
+    expect(
+      await cuenta(`SELECT count(*) n FROM turno t JOIN solicitud s ON s.id = t.solicitud_id
+                     WHERE t.estado = 'completado' AND NOT EXISTS (SELECT 1 FROM asiento a WHERE a.clave_idempotencia =
+                       (CASE s.forma_pago WHEN 'tarjeta' THEN 'ganancia:' ELSE 'deuda_efectivo:' END) || t.id)`),
+    ).toBe(0);
+    // Los anticipos guardan solo lo cobrado de los servicios que aún no se han prestado.
+    const pendientes = tarjeta
+      .filter((x) => ['en_curso', 'asignada', 'buscando'].includes(x.resultado))
+      .reduce((t, x) => t + x.precioCentavos, 0);
+    expect(
+      await cuenta(
+        `SELECT coalesce(sum(importe_centavos), 0) n FROM movimiento_contable WHERE cuenta_id = 'anticipos_clientes'`,
+      ),
+    ).toBe(-pendientes);
+    // Check-in y salida de los turnos hechos; el asiento lleva la fecha del servicio, no la de la carga.
+    expect(
+      await cuenta(`SELECT count(*) n FROM turno WHERE estado = 'completado'
+                     AND (checkin_en IS NULL OR checkout_en IS NULL OR minutos_reales IS NULL OR checkout_conforme IS NOT TRUE)`),
+    ).toBe(0);
+    expect(await cuenta(`SELECT count(*) n FROM turno WHERE estado = 'en_curso' AND checkin_en IS NULL`)).toBe(0);
+    expect(await cuenta(`SELECT count(*) n FROM asiento WHERE creado_en < now() - interval '30 days'`)).toBeGreaterThan(
+      0,
+    );
+
     const otra = await sembrarDemostracion(pool, cifrador, { entorno: 'piloto' });
     expect(otra.yaSembrado).toBe(true);
     expect(await cuenta('SELECT count(*) n FROM prestador')).toBe(12);
@@ -149,6 +193,23 @@ describe.skipIf(!url)('semillas: carga en Postgres', () => {
       for (const ruta of ['/panel/monitor', '/panel/cola', `/panel/indicadores?desde=${desde}&hasta=${hasta}`]) {
         const r = await pedir(ruta);
         expect(r.statusCode, ruta).toBe(200);
+      }
+      // Ingresos con tarjeta y en efectivo en los indicadores.
+      const ind = (await pedir(`/panel/indicadores?desde=${desde}&hasta=${hasta}`)).json() as {
+        indicadores: Array<{ clave: string; numerador?: number; denominador?: number }>;
+      };
+      const pagoTarjeta = ind.indicadores.find((i) => i.clave === 'pagoTarjeta')!;
+      expect(pagoTarjeta.numerador).toBeGreaterThan(0);
+      expect(pagoTarjeta.denominador).toBeGreaterThan(pagoTarjeta.numerador!);
+      // La conciliación de los días con cobros cuadra con la pasarela simulada.
+      const dias = await pool.query<{ cobrado_en: Date }>(
+        `SELECT cobrado_en FROM pago WHERE proveedor = 'simulado' ORDER BY cobrado_en DESC LIMIT 3`,
+      );
+      expect(dias.rows.length).toBeGreaterThan(0);
+      for (const d of dias.rows) {
+        const res = await app.get(ConciliacionServicio).conciliar(localHabana(d.cobrado_en.getTime()).fecha);
+        expect(res.revisados).toBeGreaterThan(0);
+        expect(res).toMatchObject({ estado: 'cuadra', diferencias: 0 });
       }
       const ret = await pedir(`/panel/retencion?desde=${desde}&hasta=${hasta}`);
       expect(ret.statusCode).toBe(200);

@@ -1,5 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
+import { reglasPorDefecto } from '@e24/config';
+import { comisionCentavos, tasaComision } from '@e24/precios';
+import { ContabilidadServicio } from '../contabilidad/contabilidad.servicio';
 import { type Cifrador, contextoCampo } from '../cripto/cifrado';
 import { generarPlanDemostracion, type PlanDemo, PREFIJO_TELEFONO_SEMILLAS, type SolicitudDemo } from './datos';
 
@@ -16,8 +19,21 @@ export interface ResumenSemillas {
   solicitudes: number;
   turnos: number;
   calificaciones: number;
+  /** Cobros con tarjeta de la pasarela simulada (incluye los reembolsados). */
+  pagos: number;
+  reembolsos: number;
+  cobrosEfectivo: number;
+  asientos: number;
   porEstado: Record<string, number>;
 }
+
+/** Resúmenes de salida que escribe el prestador en el check-out (sin datos de salud). */
+const RESUMENES = [
+  'Turno tranquilo. Comió bien y descansó.',
+  'Paseo corto por la casa y aseo. Sin novedades.',
+  'Tomó la merienda y vimos la novela. Todo en orden.',
+  'Durmió casi todo el turno. Sin novedades.',
+];
 
 /** Estado final de la solicitud y del turno según el resultado del plan. */
 const FINAL: Record<SolicitudDemo['resultado'], { solicitud: string; turno: string }> = {
@@ -90,8 +106,13 @@ export async function sembrarDemostracion(
     solicitudes: 0,
     turnos: 0,
     calificaciones: 0,
+    pagos: 0,
+    reembolsos: 0,
+    cobrosEfectivo: 0,
+    asientos: 0,
     porEstado: {},
   };
+  const libro = new ContabilidadServicio(pool);
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
@@ -183,6 +204,7 @@ export async function sembrarDemostracion(
     }
 
     const completados: Record<string, number> = {};
+    const previosPar: Record<string, number> = {};
     const notas: Record<string, number[]> = {};
     for (const s of plan.solicitudes) {
       const sid = randomUUID();
@@ -222,30 +244,130 @@ export async function sembrarDemostracion(
             new Date(p.en),
           ],
         );
+      const fin = s.inicio + s.horas * HORA;
+      const empezado = final.turno === 'completado' || final.turno === 'en_curso';
+      const terminado = final.turno === 'completado';
       const { rows } = await c.query<{ id: string }>(
-        `INSERT INTO turno (solicitud_id, inicio, fin, prestador_id, estado, creado_en) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        `INSERT INTO turno (solicitud_id, inicio, fin, prestador_id, estado, creado_en, checkin_en, checkout_en, minutos_reales,
+           resumen, cobrado_efectivo, checkout_confirmado_en, checkout_conforme)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
         [
           sid,
           new Date(s.inicio),
-          new Date(s.inicio + s.horas * HORA),
+          new Date(fin),
           s.prestador ? id[s.prestador] : null,
           final.turno,
           new Date(s.creadaEn),
+          empezado ? new Date(s.inicio + 5 * MIN) : null,
+          terminado ? new Date(fin) : null,
+          terminado ? s.horas * 60 - 5 : null,
+          terminado ? RESUMENES[resumen.solicitudes % RESUMENES.length] : null,
+          terminado && s.formaPago === 'efectivo',
+          terminado ? new Date(fin + 2 * HORA) : null,
+          terminado ? true : null,
         ],
       );
+      const turnoId = rows[0]!.id;
+      const prestadorId = s.prestador ? id[s.prestador]! : null;
+      // Comisión como `EfectivoServicio.comisionDeTurno`: cuenta los turnos que el prestador ya completó con
+      // ese cliente (el plan va ordenado por inicio). Con las reglas por defecto de la configuración.
+      const par = `${s.cliente}|${s.prestador}`;
+      const { tasa, motivo } = tasaComision(reglasPorDefecto.comision, {
+        esPlan: false,
+        serviciosPreviosMismoCliente: previosPar[par] ?? 0,
+      });
+      const comision = comisionCentavos(s.precioCentavos, tasa);
+      if (terminado) previosPar[par] = (previosPar[par] ?? 0) + 1;
+
+      if (s.formaPago === 'tarjeta') {
+        // Cobro con la pasarela simulada al pasar a buscar persona, con su asiento (la conciliación cuadra).
+        const pagoId = randomUUID();
+        const idExterno = `sim_demo_${resumen.pagos + 1}`;
+        const cobradoEn = new Date(s.creadaEn + 5 * MIN);
+        const reembolsado = final.solicitud === 'cancelada_cliente';
+        await c.query(
+          `INSERT INTO pasarela_simulada (id_externo, clave_idempotencia, referencia, importe_centavos, estado, url_retorno, creado_en)
+           VALUES ($1, $2, $3, $4, 'pagado', 'https://enfermera24.invalid/pago', $5)`,
+          [idExterno, `demo:${sid}`, pagoId, s.precioCentavos, new Date(s.creadaEn + 2 * MIN)],
+        );
+        await c.query(
+          `INSERT INTO pago (id, solicitud_id, cliente_id, proveedor, id_externo, importe_centavos, estado, clave_idempotencia,
+             cobrado_en, creado_en, actualizado_en)
+           VALUES ($1, $2, $3, 'simulado', $4, $5, $6, $7, $8, $9, $10)`,
+          [
+            pagoId,
+            sid,
+            id[s.cliente],
+            idExterno,
+            s.precioCentavos,
+            reembolsado ? 'reembolsado' : 'cobrado',
+            `demo:${sid}`,
+            cobradoEn,
+            new Date(s.creadaEn + 2 * MIN),
+            reembolsado ? new Date(pasos.at(-1)!.en) : cobradoEn,
+          ],
+        );
+        await libro.cobro({ pagoId, importe: s.precioCentavos, creadoEn: cobradoEn }, c);
+        resumen.pagos++;
+        resumen.asientos++;
+        if (reembolsado) {
+          // Cancelación de la clienta: devolución total desde los anticipos.
+          const en = new Date(pasos.at(-1)!.en);
+          await c.query(
+            `INSERT INTO reembolso (solicitud_id, pago_id, origen, importe_centavos, motivo, estado, solicitado_por, resuelto_en, creado_en)
+             VALUES ($1, $2, 'cancelacion', $3, 'cancelación con 0 % de cargo', 'ejecutado', $4, $5, $5)`,
+            [sid, pagoId, s.precioCentavos, id[s.cliente], en],
+          );
+          await libro.reembolso({ clave: `cancelacion:${sid}`, pagoId, importe: s.precioCentavos, creadoEn: en }, c);
+          resumen.reembolsos++;
+          resumen.asientos++;
+        }
+        if (terminado && prestadorId) {
+          // Check-out con tarjeta: ganancia del prestador retenida 48 h y comisión (D-89).
+          await libro.ganancia(
+            { turnoId, prestadorId, bruto: s.precioCentavos, comision, ahora: fin, creadoEn: new Date(fin) },
+            c,
+          );
+          resumen.asientos++;
+        }
+      } else if (terminado && prestadorId) {
+        // Efectivo: el prestador marca el cobro en el check-out y la clienta lo confirma; queda debiendo la comisión.
+        const confirmado = new Date(fin + 2 * HORA);
+        await c.query(
+          `INSERT INTO cobro_efectivo (turno_id, solicitud_id, prestador_id, importe_centavos, moneda, importe_moneda, estado,
+             marcado_en, respondido_por, respondido_como, respondido_en, tasa_comision, motivo_comision, comision_centavos)
+           VALUES ($1, $2, $3, $4, 'USD', $5, 'confirmado', $6, $7, 'cliente', $8, $9, $10, $11)`,
+          [
+            turnoId,
+            sid,
+            prestadorId,
+            s.precioCentavos,
+            (s.precioCentavos / 100).toFixed(2),
+            new Date(fin),
+            id[s.cliente],
+            confirmado,
+            tasa,
+            motivo,
+            comision,
+          ],
+        );
+        await libro.deudaEfectivo({ turnoId, prestadorId, comision, creadoEn: confirmado }, c);
+        resumen.cobrosEfectivo++;
+        resumen.asientos++;
+      }
       resumen.solicitudes++;
       resumen.turnos++;
       resumen.porEstado[final.solicitud] = (resumen.porEstado[final.solicitud] ?? 0) + 1;
       if (final.turno === 'completado' && s.prestador) completados[s.prestador] = (completados[s.prestador] ?? 0) + 1;
       if (s.nota !== null && s.prestador) {
-        const cuando = new Date(s.inicio + s.horas * HORA + 3 * HORA);
+        const cuando = new Date(fin + 3 * HORA);
         await c.query(
           `INSERT INTO calificacion (id, turno_id, solicitud_id, autor_id, autor_rol, destinatario_id, nota, publicar_desde,
              publicada_en, revision, creada_en)
            VALUES ($1, $2, $3, $4, 'cliente', $5, $6, $7, $8, $9, $7)`,
           [
             randomUUID(),
-            rows[0]!.id,
+            turnoId,
             sid,
             id[s.cliente],
             id[s.prestador],

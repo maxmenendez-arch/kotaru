@@ -336,6 +336,32 @@ describe.skipIf(!url)('check-in y check-out (con Postgres)', () => {
     expect(await estadoSolicitud(sid)).toBe('completada');
     expect(await transiciones(sid, 'completada')).toBe(1);
     expect(await avisos(id.ana!, 'checkoutCliente')).toEqual(['push']);
+    // Con tarjeta, el check-out asienta la ganancia del prestador una sola vez (D-89): los anticipos
+    // pagan el bruto del turno, el prestador lo cobra menos la comisión, retenido 48 h desde el check-out.
+    const bruto = (await pool.query('SELECT precio_centavos FROM solicitud WHERE id = $1', [sid])).rows[0]
+      .precio_centavos as number;
+    const ganancia = await pool.query<{ cuenta_id: string; importe_centavos: number; disponible_desde: Date | null }>(
+      `SELECT m.cuenta_id, m.importe_centavos::int AS importe_centavos, m.disponible_desde
+         FROM asiento a JOIN movimiento_contable m ON m.asiento_id = a.id
+        WHERE a.clave_idempotencia = $1 AND a.tipo = 'ganancia'`,
+      [`ganancia:${turnoId}`],
+    );
+    const linea = (cuenta: string) => ganancia.rows.find((r) => r.cuenta_id === cuenta);
+    expect(linea('anticipos_clientes')?.importe_centavos).toBe(bruto);
+    const comision = -linea('ingresos_comision')!.importe_centavos;
+    expect(comision).toBeGreaterThan(0);
+    expect(comision).toBeLessThan(bruto);
+    const alPrestador = linea(`prestador:${id.mayra}:por_pagar`)!;
+    expect(alPrestador.importe_centavos).toBe(-(bruto - comision));
+    expect(alPrestador.disponible_desde!.getTime()).toBe(inicio + 9 * HORA + 2 * MIN + 48 * HORA);
+    expect(ganancia.rows.reduce((t, r) => t + r.importe_centavos, 0)).toBe(0);
+    expect(
+      (
+        await pool.query(`SELECT count(*)::int AS n FROM asiento WHERE tipo = 'ganancia' AND referencia = $1`, [
+          turnoId,
+        ])
+      ).rows[0].n,
+    ).toBe(1);
     // La web del cliente ve el check-out pendiente de confirmar en el detalle (F1-31).
     const pendiente = (await pedir('GET', `/solicitudes/${sid}`, 'ana')).json();
     const tPend = pendiente.turnos.find((x: { id: string }) => x.id === turnoId);

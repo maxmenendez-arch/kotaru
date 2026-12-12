@@ -9,7 +9,9 @@ import {
 import { randomInt } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import { ContabilidadServicio } from '../contabilidad/contabilidad.servicio';
 import { PG_POOL } from '../db/tokens';
+import { EfectivoServicio } from '../efectivo/efectivo.servicio';
 import type { Identidad } from '../identidad/tokens';
 import { NotificacionesServicio, fechaCorta } from '../notificaciones/notificaciones.servicio';
 import { SolicitudesServicio } from '../solicitudes/solicitudes.servicio';
@@ -110,6 +112,7 @@ interface TurnoFila {
   cliente_id: string;
   paciente_id: string;
   solicitud_estado: string;
+  forma_pago: string;
   precio_centavos: number;
 }
 
@@ -125,6 +128,8 @@ export class EjecucionServicio {
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly solicitudes: SolicitudesServicio,
     private readonly notificaciones: NotificacionesServicio,
+    private readonly efectivo: EfectivoServicio,
+    private readonly contabilidad: ContabilidadServicio,
   ) {}
 
   /** El código que muestra la app del cliente (o que dicta la coordinación). Se crea la primera vez. */
@@ -223,6 +228,22 @@ export class EjecucionServicio {
       await c.query('UPDATE prestador SET servicios_completados = servicios_completados + 1 WHERE usuario_id = $1', [
         yo.usuarioId,
       ]);
+      // Con tarjeta, el bruto del turno pasa de los anticipos al prestador (retenido 48 h desde el
+      // check-out) menos la comisión, en la misma transacción (D-89). En efectivo la comisión se
+      // asienta como deuda al confirmar el cobro (F1-20).
+      if (t.forma_pago === 'tarjeta' && t.prestador_id) {
+        const com = await this.efectivo.comisionDeTurno(turnoId, undefined, c);
+        await this.contabilidad.ganancia(
+          {
+            turnoId,
+            prestadorId: t.prestador_id,
+            bruto: com.brutoCentavos,
+            comision: com.comisionCentavos,
+            ahora: en,
+          },
+          c,
+        );
+      }
       // La solicitud termina cuando no le queda ningún turno por hacer.
       const quedan = await c.query<{ n: number }>(
         `SELECT count(*)::int AS n FROM turno WHERE solicitud_id = $1 AND estado IN ('pendiente', 'asignado', 'confirmado', 'en_curso')`,
@@ -370,7 +391,7 @@ export class EjecucionServicio {
     const r = await db.query<TurnoFila>(
       `SELECT t.id, t.solicitud_id, t.prestador_id, t.estado, t.inicio, t.fin, t.codigo_checkin, t.checkin_intentos_fallidos,
               t.checkin_en, t.checkout_en, t.minutos_reales, t.checkout_confirmado_en,
-              s.cliente_id, s.paciente_id, s.estado AS solicitud_estado, s.precio_centavos
+              s.cliente_id, s.paciente_id, s.estado AS solicitud_estado, s.precio_centavos, s.forma_pago
          FROM turno t JOIN solicitud s ON s.id = t.solicitud_id WHERE t.id = $1 ${bloquear ? 'FOR UPDATE OF t' : ''}`,
       [turnoId],
     );

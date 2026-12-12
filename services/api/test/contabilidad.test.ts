@@ -76,6 +76,28 @@ describe.skipIf(!url)('libro contable de doble entrada (con Postgres)', () => {
     ).rejects.toThrow();
   });
 
+  it('con un cliente de la base, el asiento va en la transacción de quien llama (D-89)', async () => {
+    await vaciar();
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await libro.cobro({ pagoId: '00000000-0000-4000-8000-0000000000d1', importe: 1500 }, c);
+      // Dentro de la transacción se ve; desde otra conexión, todavía no.
+      expect((await c.query(`SELECT 1 FROM asiento WHERE clave_idempotencia LIKE 'cobro:%'`)).rowCount).toBe(1);
+      expect((await pool.query(`SELECT 1 FROM asiento WHERE clave_idempotencia LIKE 'cobro:%'`)).rowCount).toBe(0);
+      await c.query('ROLLBACK');
+    } finally {
+      c.release();
+    }
+    // Quien llama deshizo su transacción: no queda asiento ni movimiento suelto.
+    expect((await pool.query('SELECT 1 FROM asiento')).rowCount).toBe(0);
+    expect((await pool.query('SELECT 1 FROM movimiento_contable')).rowCount).toBe(0);
+    // Sin cliente, sigue abriendo una transacción propia.
+    await libro.cobro({ pagoId: '00000000-0000-4000-8000-0000000000d2', importe: 900 });
+    expect((await pool.query('SELECT 1 FROM asiento')).rowCount).toBe(1);
+    await cuadra();
+  });
+
   it('flujo completo: cobro, ganancia retenida 48 h, propina íntegra, deuda de efectivo y liquidación', async () => {
     await vaciar();
     const [p] = PRESTADORES as [string];
