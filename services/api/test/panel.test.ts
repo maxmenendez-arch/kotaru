@@ -95,14 +95,19 @@ describe.skipIf(!url)('panel: monitor, cola y alta por teléfono (con Postgres)'
   });
 
   it('solo el personal con 2FA entra: sin sesión 401, cliente o prestador 403, personal sin 2FA 403 requiere_2fa', async () => {
-    for (const ruta of ['/panel/monitor', '/panel/cola', '/panel/clientes?destino=%2B5351234567']) {
-      expect((await pedir('GET', ruta)).statusCode).toBe(401);
-      expect((await pedir('GET', ruta, 'ana')).statusCode).toBe(403);
-      expect((await pedir('GET', ruta, 'enfermera')).statusCode).toBe(403);
-      const sin2fa = await pedir('GET', ruta, 'coordSin2fa');
+    const rutas: ['GET' | 'POST', string, object?][] = [
+      ['GET', '/panel/monitor'],
+      ['GET', '/panel/cola'],
+      ['POST', '/panel/clientes/buscar', { destino: '+5351234567' }],
+    ];
+    for (const [metodo, ruta, cuerpo] of rutas) {
+      expect((await pedir(metodo, ruta, undefined, cuerpo)).statusCode).toBe(401);
+      expect((await pedir(metodo, ruta, 'ana', cuerpo)).statusCode).toBe(403);
+      expect((await pedir(metodo, ruta, 'enfermera', cuerpo)).statusCode).toBe(403);
+      const sin2fa = await pedir(metodo, ruta, 'coordSin2fa', cuerpo);
       expect(sin2fa.statusCode).toBe(403);
       expect(sin2fa.json().error).toBe('requiere_2fa');
-      expect((await pedir('GET', ruta, 'coord')).statusCode, ruta).toBe(200);
+      expect((await pedir(metodo, ruta, 'coord', cuerpo)).statusCode, ruta).toBe(200);
     }
     const alta = await pedir('POST', '/panel/solicitudes', 'coordSin2fa', {
       clienteId: id.ana,
@@ -124,7 +129,8 @@ describe.skipIf(!url)('panel: monitor, cola y alta por teléfono (con Postgres)'
   });
 
   it('busca al cliente que llama por su teléfono, con sus personas cuidadas y sin datos de salud', async () => {
-    const r = await pedir('GET', '/panel/clientes?destino=' + encodeURIComponent('+53 5 123 4567'), 'coord');
+    const buscar = (destino: string) => pedir('POST', '/panel/clientes/buscar', 'coord', { destino });
+    const r = await buscar('+53 5 123 4567');
     expect(r.statusCode, r.body).toBe(200);
     expect(r.json()).toMatchObject({
       id: id.ana,
@@ -132,9 +138,12 @@ describe.skipIf(!url)('panel: monitor, cola y alta por teléfono (con Postgres)'
       pacientes: [{ id: pacienteId, nombre: 'Caridad Pérez' }],
     });
     expect(JSON.stringify(r.json())).not.toContain('encamado');
-    expect((await pedir('GET', '/panel/clientes?destino=%2B5359999999', 'coord')).statusCode).toBe(404);
+    expect((await buscar('+5359999999')).statusCode).toBe(404);
+    expect((await buscar('x')).statusCode).toBe(400);
+    // El teléfono ya no viaja en la URL: la ruta vieja no existe.
+    expect((await pedir('GET', '/panel/clientes?destino=%2B5351234567', 'coord')).statusCode).toBe(404);
     // Un número de personal no es un cliente.
-    expect((await pedir('GET', '/panel/clientes?destino=%2B5351234568', 'coord')).statusCode).toBe(404);
+    expect((await buscar('+5351234568')).statusCode).toBe(404);
   });
 
   it('alta por teléfono: precio del cliente, historial con el coordinador y auditoría; efectivo pasa a buscar', async () => {

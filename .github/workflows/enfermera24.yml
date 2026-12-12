@@ -30,4 +30,6 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Escaneo de dependencias (F1-38): falla con fallos altos o críticos conocidos.
+      - run: pnpm audit --audit-level high
       - run: pnpm verificar

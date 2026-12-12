@@ -8,6 +8,7 @@ import { DobleFactorServicio } from './doble-factor.servicio';
 import { IdentidadServicio } from './identidad.servicio';
 import { SesionesServicio } from './sesiones.servicio';
 import { type Identidad, ROLES_PERSONAL } from './tokens';
+import { LimiteFrecuencia } from '../comun/limites';
 
 const pedirCodigo = z.object({
   destino: z.string().min(3).max(254),
@@ -38,6 +39,7 @@ export class IdentidadController {
 
   /** Envía un código de un solo uso por SMS (teléfono) o email. Misma respuesta exista o no la cuenta. */
   @Post('codigo')
+  @LimiteFrecuencia('codigo')
   @HttpCode(202)
   @ApiBody({
     schema: {
@@ -58,6 +60,7 @@ export class IdentidadController {
 
   /** Comprueba el código, crea la cuenta de cliente la primera vez y abre sesión (acceso 15 min + renovación rotativa). */
   @Post('verificar')
+  @LimiteFrecuencia('acceso')
   @HttpCode(200)
   @ApiBody({
     schema: {
@@ -85,6 +88,7 @@ export class IdentidadController {
    * /auth/verificar: el personal sigue necesitando /auth/2fa para usar sus roles.
    */
   @Post('entrar')
+  @LimiteFrecuencia('acceso')
   @HttpCode(200)
   @ApiBody({
     schema: {
@@ -108,6 +112,7 @@ export class IdentidadController {
 
   /** Segundo paso del personal: código TOTP o de recuperación → sesión con doble factor (12 h). */
   @Post('2fa')
+  @LimiteFrecuencia('acceso')
   @HttpCode(200)
   @Autenticado()
   @ApiBearerAuth()
@@ -118,6 +123,7 @@ export class IdentidadController {
 
   /** Cambia el token de renovación por uno nuevo y un acceso nuevo. Reutilizar uno gastado revoca la sesión. */
   @Post('renovar')
+  @LimiteFrecuencia('acceso')
   @HttpCode(200)
   @ApiBody(esquemaRenovacion)
   async renovar(@Body() cuerpo: unknown) {
@@ -145,6 +151,7 @@ export class YoController {
 
   /** Fija o cambia la contraseña: pida antes un código (/auth/codigo) a su propio teléfono o email. */
   @Post('contrasena')
+  @LimiteFrecuencia('acceso')
   @HttpCode(200)
   @Autenticado()
   fijarContrasena(@Yo() yo: Identidad, @Body() cuerpo: unknown, @Ip() ip: string) {
@@ -169,6 +176,7 @@ export class YoController {
 
   /** Confirma con el primer código: activa el 2FA y devuelve los códigos de recuperación (solo esta vez). */
   @Post('2fa/confirmar')
+  @LimiteFrecuencia('acceso')
   @HttpCode(200)
   @Autenticado()
   confirmar2fa(@Yo() yo: Identidad, @Body() cuerpo: unknown) {

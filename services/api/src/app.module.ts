@@ -5,6 +5,7 @@ import { type DynamicModule, Global, Module, type Provider, type Type } from '@n
 import { APP_GUARD } from '@nestjs/core';
 import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
+import { type ConfigLimites, GuardiaLimites, POLITICAS, POLITICAS_LIMITE } from './comun/limites';
 import { Almacen, Enlaces } from './archivos/almacen';
 import { AuditoriaController } from './auditoria/auditoria.controller';
 import { AuditoriaServicio } from './auditoria/auditoria.servicio';
@@ -74,6 +75,11 @@ export interface OpcionesModulo {
   notificador?: Notificador;
   /** Solo para pruebas: controladores adicionales. */
   controladoresExtra?: Type[];
+  /**
+   * Límites de frecuencia (D-71). Por defecto, POLITICAS fuera de pruebas y apagados en pruebas
+   * (todas las peticiones de prueba salen de la misma IP); la prueba de límites los pasa a mano.
+   */
+  limites?: ConfigLimites;
 }
 
 const efimera = (entorno: Entorno, que: string) => {
@@ -194,7 +200,17 @@ export class AppModule {
         AuditoriaController,
         ...(opciones.controladoresExtra ?? []),
       ],
-      providers: [...proveedores, ...servicios, { provide: APP_GUARD, useClass: GuardiaAcceso }],
+      providers: [
+        ...proveedores,
+        ...servicios,
+        {
+          provide: POLITICAS_LIMITE,
+          useValue: opciones.limites !== undefined ? opciones.limites : entorno.NODE_ENV === 'test' ? null : POLITICAS,
+        },
+        // En este orden: primero quién llama, después cuánto llama.
+        { provide: APP_GUARD, useClass: GuardiaAcceso },
+        { provide: APP_GUARD, useClass: GuardiaLimites },
+      ],
       exports: [...proveedores.map((p) => (p as { provide: symbol }).provide), ...servicios],
     };
   }

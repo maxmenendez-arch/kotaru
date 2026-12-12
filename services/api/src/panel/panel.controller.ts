@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Ip, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Ip, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { validar } from '../comun/validar';
@@ -7,6 +7,8 @@ import type { Identidad } from '../identidad/tokens';
 import { periodoIndicadores, resolverPeriodo } from './indicadores';
 import { IndicadoresServicio } from './indicadores.servicio';
 import { PanelServicio, altaTelefonica, filtroCola } from './panel.servicio';
+
+const buscarCliente = z.object({ destino: z.string().trim().min(3).max(254) });
 
 /**
  * Panel de operaciones. Todos los endpoints exigen un rol del personal y, por la guardia de
@@ -35,11 +37,15 @@ export class PanelController {
     return this.panel.cola(validar(filtroCola, consulta).estado);
   }
 
-  /** Cliente que llama: por su teléfono o email, con sus personas cuidadas (sin datos de salud). */
-  @Get('clientes')
+  /**
+   * Cliente que llama: por su teléfono o email, con sus personas cuidadas (sin datos de salud).
+   * POST con el destino en el cuerpo: los datos personales nunca van en la URL (F1-38, D-71).
+   */
+  @Post('clientes/buscar')
+  @HttpCode(200)
   @Roles('coordinador', 'soporte')
-  cliente(@Query('destino') destino: unknown) {
-    return this.panel.buscarCliente(validar(z.string().trim().min(3).max(254), destino));
+  cliente(@Body() cuerpo: unknown) {
+    return this.panel.buscarCliente(validar(buscarCliente, cuerpo).destino);
   }
 
   /** Alta de una solicitud por teléfono en nombre del cliente, con motivo y auditada. */

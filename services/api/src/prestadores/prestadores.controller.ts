@@ -8,6 +8,7 @@ import { mesHabana } from '../liquidaciones/ganancias';
 import { LiquidacionesServicio } from '../liquidaciones/liquidaciones.servicio';
 import { DisponibilidadServicio, nuevaExcepcion, reglasSemanales } from './disponibilidad.servicio';
 import { PrestadoresServicio, cambioEstado, revision, solicitudPrestador } from './prestadores.servicio';
+import { LimiteFrecuencia } from '../comun/limites';
 
 interface Respuesta {
   header(nombre: string, valor: string): unknown;
@@ -68,6 +69,7 @@ export class PrestadoresController {
 
   /** Alta de un candidato: datos, zonas, servicios y referencias (cifradas). */
   @Post('solicitud')
+  @LimiteFrecuencia('registro')
   @Autenticado()
   solicitar(@Yo() yo: Identidad, @Body() cuerpo: unknown) {
     return this.prestadores.solicitar(yo, validar(solicitudPrestador, cuerpo));
@@ -95,6 +97,7 @@ export class PrestadoresController {
 
   /** Sube un documento como cuerpo binario (JPEG, PNG, WebP o PDF, máximo 5 MB): ?tipo=carne_identidad&vencimiento=AAAA-MM-DD */
   @Post('yo/documentos')
+  @LimiteFrecuencia('registro')
   @Autenticado()
   subir(
     @Yo() yo: Identidad,

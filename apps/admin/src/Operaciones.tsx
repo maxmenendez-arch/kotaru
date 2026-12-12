@@ -309,7 +309,7 @@ export function AltaTelefono({ api, idioma }: { api: Api; idioma: Idioma }) {
     setCliente(null);
     setCreada(null);
     try {
-      const c = await api.pedir<ClienteEncontrado>('GET', `/panel/clientes?destino=${encodeURIComponent(busqueda)}`);
+      const c = await api.pedir<ClienteEncontrado>('POST', '/panel/clientes/buscar', { destino: busqueda });
       setCliente(c);
       setF(altaVacia(c.id, c.pacientes[0]?.id ?? ''));
     } catch (err) {

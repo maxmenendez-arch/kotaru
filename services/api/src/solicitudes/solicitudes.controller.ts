@@ -6,6 +6,7 @@ import { Publico, Roles, Yo } from '../identidad/acceso';
 import type { Identidad } from '../identidad/tokens';
 import { AsignacionServicio } from '../asignacion/asignacion.servicio';
 import { SolicitudesServicio, cotizacion, nuevaSolicitud, transicionManual } from './solicitudes.servicio';
+import { LimiteFrecuencia } from '../comun/limites';
 
 const conMotivo = z.object({ motivo: z.string().trim().min(3).max(500) });
 
@@ -36,6 +37,7 @@ export class SolicitudesController {
 
   /** Crea la solicitud en borrador con precio cerrado y política de cancelación. */
   @Post()
+  @LimiteFrecuencia('registro')
   @Roles('cliente')
   crear(@Yo() yo: Identidad, @Body() cuerpo: unknown) {
     return this.solicitudes.crear(yo, validar(nuevaSolicitud, cuerpo));

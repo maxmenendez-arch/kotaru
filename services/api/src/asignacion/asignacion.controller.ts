@@ -5,6 +5,7 @@ import { validar } from '../comun/validar';
 import { Roles, Yo } from '../identidad/acceso';
 import type { Identidad } from '../identidad/tokens';
 import { AsignacionServicio, asignacionManual, respuestaRechazo } from './asignacion.servicio';
+import { LimiteFrecuencia } from '../comun/limites';
 
 @ApiTags('asignacion')
 @ApiBearerAuth()
@@ -20,6 +21,7 @@ export class OfertasController {
   }
 
   @Post(':id/aceptar')
+  @LimiteFrecuencia('ofertas')
   @HttpCode(200)
   @Roles('prestador')
   aceptar(@Yo() yo: Identidad, @Param('id') id: string) {
@@ -28,6 +30,7 @@ export class OfertasController {
 
   /** Acepta todos los turnos ofrecidos de un plan; los que ya no caben pasan a otra persona. */
   @Post('plan/:solicitudId/aceptar')
+  @LimiteFrecuencia('ofertas')
   @HttpCode(200)
   @Roles('prestador')
   aceptarPlan(@Yo() yo: Identidad, @Param('solicitudId') solicitudId: string) {
@@ -36,6 +39,7 @@ export class OfertasController {
 
   /** Rechazar consume tu turno en el ciclo; enfermedad y emergencia no cuentan para la revisión de cuenta. */
   @Post(':id/rechazar')
+  @LimiteFrecuencia('ofertas')
   @HttpCode(200)
   @Roles('prestador')
   rechazar(@Yo() yo: Identidad, @Param('id') id: string, @Body() cuerpo: unknown) {

@@ -584,10 +584,10 @@
       "objetivo": "docs/SEGURIDAD.md con modelo de amenazas por flujo; límites de frecuencia en registro, códigos, ofertas y pagos; validación de entradas en todos los endpoints; datos personales fuera de URLs y logs; auditoría de dependencias en CI.",
       "aceptacion": ["Prueba de límite de frecuencia", "pnpm audit sin altos ni críticos"],
       "depende": ["F1-28"],
-      "estado": "pendiente",
-      "intentos": 0,
+      "estado": "en_curso",
+      "intentos": 1,
       "nota": "",
-      "actualizado": null
+      "actualizado": "2026-12-12T07:12:05.311Z"
     },
     {
       "id": "F1-39",

@@ -7,6 +7,7 @@ import type { Identidad } from '../identidad/tokens';
 import { PagosServicio } from './pagos.servicio';
 import { PROVEEDOR_PAGO, type ProveedorPago } from './proveedor';
 import { ProveedorPagoSimulado } from './simulado';
+import { LimiteFrecuencia } from '../comun/limites';
 
 interface Respuesta {
   status(codigo: number): Respuesta;
@@ -25,6 +26,7 @@ export class PagosController {
 
   /** Enlace de pago con tarjeta de una solicitud (el mismo si ya hay uno vigente). */
   @Post('solicitudes/:id/pago')
+  @LimiteFrecuencia('pagos')
   @HttpCode(200)
   @Roles('cliente')
   iniciar(@Yo() yo: Identidad, @Param('id') id: string) {
@@ -33,6 +35,7 @@ export class PagosController {
 
   /** Propina al prestador de un turno completado: enlace de pago aparte (D-57). */
   @Post('turnos/:id/propina')
+  @LimiteFrecuencia('pagos')
   @HttpCode(200)
   @Roles('cliente')
   propina(@Yo() yo: Identidad, @Param('id') id: string, @Body() cuerpo: { importeCentavos?: unknown } | undefined) {
@@ -55,6 +58,7 @@ export class PagosController {
 
   /** Notificación firmada de la pasarela (servidor a servidor). */
   @Post('pagos/notificacion/:proveedor')
+  @LimiteFrecuencia('notificacion_pago')
   @HttpCode(200)
   @Publico()
   notificacion(
@@ -94,6 +98,7 @@ export class PagosController {
 
   /** Lo que la pasarela haría tras el pago: enviar la notificación firmada y devolver al navegador. */
   @Post('pagos/simulado/:idExterno/:resultado')
+  @LimiteFrecuencia('notificacion_pago')
   @Publico()
   async simular(@Param('idExterno') idExterno: string, @Param('resultado') resultado: string, @Res() res: Respuesta) {
     const simulado = this.simulado();
