@@ -596,10 +596,10 @@
       "objetivo": "Revisión interna de todos los módulos con informe de hallazgos y corrección de críticos y altos; contenedores sin root.",
       "aceptacion": ["Cero hallazgos críticos o altos abiertos"],
       "depende": ["F1-38"],
-      "estado": "parcial",
-      "intentos": 1,
+      "estado": "en_curso",
+      "intentos": 2,
       "nota": "Parte 1 de 4 (D-73): docs/ASVS.md con hallazgos y cobertura; A-02 (mínimo 12) y A-04 (oyente de errores de pool y Redis) corregidos. Siguiente: parte 2, A-01 contenedores sin root (compose).",
-      "actualizado": "2026-12-12T08:18:21.034Z"
+      "actualizado": "2026-12-12T08:37:55.115Z"
     },
     {
       "id": "F1-40",

@@ -1,20 +1,30 @@
-# enfermera24 en el VPS de vigía (Docker Manager de Hostinger, proyecto "enfermera24").
-# Sin secretos: el servicio "secretos" los genera la primera vez dentro del volumen
-# "secretos" y nunca salen del VPS. Solo "web" se une a la red de vigía; db y redis
-# viven en una red interna sin salida. Ver docs/DESPLIEGUE.md antes de cambiar este archivo.
+# enfermera24 en Hostinger. Sin secretos ni root: ver docs/DESPLIEGUE.md.
 x-app: &app
   NODE_ENV: production
   E24_ENTORNO: piloto
   E24_CANAL_URL: ${E24_CANAL_URL:-https://raw.githubusercontent.com/maxmenendez-arch/kotaru/enfermera24-paquetes}
   NPM_CONFIG_UPDATE_NOTIFIER: "false"
+x-sin: &sin
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
 x-tras-secretos: &tras-secretos
   secretos: {condition: service_completed_successfully}
+  permisos: {condition: service_completed_successfully}
 services:
   secretos:
     image: node:22-slim
     command: ["node", "/secretos.mjs"]
     configs: [{source: secretos, target: /secretos.mjs}]
     volumes: [secretos:/secretos]
+    <<: *sin
+    network_mode: none
+    restart: "no"
+  permisos:
+    image: node:22-slim
+    command: ["sh", "-c", "chown -R 1000:1000 /c && chown -R 1001:1001 /w && chown -R 999:1000 /r"]
+    volumes: [codigo:/c, caddy_datos:/w, redis:/r]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH]
     network_mode: none
     restart: "no"
   db:
@@ -28,6 +38,8 @@ services:
     restart: unless-stopped
   redis:
     image: redis:7-alpine
+    user: redis
+    <<: *sin
     command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 96mb --maxmemory-policy noeviction --requirepass \"$$(cat /secretos/redis_clave)\""]
     volumes: [redis:/data, secretos:/secretos:ro]
     depends_on: *tras-secretos
@@ -41,33 +53,37 @@ services:
     environment: *app
     configs: [{source: iniciar, target: /iniciar.sh}, {source: descargar, target: /descargar.mjs}]
     volumes: [codigo:/opt/e24, secretos:/secretos:ro]
+    user: node
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_healthy}}
     healthcheck: {test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/salud').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 30s, timeout: 5s, retries: 3, start_period: 300s}
     mem_limit: 448m
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+    <<: *sin
     networks: [interna, salida]
     restart: unless-stopped
   worker:
     image: node:22-slim
     command: ["sh", "/iniciar.sh", "worker"]
+    user: node
     environment: *app
     configs: [{source: iniciar, target: /iniciar.sh}]
     volumes: [codigo:/opt/e24, secretos:/secretos:ro]
     depends_on: {api: {condition: service_healthy}}
     mem_limit: 256m
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+    <<: *sin
     networks: [interna, salida]
     restart: unless-stopped
   web:
     image: caddy:2
     command: ["sh", "/web.sh"]
-    environment: {E24_DOMINIO: "${E24_DOMINIO:-enfermera24.com}", E24_VISTA_USUARIO: vista, E24_VISTA_CONTRASENA: "${E24_VISTA_CONTRASENA:-}"}
+    user: "1001:1001"
+    sysctls: {net.ipv4.ip_unprivileged_port_start: 0}
+    environment: {XDG_CONFIG_HOME: /tmp, E24_DOMINIO: "${E24_DOMINIO:-enfermera24.com}", E24_VISTA_USUARIO: vista, E24_VISTA_CONTRASENA: "${E24_VISTA_CONTRASENA:-}"}
     configs: [{source: web, target: /web.sh}]
     volumes: [codigo:/opt/e24:ro, caddy_datos:/data]
     depends_on: {api: {condition: service_healthy}}
     mem_limit: 128m
+    <<: *sin
+    cap_add: [NET_BIND_SERVICE]
     networks:
       interna: {}
       demo: {aliases: [enfermera24-web]}
@@ -80,7 +96,6 @@ volumes: {db: {}, redis: {}, codigo: {}, secretos: {}, caddy_datos: {}}
 configs:
   secretos:
     content: |
-      // Genera una sola vez los secretos del VPS. Nunca se imprimen ni salen de aqui.
       import { randomBytes } from 'node:crypto';
       import fs from 'node:fs';
       const d = '/secretos', h = (n) => randomBytes(n).toString('hex');
@@ -102,7 +117,7 @@ configs:
     content: |
       #!/bin/sh
       set -eu
-      # Contrasena elegida por Max: llega por el entorno del proyecto en hPanel, nunca por el repo.
+      # La de Max llega por el entorno del proyecto en hPanel, nunca por el repo.
       if [ -n "$${E24_VISTA_CONTRASENA:-}" ]; then (umask 077; printf '%s' "$$E24_VISTA_CONTRASENA" > /data/vista.txt); fi
       if [ ! -s /data/vista.txt ]; then
         (umask 077; head -c 24 /dev/urandom | base64 | tr -d '/+=' | cut -c1-20 > /data/vista.txt)
@@ -113,7 +128,7 @@ configs:
       exec caddy run --config /opt/e24/actual/deploy/Caddyfile --adapter caddyfile --watch
   descargar:
     content: |
-      // Descarga e instala el paquete si hay version nueva. version.txt = "<version> <sha256>".
+      // version.txt = "<version> <sha256>"
       import { createHash } from 'node:crypto';
       import { execFileSync } from 'node:child_process';
       import fs from 'node:fs';
