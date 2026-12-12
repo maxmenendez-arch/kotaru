@@ -535,10 +535,10 @@
       "objetivo": "Incidencias y disputas, finanzas (pagos, reembolsos con doble aprobación, conciliación, liquidaciones, deudas de efectivo), auditoría e indicadores clave.",
       "aceptacion": ["Indicadores de la especificación visibles con datos de prueba"],
       "depende": ["F1-33", "F1-22", "F1-28"],
-      "estado": "parcial",
-      "intentos": 5,
+      "estado": "en_curso",
+      "intentos": 6,
       "nota": "Parte 5 (D-62): en Finanzas, liquidaciones de la semana (liquidar con confirmación, comprobante y certificado en PDF; la propuesta trae asientoId). Falta la pestaña Auditoría (GET /auditoria nueva).",
-      "actualizado": "2026-12-12T02:18:48.099Z"
+      "actualizado": "2026-12-12T03:11:45.346Z"
     },
     {
       "id": "F1-35",

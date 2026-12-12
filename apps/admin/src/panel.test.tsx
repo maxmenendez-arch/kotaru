@@ -55,6 +55,7 @@ describe('acceso al panel: solo personal con doble factor', () => {
       'incidencias',
       'finanzas',
       'indicadores',
+      'auditoria',
     ]);
     expect(vistasPara(['finanzas'])).toEqual(['monitor', 'cola', 'configuracion', 'finanzas', 'indicadores']);
   });

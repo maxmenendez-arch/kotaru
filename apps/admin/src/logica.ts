@@ -812,3 +812,77 @@ export function anioCertificado(ahora = Date.now()): number {
   const [anio, mes] = localHabana(ahora).fecha.split('-').map(Number);
   return mes === 1 ? anio! - 1 : anio!;
 }
+
+/* Panel 3 (F1-34): auditoría, solo lectura y solo administración (D-63). */
+
+export const puedeVerAuditoria = (roles: readonly string[]) => roles.includes('administrador');
+
+export interface EntradaAuditoria {
+  id: number;
+  creadoEn: string;
+  actorId: string | null;
+  actorRol: string | null;
+  accion: string;
+  entidad: string;
+  entidadId: string | null;
+  valorAnterior: unknown;
+  valorNuevo: unknown;
+  ip: string | null;
+  hash: string | null;
+  hashAnterior: string | null;
+  integra: boolean;
+}
+
+export interface PaginaAuditoria {
+  elementos: EntradaAuditoria[];
+  siguiente: number | null;
+}
+
+export interface FiltrosAuditoria {
+  entidad?: string;
+  accion?: string;
+  entidadId?: string;
+  /** Día (AAAA-MM-DD, La Habana) desde el que mirar, incluido. */
+  desdeDia?: string;
+  /** Día (AAAA-MM-DD, La Habana) hasta el que mirar, incluido. */
+  hastaDia?: string;
+}
+
+export const LIMITE_AUDITORIA = 50;
+
+/** Inicio de un día de La Habana en ISO (con el desfase que toque ese día). */
+export function inicioDiaCuba(dia: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || Number.isNaN(Date.parse(`${dia}T00:00:00Z`))) return null;
+  return new Date(instanteHabana(dia, 0)).toISOString();
+}
+
+/** Ruta de `GET /auditoria` con los filtros (vacíos fuera) y el cursor de la página siguiente. «Hasta» incluye el día entero. */
+export function rutaAuditoria(f: FiltrosAuditoria, antesDe?: number | null): string {
+  const q = new URLSearchParams();
+  if (f.entidad) q.set('entidad', f.entidad);
+  if (f.accion) q.set('accion', f.accion);
+  if (f.entidadId?.trim()) q.set('entidadId', f.entidadId.trim());
+  const desde = f.desdeDia ? inicioDiaCuba(f.desdeDia) : null;
+  if (desde) q.set('desde', desde);
+  const hasta = f.hastaDia && inicioDiaCuba(f.hastaDia) ? inicioDiaCuba(sumarDias(f.hastaDia, 1)) : null;
+  if (hasta) q.set('hasta', hasta);
+  q.set('limite', String(LIMITE_AUDITORIA));
+  if (antesDe) q.set('antesDe', String(antesDe));
+  return `/auditoria?${q.toString()}`;
+}
+
+/** El rango de días tiene sentido: «hasta» no antes que «desde». */
+export const diasAuditoriaValidos = (f: FiltrosAuditoria) => !f.desdeDia || !f.hastaDia || f.desdeDia <= f.hastaDia;
+
+/** Valor guardado en una línea legible: `clave: valor` separados por «; »; los objetos anidados en JSON. */
+export function textoValorAuditoria(valor: unknown): string | null {
+  if (valor === null || valor === undefined) return null;
+  if (typeof valor !== 'object' || Array.isArray(valor)) return JSON.stringify(valor);
+  const partes = Object.entries(valor as Record<string, unknown>).map(
+    ([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`,
+  );
+  return partes.length ? partes.join('; ') : null;
+}
+
+/** Identificador corto (los primeros 8 caracteres) para no ocupar la fila. */
+export const idCorto = (id: string | null) => (id ? (id.length > 12 ? `${id.slice(0, 8)}…` : id) : null);

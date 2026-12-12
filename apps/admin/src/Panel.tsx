@@ -3,6 +3,7 @@ import { type ClaveTexto, idiomaPreferido, t } from '@e24/textos';
 import { Boton } from '@e24/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { Acceso } from './Acceso';
+import { Auditoria } from './Auditoria';
 import { Catalogo } from './Catalogo';
 import { Finanzas } from './Finanzas';
 import { Incidencias } from './Incidencias';
@@ -13,6 +14,7 @@ import {
   puedeDarDeAlta,
   puedeEditarConfiguracion,
   puedeVerAsignacion,
+  puedeVerAuditoria,
   puedeVerConfiguracion,
   puedeVerPanel,
   puedeEditarCatalogo,
@@ -37,7 +39,8 @@ type Vista =
   | 'configuracion'
   | 'incidencias'
   | 'finanzas'
-  | 'indicadores';
+  | 'indicadores'
+  | 'auditoria';
 
 const idiomaNavegador = idiomaPreferido(typeof navigator === 'undefined' ? undefined : navigator.languages);
 
@@ -52,6 +55,7 @@ export function vistasPara(roles: readonly string[]): Vista[] {
   if (puedeVerIncidencias(roles)) vistas.push('incidencias');
   if (puedeVerFinanzas(roles)) vistas.push('finanzas');
   if (puedeVerIndicadores(roles)) vistas.push('indicadores');
+  if (puedeVerAuditoria(roles)) vistas.push('auditoria');
   return vistas;
 }
 
@@ -66,6 +70,7 @@ const TITULO: Record<Vista, ClaveTexto> = {
   incidencias: 'panel.incidencias',
   finanzas: 'panel.finanzas',
   indicadores: 'panel.indicadores',
+  auditoria: 'panel.auditoria',
 };
 
 /** Panel de operaciones: solo personal con doble factor (F1-32). */
@@ -163,6 +168,7 @@ export function Panel({ api: apiInicial, idioma = idiomaNavegador }: { api?: Api
             <Finanzas api={api} idioma={idioma} roles={yo.roles} usuarioId={yo.usuarioId} />
           )}
           {vista === 'indicadores' && puedeVerIndicadores(yo.roles) && <Indicadores api={api} idioma={idioma} />}
+          {vista === 'auditoria' && puedeVerAuditoria(yo.roles) && <Auditoria api={api} idioma={idioma} />}
         </>
       )}
     </main>

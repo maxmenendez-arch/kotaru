@@ -323,3 +323,41 @@ dd {
   background: var(--e24-atencion-fondo);
   border-color: var(--e24-atencion-borde);
 }
+
+/* Panel 3: auditoría (F1-34). Solo lectura; una entrada alterada se dice también en palabras. */
+.filtros-auditoria {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--e24-espacio3);
+  align-items: end;
+  margin: var(--e24-espacio3) 0;
+}
+.filtros-auditoria select,
+.filtros-auditoria input {
+  max-width: 100%;
+}
+.filtros-auditoria .fila-acciones,
+.filtros-auditoria .e24-aviso {
+  grid-column: 1 / -1;
+}
+.lista-auditoria {
+  list-style: none;
+  margin: 0 0 var(--e24-espacio3);
+  padding: 0;
+  display: grid;
+  gap: var(--e24-espacio2);
+}
+.auditoria {
+  padding: var(--e24-espacio3);
+  border: var(--e24-grosor-borde) solid var(--e24-borde-suave);
+  border-radius: var(--e24-radio-pequeno);
+  overflow-wrap: anywhere;
+}
+.auditoria--alterada {
+  background: var(--e24-peligro-fondo);
+  border-color: var(--e24-peligro-borde);
+  border-left-width: 0.5rem;
+}
+.auditoria__valor {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
