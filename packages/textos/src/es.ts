@@ -227,6 +227,19 @@ export const es = {
     indicadoresAyuda:
       'Los indicadores clave de la especificación con su meta inicial. Se calculan con los datos de operación en el momento; sin actividad suficiente dicen «sin datos».',
     indicadoresPeriodo: 'Del {desde} al {hasta}',
+    retencion: 'Retención y fuga',
+    retencionAyuda:
+      'Recompra por cohortes: de los clientes cuya primera solicitud pagada fue N días antes del periodo, cuántos volvieron a pagar dentro de esos N días. Las señales solo muestran identificadores: la coordinación decide qué hacer con cada par.',
+    recompraDias: 'Recompra a {n} días',
+    dosOMas: 'Clientes con 2 o más servicios',
+    senalesFuga: 'Señales de fuga',
+    sinSenales: 'No hay señales de fuga ahora.',
+    senal: {
+      par_sin_volver: 'Dejó de pedir tras 2 o más servicios con el mismo prestador',
+      cancelaciones_repetidas: 'Cancelaciones repetidas del mismo par',
+      intentos_contacto: 'Intentos de contacto externo en el chat',
+    },
+    senalDetalle: 'Cliente {cliente} · prestador {prestador} · {n} veces · último: {fecha}',
     ultimosDias: 'Últimos {n} días',
     periodo: 'Periodo',
     metaMinimo: 'Meta: {valor} o más',

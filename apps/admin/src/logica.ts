@@ -497,6 +497,38 @@ export function rutaIndicadores(dias: number, ahora = Date.now()): string {
 export const puedeVerIndicadores = (roles: readonly string[]) =>
   ['administrador', 'coordinador', 'finanzas'].some((r) => roles.includes(r));
 
+/* F1-42 (D-85): retención por cohortes y señales de fuga. Solo identificadores y recuentos. */
+
+export interface RecompraCohorte {
+  dias: number;
+  cohorte: number;
+  vuelven: number;
+  valor: number | null;
+}
+
+export interface SenalFuga {
+  tipo: 'par_sin_volver' | 'cancelaciones_repetidas' | 'intentos_contacto';
+  clienteId: string;
+  prestadorId: string;
+  cuenta: number;
+  ultimo: string;
+}
+
+export interface InformeRetencion {
+  desde: string;
+  hasta: string;
+  recompra: RecompraCohorte[];
+  dosOMas: { clientes: number; conDosOMas: number; valor: number | null };
+  senales: SenalFuga[];
+}
+
+export const TIPOS_SENAL: SenalFuga['tipo'][] = ['par_sin_volver', 'cancelaciones_repetidas', 'intentos_contacto'];
+
+/** Ruta de la API de retención para los últimos `dias` días hasta `ahora` (mismo periodo que los indicadores). */
+export function rutaRetencion(dias: number, ahora = Date.now()): string {
+  return rutaIndicadores(dias, ahora).replace('/panel/indicadores?', '/panel/retencion?');
+}
+
 /* Panel 3 (F1-34): incidencias y disputas, sobre la API de F1-28. */
 
 /** Quién ve y atiende incidencias: coordinación, soporte y administración (la API lo vuelve a comprobar). */

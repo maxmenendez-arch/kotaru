@@ -224,6 +224,19 @@ export const en: Textos = {
     indicadoresAyuda:
       'The key indicators from the specification with their initial target. They are computed live from operations data; without enough activity they say “no data”.',
     indicadoresPeriodo: 'From {desde} to {hasta}',
+    retencion: 'Retention and leakage',
+    retencionAyuda:
+      'Repeat purchase by cohort: of the clients whose first paid request was N days before the period, how many paid again within those N days. Signals only show identifiers: coordination decides what to do with each pair.',
+    recompraDias: '{n}-day repeat purchase',
+    dosOMas: 'Clients with 2 or more services',
+    senalesFuga: 'Leakage signals',
+    sinSenales: 'No leakage signals right now.',
+    senal: {
+      par_sin_volver: 'Stopped ordering after 2 or more services with the same provider',
+      cancelaciones_repetidas: 'Repeated cancellations by the same pair',
+      intentos_contacto: 'Attempts at outside contact in the chat',
+    },
+    senalDetalle: 'Client {cliente} · provider {prestador} · {n} times · last: {fecha}',
     ultimosDias: 'Last {n} days',
     periodo: 'Period',
     metaMinimo: 'Target: {valor} or more',

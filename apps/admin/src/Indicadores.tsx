@@ -3,6 +3,7 @@ import { t } from '@e24/textos';
 import { Aviso, Boton } from '@e24/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { type Api, ErrorApi } from './api';
+import { Retencion } from './Retencion';
 import {
   type IndicadorClave,
   type InformeIndicadores,
@@ -42,6 +43,7 @@ export function Indicadores({ api, idioma }: { api: Api; idioma: Idioma }) {
   const [informe, setInforme] = useState<InformeIndicadores | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
+  const [version, setVersion] = useState(0);
 
   const cargar = useCallback(() => {
     setCargando(true);
@@ -69,7 +71,14 @@ export function Indicadores({ api, idioma }: { api: Api; idioma: Idioma }) {
             ))}
           </select>
         </label>
-        <Boton variante="secundario" onClick={cargar} cargando={cargando}>
+        <Boton
+          variante="secundario"
+          onClick={() => {
+            cargar();
+            setVersion((v) => v + 1);
+          }}
+          cargando={cargando}
+        >
           {t(idioma, 'panel.actualizarAhora')}
         </Boton>
       </div>
@@ -87,6 +96,7 @@ export function Indicadores({ api, idioma }: { api: Api; idioma: Idioma }) {
           </ul>
         </>
       )}
+      <Retencion api={api} idioma={idioma} dias={dias} version={version} />
     </section>
   );
 }
