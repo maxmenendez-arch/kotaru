@@ -9,3 +9,5 @@ paquete-salida/
 coverage/
 dist-web/
 .expo/
+*.jks
+*.keystore

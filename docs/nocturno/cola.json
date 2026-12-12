@@ -869,6 +869,42 @@
       "depende": [
         "F1-34"
       ],
+      "estado": "hecho",
+      "intentos": 1,
+      "nota": "docs/OPERACIONES.md y docs/PUBLICACION.md revisados contra el código (D-91); huecos a F1-46 y F1-47",
+      "actualizado": "2026-12-12T22:23:15.314Z"
+    },
+    {
+      "id": "F1-46",
+      "bloque": "F1-G Cierre",
+      "titulo": "Huecos operativos 1: app del prestador",
+      "objetivo": "Cerrar los huecos de la app del prestador que encontró la revisión de docs/OPERACIONES.md (D-91): confirmar y cancelar un turno (POST /prestadores/yo/turnos/:id/confirmar y /cancelar, con la cola sin conexión si encaja), registrar el cobro en efectivo con POST /turnos/:id/efectivo al marcar la casilla del check-out, y los botones de SOS e incidencia del turno (POST /turnos/:id/sos y /incidencias). Textos en es-CU y en; pruebas de cada uno.",
+      "aceptacion": [
+        "Un turno aceptado con más de 3 h de antelación se confirma desde la app y no acaba en sustitución sin_confirmacion",
+        "El check-out en efectivo crea el cobro pendiente de respuesta del cliente",
+        "docs/OPERACIONES.md al día"
+      ],
+      "depende": [
+        "F1-44"
+      ],
+      "estado": "pendiente",
+      "intentos": 0,
+      "nota": "",
+      "actualizado": null
+    },
+    {
+      "id": "F1-47",
+      "bloque": "F1-G Cierre",
+      "titulo": "Huecos operativos 2: panel de coordinación",
+      "objetivo": "Cerrar los huecos del panel que encontró la revisión de docs/OPERACIONES.md (D-91): alertas de operaciones (SOS, incidencia crítica, retraso, conciliación) visibles para coordinación y que se puedan marcar vistas; tarjeta «Incidencias abiertas» del Monitor; botón «No presentado» y lista de sustituciones y turnos escalados con el turnoId; responder un cobro en efectivo pendiente (conforme o no) desde «Cobros en efectivo sin confirmar»; regenerar el código de llegada. Todo auditado, textos en es-CU y en, pruebas.",
+      "aceptacion": [
+        "La coordinación ve y marca vistas las alertas de SOS sin pasar por Finanzas",
+        "Marca un no presentado y responde un cobro en efectivo desde el panel",
+        "docs/OPERACIONES.md al día"
+      ],
+      "depende": [
+        "F1-44"
+      ],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
@@ -886,7 +922,9 @@
         "F1-39",
         "F1-42",
         "F1-43",
-        "F1-44"
+        "F1-44",
+        "F1-46",
+        "F1-47"
       ],
       "estado": "pendiente",
       "intentos": 0,

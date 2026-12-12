@@ -645,3 +645,11 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Decisiones nuevas: D-90.
 - Estado: F1-43 cerrado `hecho`.
 - Pendiente para la siguiente pasada: el siguiente de la cola (F1-44, operaciones y publicación: `docs/OPERACIONES.md` y borrador de la guía de publicación en Apklis, Google Play y App Store). Para cuando Max quiera: sembrar la base del piloto con `pnpm semillas` (decisión suya, D-88).
+
+## 2026-12-12 18:11 (La Habana) · F1-44 · hecho
+
+- Qué se hizo: `docs/OPERACIONES.md` con los procedimientos de sustitución, incidencia y disputa, SOS (y retraso de llegada), conciliación diaria y liquidación semanal (y cobros en efectivo): qué hace el sistema solo, qué hace cada rol y desde qué pestaña y botón del panel, con rutas, roles, 2FA, constantes y textos sacados del código; tabla de quién ve cada pestaña y de las tareas del worker; «Lo que falta» con los huecos por orden de impacto y lo pendiente de validación legal o de decisión de Max. `docs/PUBLICACION.md`: borrador de la publicación en Apklis, APK web, Google Play y App Store (datos de la app, compilar y firmar, cada tienda, textos, lista para el día de publicar); los requisitos de cuentas y tiendas quedan «pendiente de validación legal» y por comprobar en la documentación vigente. README con los dos documentos; `.gitignore` excluye `*.jks` y `*.keystore`. Huecos que impiden que el piloto funcione como dicen los procedimientos (D-91): la app del prestador no confirma ni cancela turnos (todo turno aceptado con más de 3 h acabaría en sustitución `sin_confirmacion`), la casilla de efectivo del check-out no crea el cobro, la coordinación no ve las alertas de SOS y retraso (`GET /conciliaciones/alertas` es solo de finanzas) y faltan pantallas. Se añaden a la cola F1-46 (app del prestador) y F1-47 (panel de coordinación); F1-45 pasa a depender de ellos.
+- Pruebas: 760 en verde (antes 760; solo documentación). `pnpm verificar` en verde.
+- Desplegado: no (solo documentación). Sigue 20261212-2021-2344479.
+- Decisiones nuevas: D-91.
+- Pendiente para la siguiente pasada: F1-46 (huecos de la app del prestador: confirmar y cancelar turnos, cobro en efectivo en el check-out, SOS e incidencia), después F1-47 (panel de coordinación) y F1-45 (aceptación). La lista exacta está en «Lo que falta» de `docs/OPERACIONES.md`.
