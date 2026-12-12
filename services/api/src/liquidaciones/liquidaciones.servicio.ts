@@ -5,6 +5,7 @@ import { CUENTAS, ContabilidadServicio } from '../contabilidad/contabilidad.serv
 import { PG_POOL } from '../db/tokens';
 import { certificadoIngresosPdf, comprobanteLiquidacionPdf } from '../documentos/comprobante';
 import type { Identidad } from '../identidad/tokens';
+import { mediaRed, rangoMes, semanaDeClave } from './ganancias';
 
 export const ROLES_LIQUIDAN = ['finanzas', 'administrador'] as const;
 
@@ -63,6 +64,77 @@ export class LiquidacionesServicio {
         [yo.usuarioId, yo.roles.join(','), asientoId, JSON.stringify({ prestadorId, semana, ...r })],
       );
     return { semana, asientoId, ...r };
+  }
+
+  /**
+   * Ganancias y pagos del propio prestador en un mes de La Habana (F1-37, D-69): el saldo de
+   * hoy (por pagar, retenido 48 h, disponible, deuda de efectivo), lo acreditado en el mes por
+   * tipo, las liquidaciones del mes con lo pagado y lo compensado (y su asiento para descargar
+   * el comprobante) y las horas trabajadas frente a la media de la red, sin datos de nadie más.
+   */
+  async ganancias(prestadorId: string, mes: string, ahora = Date.now()) {
+    const { desde, hasta } = rangoMes(mes);
+    const saldo = await this.contabilidad.saldoPrestador(prestadorId, ahora);
+    const porPagar = ContabilidadServicio.porPagar(prestadorId);
+    const ing = await this.pool.query<{ tipo: string; s: string }>(
+      `SELECT a.tipo, -sum(m.importe_centavos) AS s FROM movimiento_contable m JOIN asiento a ON a.id = m.asiento_id
+        WHERE m.cuenta_id = $1 AND m.importe_centavos < 0 AND a.tipo IN ('ganancia', 'propina', 'cancelacion')
+          AND a.creado_en >= $2 AND a.creado_en < $3
+        GROUP BY a.tipo`,
+      [porPagar, desde, hasta],
+    );
+    const de = (tipo: string) => Number(ing.rows.find((r) => r.tipo === tipo)?.s ?? 0);
+    const ingresos = { servicios: de('ganancia'), propinas: de('propina'), cancelaciones: de('cancelacion') };
+    const liq = await this.pool.query<{
+      id: string;
+      clave_idempotencia: string;
+      creado_en: Date;
+      pagado: string;
+      compensado: string;
+    }>(
+      `SELECT a.id, a.clave_idempotencia, a.creado_en,
+              coalesce(-sum(m.importe_centavos) FILTER (WHERE m.cuenta_id = $4), 0) AS pagado,
+              coalesce(-sum(m.importe_centavos) FILTER (WHERE m.cuenta_id = $5), 0) AS compensado
+         FROM asiento a JOIN movimiento_contable m ON m.asiento_id = a.id
+        WHERE a.tipo = 'liquidacion' AND a.referencia = $1 AND a.creado_en >= $2 AND a.creado_en < $3
+        GROUP BY a.id ORDER BY a.creado_en DESC`,
+      [prestadorId, desde, hasta, CUENTAS.pasarela, ContabilidadServicio.deuda(prestadorId)],
+    );
+    const liquidaciones = liq.rows.map((r) => ({
+      asientoId: r.id,
+      semana: semanaDeClave(r.clave_idempotencia),
+      fecha: r.creado_en.toISOString(),
+      pagado: Number(r.pagado),
+      compensado: Number(r.compensado),
+    }));
+    // Minutos de cada turno completado que empezó en el mes: los reales del check-out; si no
+    // hay, de check-in a check-out; si tampoco, lo previsto.
+    const minutos = `sum(coalesce(t.minutos_reales,
+                         extract(epoch FROM (t.checkout_en - t.checkin_en)) / 60,
+                         extract(epoch FROM (t.fin - t.inicio)) / 60))::bigint`;
+    const propios = await this.pool.query<{ m: string | null; n: string }>(
+      `SELECT ${minutos} AS m, count(*) AS n FROM turno t
+        WHERE t.prestador_id = $1 AND t.estado = 'completado' AND t.inicio >= $2 AND t.inicio < $3`,
+      [prestadorId, desde, hasta],
+    );
+    const red = await this.pool.query<{ m: string }>(
+      `SELECT ${minutos} AS m FROM turno t JOIN prestador p ON p.usuario_id = t.prestador_id
+        WHERE p.estado = 'aprobado' AND t.estado = 'completado' AND t.inicio >= $1 AND t.inicio < $2
+        GROUP BY t.prestador_id`,
+      [desde, hasta],
+    );
+    return {
+      mes,
+      saldo,
+      ingresos: { ...ingresos, total: ingresos.servicios + ingresos.propinas + ingresos.cancelaciones },
+      pagado: liquidaciones.reduce((a, l) => a + l.pagado, 0),
+      liquidaciones,
+      horas: {
+        minutos: Number(propios.rows[0]?.m ?? 0),
+        turnos: Number(propios.rows[0]?.n ?? 0),
+        mediaRedMinutos: mediaRed(red.rows.map((r) => Number(r.m))),
+      },
+    };
   }
 
   /** Comprobante PDF de una liquidación (asiento de tipo «liquidacion»). */

@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { validar } from '../comun/validar';
 import { Autenticado, Publico, Roles, Yo } from '../identidad/acceso';
 import type { Identidad } from '../identidad/tokens';
+import { mesHabana } from '../liquidaciones/ganancias';
+import { LiquidacionesServicio } from '../liquidaciones/liquidaciones.servicio';
 import { DisponibilidadServicio, nuevaExcepcion, reglasSemanales } from './disponibilidad.servicio';
 import { PrestadoresServicio, cambioEstado, revision, solicitudPrestador } from './prestadores.servicio';
 
@@ -18,7 +20,24 @@ export class PrestadoresController {
   constructor(
     private readonly prestadores: PrestadoresServicio,
     private readonly disponibilidad: DisponibilidadServicio,
+    private readonly liquidaciones: LiquidacionesServicio,
   ) {}
+
+  /** Ganancias y pagos del mes (AAAA-MM de La Habana; por defecto, el actual) y horas frente a la media de la red. */
+  @Get('yo/ganancias')
+  @Roles('prestador')
+  ganancias(@Yo() yo: Identidad, @Query() q: unknown) {
+    const { mes } = validar(
+      z.object({
+        mes: z
+          .string()
+          .regex(/^20\d{2}-(0[1-9]|1[0-2])$/)
+          .optional(),
+      }),
+      q,
+    );
+    return this.liquidaciones.ganancias(yo.usuarioId, mes ?? mesHabana(Date.now()));
+  }
 
   /** Semana tipo en hora local de La Habana. Sustituye la anterior. */
   @Put('yo/disponibilidad')

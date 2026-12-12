@@ -571,10 +571,10 @@
       "objetivo": "Disponibilidad, documentos, ganancias y pagos, horas del mes frente a la media de la red; configuración de compilación del APK para Apklis y descarga directa.",
       "aceptacion": ["APK de menos de 30 MB"],
       "depende": ["F1-36", "F1-19"],
-      "estado": "parcial",
-      "intentos": 3,
+      "estado": "en_curso",
+      "intentos": 4,
       "nota": "Partes 1 a 3 (D-66, D-67, D-68): APK configurado, pestañas «Disponibilidad» y «Documentos» (lista, avisos, requisitos y subida binaria). Faltan ganancias y pagos con horas del mes frente a la media (ruta nueva en la API, se despliega) y compilar el APK, que espera la cuenta de Expo de Max (docs/APK.md).",
-      "actualizado": "2026-12-12T05:51:21.377Z",
+      "actualizado": "2026-12-12T06:11:49.127Z",
       "requiere_max": "Cuenta de Expo (o permitir los dominios de Android y Gradle) para compilar el APK"
     },
     {
