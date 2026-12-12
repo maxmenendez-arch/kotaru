@@ -1,5 +1,5 @@
 {
-  "estado": "libre",
-  "desde": "2026-12-12T12:32:34.772Z",
-  "sesion": null
+  "estado": "ocupado",
+  "desde": "2026-12-12T12:32:55.635Z",
+  "sesion": "sesion-con-max-20261212-0832"
 }
