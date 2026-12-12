@@ -42,3 +42,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-11 23:29  | 20261212-0320-6146cf7 | 6146cf7 | F1-34 hecho (panel 3, parte 6: pestaña «Auditoría» y `GET /auditoria` con datos sensibles tapados y hash comprobado)                                         | sí   |
 | 2026-12-12 02:25  | 20261212-0618-de194d9 | de194d9 | F1-37 parcial (app del prestador 3, parte 4: `GET /prestadores/yo/ganancias` con saldo, ingresos del mes, liquidaciones y horas frente a la media de la red) | sí   |
 | 2026-12-12 03:24  | 20261212-0718-d68cbfe | d68cbfe | F1-38 parcial (seguridad 1, parte 1: límites de frecuencia en códigos, acceso, registro, ofertas y pagos; búsqueda del cliente del panel por `POST`)         | sí   |
+| 2026-12-12 03:52  | 20261212-0746-b3ab3a6 | b3ab3a6 | F1-38 hecho (seguridad 1, parte 2: `:id` mal formados y errores de conversión de Postgres dan 400, cabeceras y `no-store` en la API)                         | sí   |
