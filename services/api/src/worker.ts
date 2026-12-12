@@ -14,6 +14,7 @@ import { leerEntorno } from './config/entorno';
 import { NotificacionesServicio } from './notificaciones/notificaciones.servicio';
 import { CalificacionesServicio } from './incidencias/calificaciones.servicio';
 import { CopiasServicio, errorSeguro } from './copias/copias.servicio';
+import { hoyEnLaHabana } from './catalogo/catalogo.servicio';
 
 /**
  * Worker de tareas asíncronas (BullMQ). Cada minuto: latido y paso de asignación (vencer
@@ -56,6 +57,12 @@ async function arrancar(): Promise<void> {
     { pattern: '30 3 * * *', tz: 'America/Havana' },
     { name: 'copia', data: {} },
   );
+  // Tras desplegar (o si una noche falló): sin copia buena en las últimas 26 h, una a los 2 minutos.
+  // El jobId por día evita repetirla en cada reinicio.
+  const reciente = await pool.query(
+    `SELECT 1 FROM copia_seguridad WHERE restauracion = 'ok' AND creada_en > now() - interval '26 hours'`,
+  );
+  if (!reciente.rowCount) await cola.add('copia', {}, { delay: 120_000, jobId: `copia-arranque-${hoyEnLaHabana()}` });
   new Worker(
     COLA,
     async (trabajo) => {
