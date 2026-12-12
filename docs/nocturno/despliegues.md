@@ -47,3 +47,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-12 04:43  | 20261212-0818-3b95335 | b895b02 | F1-39 parcial (seguridad 2, parte 2: compose sin root recreado desde b895b02; mismo paquete; vuelta atrás: el compose de 3b95335)                            | sí   |
 | 2026-12-12 05:27  | 20261212-0919-4cd843e | 4cd843e | F1-39 parcial (seguridad 2, parte 3: inventario de rutas, PDF como adjunto y fotos con CSP sandbox, lista local de contraseñas comunes)                      | sí   |
 | 2026-12-12 06:25  | 20261212-1018-7a27850 | 7a27850 | F1-39 parcial (seguridad 2, parte 4: aviso de pago registrado en la misma transacción que su efecto, A-10)                                                   | sí   |
+| 2026-12-12 06:53  | 20261212-1044-61137b1 | 61137b1 | F1-39 parcial (seguridad 2, parte 5: `GET /yo/datos`, exportación en JSON de los datos propios, A-11 a medias)                                               | sí   |
