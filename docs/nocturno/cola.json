@@ -820,9 +820,9 @@
         "F1-23"
       ],
       "estado": "parcial",
-      "intentos": 1,
-      "nota": "Parte 1: registro JSON limpio (registro.ts), acceso HTTP, Nest y worker por la misma vía y prueba de que no hay datos personales (D-82). Faltan métricas, alertas al coordinador e indicadores en el panel.",
-      "actualizado": "2026-12-12T13:21:06.189Z"
+      "intentos": 2,
+      "nota": "Partes 1 y 2: registro JSON limpio (D-82); métricas de la API en memoria, tareas del worker, GET /panel/sistema y pestaña «Sistema» con alertas (D-83). Faltan: alertas del worker al personal de coordinación, salud de la cola de BullMQ y rotación del registro de Docker en el compose.",
+      "actualizado": "2026-12-12T14:37:10.552Z"
     },
     {
       "id": "F1-42",

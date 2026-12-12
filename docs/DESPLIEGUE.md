@@ -66,6 +66,10 @@ Si GitHub sirvió una copia vieja, el sha256 no coincide, el contenedor sigue co
 
 Cada línea del registro de los contenedores `api` y `worker` es un JSON: `{"t":"…","nivel":"info|aviso|error|alerta","origen":"API|worker|http|…","msg":"…", …}`. Las líneas de comprobación del despliegue siguen en `msg` con el mismo texto («instalada la version …» la escribe el instalador del compose en texto plano, como antes; «migraciones: …», «API <versión> (piloto) escuchando en :3000», «worker <versión> en marcha»), así que basta con buscar ese texto. Las alertas llevan `"nivel":"alerta"` y su `msg` empieza por «ALERTA». Nunca hay datos personales: los campos con nombre de dato personal salen como «[oculto]» y los teléfonos, emails y tokens, enmascarados.
 
+## Estado del sistema en el panel (F1-41, D-83)
+
+La pestaña «Sistema» del panel (coordinación, soporte y administración) muestra la versión, si responden Postgres y Redis, el último latido y la última vuelta de cada tarea del worker, la última copia de seguridad, los avisos sin entregar y las peticiones de la última hora por clase y por ruta (p50 y p95), con alertas arriba (críticas: base de datos o Redis caídos, worker sin latido más de 3 minutos, ninguna copia buena en 26 horas, última copia sin restaurar bien; avisos: avisos fallidos o atascados, tareas fallidas, errores 5xx). Lo mismo en JSON en `GET /api/v1/panel/sistema`. Las métricas viven en la memoria de la API: tras cada despliegue empiezan de cero.
+
 ## Copias de seguridad (F1-40, D-81)
 
 - **Cuándo y dónde:** el worker hace una copia cada día a las 3:30 de La Habana (y a los 2 minutos de arrancar si no hay ninguna buena de las últimas 26 horas) en `/opt/e24/copias/e24-AAAA-MM-DD.copia` (volumen `codigo`, carpeta `0700`, archivos `0600`). Se guardan las de los últimos 7 días y la del domingo de las últimas 5 semanas. Por decisión de Max (12/12/2026) las copias se quedan en el VPS por ahora; el envío fuera del VPS se activa cuando elija destino (almacenamiento compatible con S3 u otro servidor).
