@@ -317,3 +317,9 @@ dd {
   color: var(--e24-peligro);
   font-weight: 700;
 }
+
+/* Panel 3: finanzas (F1-34). Lo que espera una decisión se marca también en palabras. */
+.reembolso--pendiente {
+  background: var(--e24-atencion-fondo);
+  border-color: var(--e24-atencion-borde);
+}

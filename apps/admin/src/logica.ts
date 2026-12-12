@@ -584,3 +584,88 @@ export function cuerpoResolucion(
   if (nota.trim().length < NOTA_MINIMA) faltan.push('faltaNota');
   return r && faltan.length === 0 ? { cuerpo: { resolucion: r, nota: nota.trim() } } : { faltan };
 }
+
+/* Panel 3 (F1-34): finanzas. Reembolsos manuales con doble aprobación (F1-21) y efectivo sin confirmar (F1-22). */
+
+/** Quién ve la pestaña: los que pueden pedir un reembolso (la API lo vuelve a comprobar). */
+export const puedeVerFinanzas = (roles: readonly string[]) =>
+  ['administrador', 'finanzas', 'coordinador', 'soporte'].some((r) => roles.includes(r));
+/** Segunda aprobación: solo finanzas y administración, y nunca quien lo pidió. */
+export const puedeAprobarReembolso = (roles: readonly string[]) =>
+  ['administrador', 'finanzas'].some((r) => roles.includes(r));
+/** Cobros en efectivo sin confirmar: coordinación y administración llaman al cliente. */
+export const puedeVerEfectivo = (roles: readonly string[]) =>
+  ['administrador', 'coordinador'].some((r) => roles.includes(r));
+
+export const FILTROS_REEMBOLSOS = ['pendiente_aprobacion', 'ejecutado', 'rechazado', 'todos'] as const;
+export type FiltroReembolsos = (typeof FILTROS_REEMBOLSOS)[number];
+export type EstadoReembolso = 'pendiente_aprobacion' | 'ejecutado' | 'rechazado';
+
+export function rutaReembolsos(f: FiltroReembolsos): string {
+  return f === 'todos' ? '/reembolsos' : `/reembolsos?estado=${f}`;
+}
+
+export interface Reembolso {
+  id: string;
+  solicitudId: string;
+  origen: 'cancelacion' | 'manual';
+  importeCentavos: number;
+  motivo: string | null;
+  estado: EstadoReembolso;
+  dobleAprobacion: boolean;
+  solicitadoPor: string | null;
+  aprobadoPor: string | null;
+  notaResolucion: string | null;
+  creadoEn: string;
+  resueltoEn: string | null;
+}
+
+export interface CobroEfectivoPendiente {
+  turnoId: string;
+  solicitudId: string;
+  moneda: string;
+  importeMoneda: number;
+  marcadoEn: string;
+  prestador: string;
+}
+
+/** Igual que la API: motivo y nota de al menos 5 letras. */
+export const TEXTO_MINIMO_REEMBOLSO = 5;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** «12», «12.5» o «12,50» → centavos; null si no es un importe positivo con hasta dos decimales. */
+export function centavosDeUsd(texto: string): number | null {
+  const limpio = texto.trim().replace(',', '.');
+  if (!/^\d{1,6}(\.\d{1,2})?$/.test(limpio)) return null;
+  const centavos = Math.round(Number(limpio) * 100);
+  return centavos > 0 ? centavos : null;
+}
+
+/** Cuerpo de `POST /reembolsos`, o lo que falta para enviarlo. */
+export function cuerpoReembolso(
+  solicitudId: string,
+  importe: string,
+  motivo: string,
+):
+  | { cuerpo: { solicitudId: string; importeCentavos: number; motivo: string } }
+  | { faltan: Array<'faltaSolicitud' | 'faltaImporte' | 'faltaMotivo'> } {
+  const faltan: Array<'faltaSolicitud' | 'faltaImporte' | 'faltaMotivo'> = [];
+  const id = solicitudId.trim();
+  if (!UUID.test(id)) faltan.push('faltaSolicitud');
+  const centavos = centavosDeUsd(importe);
+  if (centavos === null) faltan.push('faltaImporte');
+  if (motivo.trim().length < TEXTO_MINIMO_REEMBOLSO) faltan.push('faltaMotivo');
+  return faltan.length === 0 && centavos !== null
+    ? { cuerpo: { solicitudId: id.toLowerCase(), importeCentavos: centavos, motivo: motivo.trim() } }
+    : { faltan };
+}
+
+/** Qué puede hacer esta persona con un reembolso: decidir, nada porque lo pidió ella, o nada. */
+export function decisionReembolso(
+  r: Pick<Reembolso, 'estado' | 'solicitadoPor'>,
+  roles: readonly string[],
+  usuarioId: string,
+): 'decidir' | 'propio' | null {
+  if (r.estado !== 'pendiente_aprobacion' || !puedeAprobarReembolso(roles)) return null;
+  return r.solicitadoPor === usuarioId ? 'propio' : 'decidir';
+}

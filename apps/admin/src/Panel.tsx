@@ -4,6 +4,7 @@ import { Boton } from '@e24/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { Acceso } from './Acceso';
 import { Catalogo } from './Catalogo';
+import { Finanzas } from './Finanzas';
 import { Incidencias } from './Incidencias';
 import { Indicadores } from './Indicadores';
 import { Api } from './api';
@@ -16,6 +17,7 @@ import {
   puedeVerPanel,
   puedeEditarCatalogo,
   puedeVerCatalogo,
+  puedeVerFinanzas,
   puedeVerIncidencias,
   puedeVerIndicadores,
   puedeVerVerificacion,
@@ -34,6 +36,7 @@ type Vista =
   | 'catalogo'
   | 'configuracion'
   | 'incidencias'
+  | 'finanzas'
   | 'indicadores';
 
 const idiomaNavegador = idiomaPreferido(typeof navigator === 'undefined' ? undefined : navigator.languages);
@@ -47,6 +50,7 @@ export function vistasPara(roles: readonly string[]): Vista[] {
   if (puedeVerCatalogo(roles)) vistas.push('catalogo');
   if (puedeVerConfiguracion(roles)) vistas.push('configuracion');
   if (puedeVerIncidencias(roles)) vistas.push('incidencias');
+  if (puedeVerFinanzas(roles)) vistas.push('finanzas');
   if (puedeVerIndicadores(roles)) vistas.push('indicadores');
   return vistas;
 }
@@ -60,6 +64,7 @@ const TITULO: Record<Vista, ClaveTexto> = {
   catalogo: 'panel.catalogo',
   configuracion: 'panel.configuracion',
   incidencias: 'panel.incidencias',
+  finanzas: 'panel.finanzas',
   indicadores: 'panel.indicadores',
 };
 
@@ -154,6 +159,9 @@ export function Panel({ api: apiInicial, idioma = idiomaNavegador }: { api?: Api
             <Configuracion api={api} idioma={idioma} editable={puedeEditarConfiguracion(yo.roles)} />
           )}
           {vista === 'incidencias' && puedeVerIncidencias(yo.roles) && <Incidencias api={api} idioma={idioma} />}
+          {vista === 'finanzas' && puedeVerFinanzas(yo.roles) && (
+            <Finanzas api={api} idioma={idioma} roles={yo.roles} usuarioId={yo.usuarioId} />
+          )}
           {vista === 'indicadores' && puedeVerIndicadores(yo.roles) && <Indicadores api={api} idioma={idioma} />}
         </>
       )}
