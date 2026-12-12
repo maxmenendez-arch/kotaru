@@ -507,11 +507,19 @@ export interface RecompraCohorte {
 }
 
 export interface SenalFuga {
-  tipo: 'par_sin_volver' | 'cancelaciones_repetidas' | 'intentos_contacto';
-  clienteId: string;
+  tipo: 'par_sin_volver' | 'cancelaciones_repetidas' | 'intentos_contacto' | 'caida_disponibilidad';
+  /** Null en la caída de disponibilidad, que es del prestador solo. */
+  clienteId: string | null;
   prestadorId: string;
   cuenta: number;
   ultimo: string;
+  horasSemana?: { disponibles: number; trabajadas: number };
+}
+
+/** Embudo de solicitudes del periodo (D-86): solo recuentos. */
+export interface EmbudoSolicitudes {
+  pasos: Array<{ paso: 'creada' | 'pagada' | 'asignada' | 'completada'; cuenta: number; conversion: number | null }>;
+  salidas: Array<{ paso: 'cancelada' | 'sin_cobertura'; cuenta: number }>;
 }
 
 export interface InformeRetencion {
@@ -520,9 +528,16 @@ export interface InformeRetencion {
   recompra: RecompraCohorte[];
   dosOMas: { clientes: number; conDosOMas: number; valor: number | null };
   senales: SenalFuga[];
+  /** Ausente si la API es anterior a D-86. */
+  embudo?: EmbudoSolicitudes;
 }
 
-export const TIPOS_SENAL: SenalFuga['tipo'][] = ['par_sin_volver', 'cancelaciones_repetidas', 'intentos_contacto'];
+export const TIPOS_SENAL: SenalFuga['tipo'][] = [
+  'par_sin_volver',
+  'cancelaciones_repetidas',
+  'intentos_contacto',
+  'caida_disponibilidad',
+];
 
 /** Ruta de la API de retención para los últimos `dias` días hasta `ahora` (mismo periodo que los indicadores). */
 export function rutaRetencion(dias: number, ahora = Date.now()): string {

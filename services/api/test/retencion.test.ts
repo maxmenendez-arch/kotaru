@@ -126,6 +126,14 @@ describe.skipIf(!url)('retención y fuga (con Postgres y datos sintéticos)', ()
         );
     }
 
+    // p1 declara 8 horas todos los días (56 por semana): trabaja menos que eso, sin caída de disponibilidad.
+    // p3 no declara nada y completó un turno hace 4 días: caída de disponibilidad.
+    for (let dia = 1; dia <= 7; dia++)
+      await pool.query(
+        `INSERT INTO disponibilidad_regla (prestador_id, dia, desde, hasta) VALUES ($1, $2, '08:00', '16:00')`,
+        [id.p1, dia],
+      );
+
     // c1: primera pagada hace 45 días y otra 25 días después → cohorte de 30 días, vuelve.
     //     Dos turnos completados con p1 (el último hace 19 días): par reciente, sin señal.
     const c1a = await solicitud('c1', hace(45));
@@ -194,7 +202,9 @@ describe.skipIf(!url)('retención y fuga (con Postgres y datos sintéticos)', ()
       ['par_sin_volver', id.c5, id.p1, 2],
       ['cancelaciones_repetidas', id.c2, id.p2, 2],
       ['intentos_contacto', id.c3, id.p3, 1],
+      ['caida_disponibilidad', null, id.p3, 1],
     ]);
+    expect(r.senales[3]!.horasSemana).toEqual({ disponibles: 0, trabajadas: 2 });
     expect(r.senales[0]!.ultimo).toBe(hace(108).toISOString());
     // Con el corte 60 días atrás, c1 y p1 tenían el intento viejo dentro de su ventana.
     const antes = await app.get(RetencionServicio).senales(N - 20 * DIA);
@@ -213,7 +223,80 @@ describe.skipIf(!url)('retención y fuga (con Postgres y datos sintéticos)', ()
     expect(r.statusCode).toBe(200);
     const cuerpo = r.json();
     expect(cuerpo.recompra.map((x: { dias: number }) => x.dias)).toEqual([30, 60, 90]);
-    expect(cuerpo.senales).toHaveLength(3);
+    expect(cuerpo.senales).toHaveLength(4);
+    expect(cuerpo.embudo.pasos.map((p: { paso: string }) => p.paso)).toEqual([
+      'creada',
+      'pagada',
+      'asignada',
+      'completada',
+    ]);
     expect(r.body).not.toMatch(/\+535|Paciente|Prestadora|e24c1|Plaza/);
+  });
+
+  it('caída de disponibilidad: un bloqueo que cubre los próximos 14 días la provoca', async () => {
+    const servicio = app.get(RetencionServicio);
+    expect((await servicio.caidasDisponibilidad(N)).map((s) => s.prestadorId)).toEqual([id.p3]);
+    await pool.query(
+      `INSERT INTO disponibilidad_excepcion (prestador_id, tipo, inicio, fin, motivo) VALUES ($1, 'bloqueo', $2, $3, 'viaje')`,
+      [id.p1, new Date(N - DIA), new Date(N + 15 * DIA)],
+    );
+    const caidas = await servicio.caidasDisponibilidad(N);
+    // p1: último turno completado hace 19 días; p3: hace 4. De la más reciente a la más antigua.
+    expect(caidas.map((s) => [s.prestadorId, s.clienteId, s.cuenta])).toEqual([
+      [id.p3, null, 1],
+      [id.p1, null, 3],
+    ]);
+    expect(caidas[1]!.horasSemana).toEqual({ disponibles: 0, trabajadas: 4 });
+    // Un bloqueo de solo 3 días deja más de la mitad: sin señal para p1.
+    await pool.query(`UPDATE disponibilidad_excepcion SET fin = $2 WHERE prestador_id = $1`, [
+      id.p1,
+      new Date(N + 3 * DIA),
+    ]);
+    expect((await servicio.caidasDisponibilidad(N)).map((s) => s.prestadorId)).toEqual([id.p3]);
+    // Un prestador suspendido no cuenta.
+    await pool.query(`UPDATE prestador SET estado = 'suspendido' WHERE usuario_id = $1`, [id.p3]);
+    expect(await servicio.caidasDisponibilidad(N)).toEqual([]);
+    await pool.query(`UPDATE prestador SET estado = 'aprobado' WHERE usuario_id = $1`, [id.p3]);
+    await pool.query(`DELETE FROM disponibilidad_excepcion WHERE prestador_id = $1`, [id.p1]);
+  });
+
+  // Va al final: añade solicitudes pagadas hace casi un año que cambiarían las cohortes de las pruebas anteriores.
+  it('embudo de solicitudes del periodo: pasos, conversiones y salidas, solo recuentos', async () => {
+    const pasar = (s: string, a: string, dias: number) =>
+      pool.query(
+        `INSERT INTO transicion_solicitud (solicitud_id, de, a, actor_tipo, creado_en) VALUES ($1, null, $2, 'sistema', $3)`,
+        [s, a, hace(dias)],
+      );
+    const e1 = await solicitud('c1', hace(295));
+    await pasar(e1, 'asignada', 294.9);
+    await pasar(e1, 'completada', 294);
+    const e2 = await solicitud('c2', hace(295));
+    await pasar(e2, 'cancelada_cliente', 294);
+    const e3 = await solicitud('c3', hace(295));
+    await pasar(e3, 'sin_cobertura', 294);
+    // Creada pero nunca pagada.
+    const e4 = await solicitud('c4', hace(295));
+    await pool.query(`DELETE FROM transicion_solicitud WHERE solicitud_id = $1`, [e4]);
+    const r = await app.get(RetencionServicio).embudo(N - 300 * DIA, N - 290 * DIA);
+    expect(r).toEqual({
+      pasos: [
+        { paso: 'creada', cuenta: 4, conversion: null },
+        { paso: 'pagada', cuenta: 3, conversion: 0.75 },
+        { paso: 'asignada', cuenta: 1, conversion: 1 / 3 },
+        { paso: 'completada', cuenta: 1, conversion: 1 },
+      ],
+      salidas: [
+        { paso: 'cancelada', cuenta: 1 },
+        { paso: 'sin_cobertura', cuenta: 1 },
+      ],
+    });
+    // Un periodo vacío: todo a cero y conversiones sin datos.
+    const vacio = await app.get(RetencionServicio).embudo(N - 500 * DIA, N - 490 * DIA);
+    expect(vacio.pasos.map((p) => [p.cuenta, p.conversion])).toEqual([
+      [0, null],
+      [0, null],
+      [0, null],
+      [0, null],
+    ]);
   });
 });

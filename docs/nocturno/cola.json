@@ -836,10 +836,10 @@
         "F1-31",
         "F1-27"
       ],
-      "estado": "parcial",
-      "intentos": 1,
+      "estado": "en_curso",
+      "intentos": 2,
       "nota": "Parte 1: recompra 30/60/90, 2 o más servicios y señales de fuga (API y panel). Faltan caída de disponibilidad, eventos de embudo y acciones.",
-      "actualizado": "2026-12-12T16:23:29.113Z"
+      "actualizado": "2026-12-12T17:12:02.955Z"
     },
     {
       "id": "F1-43",

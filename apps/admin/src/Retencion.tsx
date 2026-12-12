@@ -3,9 +3,17 @@ import { t } from '@e24/textos';
 import { Aviso } from '@e24/ui';
 import { useEffect, useState } from 'react';
 import { type Api, ErrorApi } from './api';
-import { type InformeRetencion, TIPOS_SENAL, cifraIndicador, horaCuba, idCorto, rutaRetencion } from './logica';
+import {
+  type EmbudoSolicitudes,
+  type InformeRetencion,
+  TIPOS_SENAL,
+  cifraIndicador,
+  horaCuba,
+  idCorto,
+  rutaRetencion,
+} from './logica';
 
-/* F1-42 (D-85): recompra a 30, 60 y 90 días, clientes con 2 o más servicios y señales de fuga. Solo lectura. */
+/* F1-42 (D-85, D-86): recompra a 30, 60 y 90 días, clientes con 2 o más servicios, señales de fuga y embudo. Solo lectura. */
 
 const fraccion = (idioma: Idioma, valor: number | null) =>
   cifraIndicador(idioma, 'fraccion', valor) ?? t(idioma, 'panel.sinDatos');
@@ -48,13 +56,20 @@ export function VistaRetencion({ idioma, informe }: { idioma: Idioma; informe: I
               </h5>
               <ul>
                 {lista.map((s) => (
-                  <li key={`${s.clienteId}-${s.prestadorId}`} className="detalle">
-                    {t(idioma, 'panel.senalDetalle', {
-                      cliente: idCorto(s.clienteId) ?? '',
-                      prestador: idCorto(s.prestadorId) ?? '',
-                      n: s.cuenta,
-                      fecha: horaCuba(s.ultimo),
-                    })}
+                  <li key={`${s.tipo}-${s.clienteId ?? ''}-${s.prestadorId}`} className="detalle">
+                    {s.tipo === 'caida_disponibilidad'
+                      ? t(idioma, 'panel.senalDetalleCaida', {
+                          prestador: idCorto(s.prestadorId) ?? '',
+                          disponibles: s.horasSemana?.disponibles ?? 0,
+                          trabajadas: s.horasSemana?.trabajadas ?? 0,
+                          fecha: horaCuba(s.ultimo),
+                        })
+                      : t(idioma, 'panel.senalDetalle', {
+                          cliente: idCorto(s.clienteId) ?? '',
+                          prestador: idCorto(s.prestadorId) ?? '',
+                          n: s.cuenta,
+                          fecha: horaCuba(s.ultimo),
+                        })}
                   </li>
                 ))}
               </ul>
@@ -62,7 +77,38 @@ export function VistaRetencion({ idioma, informe }: { idioma: Idioma; informe: I
           );
         })
       )}
+      {informe.embudo && <VistaEmbudo idioma={idioma} embudo={informe.embudo} />}
     </>
+  );
+}
+
+/** Embudo de solicitudes creadas en el periodo: cada paso con su conversión desde el anterior, y las salidas. */
+function VistaEmbudo({ idioma, embudo }: { idioma: Idioma; embudo: EmbudoSolicitudes }) {
+  return (
+    <section aria-labelledby="titulo-embudo">
+      <h4 id="titulo-embudo">{t(idioma, 'panel.embudo')}</h4>
+      <p className="detalle">{t(idioma, 'panel.embudoAyuda')}</p>
+      <ol>
+        {embudo.pasos.map((p) => (
+          <li key={p.paso}>
+            {t(idioma, 'panel.embudoPaso', { paso: t(idioma, `panel.pasoEmbudo.${p.paso}`), n: p.cuenta })}
+            {p.conversion !== null && (
+              <span className="detalle">
+                {' · '}
+                {t(idioma, 'panel.embudoConversion', { valor: fraccion(idioma, p.conversion) })}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+      <ul>
+        {embudo.salidas.map((p) => (
+          <li key={p.paso} className="detalle">
+            {t(idioma, 'panel.embudoPaso', { paso: t(idioma, `panel.pasoEmbudo.${p.paso}`), n: p.cuenta })}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

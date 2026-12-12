@@ -27,7 +27,27 @@ const informe: InformeRetencion = {
       cuenta: 1,
       ultimo: '2026-12-10T14:00:00.000Z',
     },
+    {
+      tipo: 'caida_disponibilidad',
+      clienteId: null,
+      prestadorId: '55555555-5555-4555-8555-555555555555',
+      cuenta: 4,
+      ultimo: '2026-12-08T14:00:00.000Z',
+      horasSemana: { disponibles: 2.5, trabajadas: 16 },
+    },
   ],
+  embudo: {
+    pasos: [
+      { paso: 'creada', cuenta: 20, conversion: null },
+      { paso: 'pagada', cuenta: 15, conversion: 0.75 },
+      { paso: 'asignada', cuenta: 12, conversion: 0.8 },
+      { paso: 'completada', cuenta: 9, conversion: 0.75 },
+    ],
+    salidas: [
+      { paso: 'cancelada', cuenta: 2 },
+      { paso: 'sin_cobertura', cuenta: 1 },
+    ],
+  },
 };
 
 describe('F1-42: retención y fuga en el panel', () => {
@@ -57,5 +77,26 @@ describe('F1-42: retención y fuga en el panel', () => {
     expect(html).toContain('30-day repeat purchase');
     expect(html).toContain('Clients with 2 or more services');
     expect(html).toContain('No leakage signals right now.');
+  });
+
+  it('caída de disponibilidad y embudo en los dos idiomas', () => {
+    const es = renderToStaticMarkup(<VistaRetencion idioma="es-CU" informe={informe} />);
+    expect(es).toContain('Caída de disponibilidad del prestador (1)');
+    expect(es).toContain('Prestador 55555555…');
+    expect(es).toMatch(/2[.,]5 h por semana disponibles/);
+    expect(es).toContain('trabajó 16 h por semana');
+    expect(es).toContain('Embudo de solicitudes');
+    expect(es).toContain('Creadas: 20');
+    expect(es).toContain('Pagadas o confirmadas en efectivo: 15');
+    expect(es).toMatch(/80\s?% del paso anterior/);
+    expect(es).toContain('Sin cobertura: 1');
+    const en = renderToStaticMarkup(<VistaRetencion idioma="en" informe={informe} />);
+    expect(en).toContain('Provider availability drop (1)');
+    expect(en).toContain('Request funnel');
+    expect(en).toContain('Completed: 9');
+    expect(en).toMatch(/75\s?% of the previous step/);
+    // Sin embudo (API anterior): no se pinta la sección.
+    const sin = renderToStaticMarkup(<VistaRetencion idioma="es-CU" informe={{ ...informe, embudo: undefined }} />);
+    expect(sin).not.toContain('Embudo de solicitudes');
   });
 });
