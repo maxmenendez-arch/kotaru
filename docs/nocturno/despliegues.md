@@ -44,3 +44,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-12 03:24  | 20261212-0718-d68cbfe | d68cbfe | F1-38 parcial (seguridad 1, parte 1: límites de frecuencia en códigos, acceso, registro, ofertas y pagos; búsqueda del cliente del panel por `POST`)         | sí   |
 | 2026-12-12 03:52  | 20261212-0746-b3ab3a6 | b3ab3a6 | F1-38 hecho (seguridad 1, parte 2: `:id` mal formados y errores de conversión de Postgres dan 400, cabeceras y `no-store` en la API)                         | sí   |
 | 2026-12-12 04:24  | 20261212-0818-3b95335 | 3b95335 | F1-39 parcial (seguridad 2, parte 1: informe ASVS, contraseña mínima de 12 y oyente de errores en las conexiones de Postgres y Redis)                        | sí   |
+| 2026-12-12 04:43  | 20261212-0818-3b95335 | b895b02 | F1-39 parcial (seguridad 2, parte 2: compose sin root recreado desde b895b02; mismo paquete; vuelta atrás: el compose de 3b95335)                            | sí   |

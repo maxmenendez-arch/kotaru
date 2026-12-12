@@ -70,8 +70,8 @@ En `docs/nocturno/despliegues.md` está el commit de cada versión que quedó sa
 
 Solo si un trabajo necesita un servicio nuevo o un cambio de arranque:
 
-1. Edita `deploy/docker-compose.yml`, valida con `docker compose -f deploy/docker-compose.yml config -q` y comprueba que sigue por debajo de 8.192 caracteres (límite de Hostinger). Si no cabe, mueve lógica al paquete (`deploy/`), nunca `descargar`.
-2. `vps_docker_create` con `project_name: enfermera24` y `content` = el archivo del commit. Los volúmenes (base de datos, secretos) se conservan.
+1. Edita `deploy/docker-compose.yml`, valida con `docker compose -f deploy/docker-compose.yml config -q` y comprueba que sigue por debajo de 8.192 caracteres (límite de Hostinger). Si no cabe, mueve lógica al paquete (`deploy/`), nunca `descargar`. Ningún contenedor de larga vida corre como root (D-74): `api` y `worker` como `node` (1000), `web` como 1001, `redis` como `redis` (999); el servicio de una vez `permisos` pasa los volúmenes a esos dueños. Un servicio nuevo que escriba en un volumen necesita su `chown` ahí.
+2. Commit y push, y `vps_docker_create` con `project_name: enfermera24` y `content` = la URL cruda del archivo fijada al commit (`https://raw.githubusercontent.com/maxmenendez-arch/kotaru/<sha completo>/deploy/docker-compose.yml`): así no hay que escapar el YAML y es exactamente el del repo. Los volúmenes (base de datos, secretos) se conservan.
 3. Comprueba los contenedores como en el paso 5.
 
 ## Abrir el sitio al público (solo cuando Max lo pida)
