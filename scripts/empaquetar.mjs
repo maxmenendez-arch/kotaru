@@ -9,7 +9,7 @@
  * El contenedor comprueba el sha256 antes de instalar, así una copia vieja de la caché de
  * GitHub nunca se instala a medias.
  *
- * Dentro: VERSION, api/{main.js, worker.js, copias.js, package.json, package-lock.json, migraciones/},
+ * Dentro: VERSION, api/{main.js, worker.js, copias.js, semillas.js, package.json, package-lock.json, migraciones/},
  * web/, panel/, deploy/{Caddyfile, arranque.sh}.
  */
 import { createHash } from 'node:crypto';
@@ -45,6 +45,7 @@ await build({
     main: join(apiDir, 'dist/main.js'),
     worker: join(apiDir, 'dist/worker.js'),
     copias: join(apiDir, 'dist/copias/cli.js'),
+    semillas: join(apiDir, 'dist/semillas/cli.js'),
   },
   outdir: join(trabajo, 'api'),
   bundle: true,

@@ -13,6 +13,7 @@
     "cola": "node scripts/cola.mjs",
     "empaquetar": "node scripts/empaquetar.mjs",
     "pg:local": "sh scripts/pg-local.sh",
+    "semillas": "pnpm --filter \"@e24/api...\" build && pnpm --filter @e24/api semillas",
     "lint": "eslint . --max-warnings 0",
     "formato": "prettier --write .",
     "verificar": "sh scripts/verificar.sh"

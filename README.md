@@ -11,6 +11,7 @@ pnpm install
 pnpm build
 eval "$(sh scripts/pg-local.sh)"   # Postgres de pruebas
 pnpm test
+DATABASE_URL=postgres://…/e24_demo pnpm semillas   # entorno de demostración con datos sintéticos (D-88)
 ```
 
 ## Documentos

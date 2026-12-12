@@ -853,10 +853,10 @@
         "F1-16",
         "F1-26"
       ],
-      "estado": "pendiente",
-      "intentos": 0,
-      "nota": "",
-      "actualizado": null
+      "estado": "parcial",
+      "intentos": 1,
+      "nota": "Parte 1: pnpm semillas con prestadores, clientes, pacientes cifrados, solicitudes, turnos y calificaciones (D-88); falta parte 2: pagos simulados con asientos, check-in, bitácora, chat, observadores, efectivo y liquidación",
+      "actualizado": "2026-12-12T19:20:04.187Z"
     },
     {
       "id": "F1-44",

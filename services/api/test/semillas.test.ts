@@ -1,0 +1,162 @@
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { join } from 'node:path';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { crearAplicacion } from '../src/aplicacion';
+import { leerEntorno } from '../src/config/entorno';
+import { ConfiguracionServicio } from '../src/configuracion/configuracion.servicio';
+import { Cifrador, contextoCampo } from '../src/cripto/cifrado';
+import { migrar } from '../src/db/migrar';
+import { SesionesServicio } from '../src/identidad/sesiones.servicio';
+import { type EstadoSolicitud, puedeTransitar } from '../src/solicitudes/maquina';
+import { generarPlanDemostracion, MUNICIPIOS_DEMO, PREFIJO_TELEFONO_SEMILLAS } from '../src/semillas/datos';
+import { haySemillas, sembrarDemostracion, transicionesDemo } from '../src/semillas/semillas.servicio';
+
+const url = process.env.DATABASE_URL_PRUEBAS;
+const AHORA = Date.UTC(2026, 11, 12, 15, 0);
+
+describe('semillas: plan sintético', () => {
+  const plan = generarPlanDemostracion({ ahora: AHORA });
+
+  it('es reproducible y cambia con la semilla', () => {
+    expect(generarPlanDemostracion({ ahora: AHORA })).toEqual(plan);
+    expect(generarPlanDemostracion({ ahora: AHORA, semilla: 7 }).clientes[0]).not.toEqual(plan.clientes[0]);
+  });
+
+  it('solo datos sintéticos: teléfonos del tramo reservado y únicos, emails .invalid, La Habana', () => {
+    const telefonos = [
+      ...plan.prestadores.map((p) => p.telefono),
+      ...plan.clientes.flatMap((c) => [c.telefono, ...c.pacientes.map((p) => p.contactoEmergencia.telefono)]),
+    ];
+    expect(telefonos.every((t) => t.startsWith(PREFIJO_TELEFONO_SEMILLAS) && /^\+[1-9][0-9]{6,14}$/.test(t))).toBe(
+      true,
+    );
+    expect(new Set(telefonos).size).toBe(telefonos.length);
+    expect(plan.personal.every((p) => p.email.endsWith('.invalid'))).toBe(true);
+    const municipios = MUNICIPIOS_DEMO.map((m) => m.municipio);
+    expect(
+      plan.clientes.every((c) => c.direccion.provincia === 'La Habana' && municipios.includes(c.direccion.municipio)),
+    ).toBe(true);
+    expect(plan.prestadores.every((p) => p.municipios.every((m) => municipios.includes(m)))).toBe(true);
+  });
+
+  it('historial completo: pasado, en curso y futuro; cada paso lo permite la máquina de estados', () => {
+    expect(plan.prestadores).toHaveLength(12);
+    expect(plan.clientes).toHaveLength(20);
+    const resultados = new Set(plan.solicitudes.map((s) => s.resultado));
+    for (const r of ['completada', 'calificada', 'cancelada_cliente', 'asignada']) expect(resultados).toContain(r);
+    expect(plan.solicitudes.some((s) => s.inicio > AHORA)).toBe(true);
+    for (const s of plan.solicitudes) {
+      expect(s.creadaEn).toBeLessThan(AHORA);
+      expect(s.precioCentavos).toBeGreaterThan(0);
+      const pasos = transicionesDemo(s);
+      for (const p of pasos.slice(1))
+        expect(
+          puedeTransitar(p.de as EstadoSolicitud, p.a as EstadoSolicitud, p.actor as never),
+          `${p.de}→${p.a}`,
+        ).toBe(true);
+      for (let i = 1; i < pasos.length; i++) expect(pasos[i]!.en).toBeGreaterThan(pasos[i - 1]!.en);
+      if (s.nota !== null) expect(s.resultado).toBe('calificada');
+      if (s.resultado === 'buscando') expect(s.prestador).toBeNull();
+    }
+  });
+});
+
+describe.skipIf(!url)('semillas: carga en Postgres', () => {
+  let pool: Pool;
+  const cifrador = new Cifrador('ab'.repeat(32));
+
+  beforeAll(async () => {
+    pool = new Pool({ connectionString: url });
+    await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+    await migrar(pool, join(__dirname, '..', 'migraciones'));
+  });
+  afterAll(async () => {
+    await pool?.end();
+  });
+
+  it('nunca en producción', async () => {
+    await expect(sembrarDemostracion(pool, cifrador, { entorno: 'produccion' })).rejects.toThrow(/producción/);
+    expect(await haySemillas(pool)).toBe(false);
+  });
+
+  it('deja un entorno de demostración completo, cifrado, y no se repite', async () => {
+    const plan = generarPlanDemostracion({ ahora: AHORA });
+    const r = await sembrarDemostracion(pool, cifrador, { entorno: 'piloto', plan, ahora: AHORA });
+    expect(r).toMatchObject({
+      yaSembrado: false,
+      personal: 3,
+      prestadores: 12,
+      clientes: 20,
+      solicitudes: plan.solicitudes.length,
+    });
+    expect(r.calificaciones).toBeGreaterThan(0);
+
+    const cuenta = async (sql: string) => Number((await pool.query<{ n: string }>(sql)).rows[0]!.n);
+    expect(await cuenta(`SELECT count(*) n FROM prestador WHERE estado = 'aprobado'`)).toBe(12);
+    expect(await cuenta('SELECT count(*) n FROM disponibilidad_regla')).toBeGreaterThan(12);
+    expect(await cuenta(`SELECT count(*) n FROM turno WHERE estado = 'completado'`)).toBeGreaterThan(10);
+    expect(await cuenta('SELECT count(*) n FROM transicion_solicitud')).toBeGreaterThan(plan.solicitudes.length * 3);
+    expect(await cuenta('SELECT count(*) n FROM prestador WHERE servicios_completados > 0')).toBeGreaterThan(0);
+    expect(await cuenta(`SELECT count(*) n FROM usuario WHERE telefono NOT LIKE '${PREFIJO_TELEFONO_SEMILLAS}%'`)).toBe(
+      0,
+    );
+
+    // Los campos sensibles se descifran con la clave de la API y no van en claro.
+    const p = (await pool.query('SELECT id, salud_cifrada, contacto_cifrado FROM paciente LIMIT 1')).rows[0];
+    expect(
+      cifrador.descifrarJson<{ movilidad: string }>(p.salud_cifrada, contextoCampo('paciente', p.id, 'salud'))
+        .movilidad,
+    ).toBeTruthy();
+    expect(p.salud_cifrada).not.toMatch(/movilidad/);
+    const s = (await pool.query('SELECT id, municipio, lugar_cifrado FROM solicitud LIMIT 1')).rows[0];
+    const lugar = cifrador.descifrarJson<{ direccion: { municipio: string } }>(
+      s.lugar_cifrado,
+      contextoCampo('solicitud', s.id, 'lugar'),
+    );
+    expect(lugar.direccion.municipio).toBe(s.municipio);
+
+    // El estado guardado de cada solicitud es el último paso de su recorrido.
+    expect(
+      await cuenta(`SELECT count(*) n FROM solicitud s WHERE s.estado <> (
+         SELECT t.a FROM transicion_solicitud t WHERE t.solicitud_id = s.id ORDER BY t.creado_en DESC, t.id DESC LIMIT 1)`),
+    ).toBe(0);
+
+    const otra = await sembrarDemostracion(pool, cifrador, { entorno: 'piloto' });
+    expect(otra.yaSembrado).toBe(true);
+    expect(await cuenta('SELECT count(*) n FROM prestador')).toBe(12);
+  });
+
+  it('el panel de coordinación las muestra con la clave de la API', async () => {
+    const entorno = leerEntorno({
+      NODE_ENV: 'test',
+      DATABASE_URL: url!,
+      E24_SECRETO_JWT: 's'.repeat(48),
+      E24_CLAVE_DATOS: 'ab'.repeat(32),
+    });
+    const app: NestFastifyApplication = await crearAplicacion(entorno, pool);
+    await app.init();
+    await app.getHttpAdapter().getInstance().ready();
+    try {
+      await app.get(ConfiguracionServicio).sembrar();
+      const coord = (await pool.query<{ id: string }>(`SELECT id FROM usuario WHERE roles = '{coordinador}'`)).rows[0]!
+        .id;
+      const token = (await app.get(SesionesServicio).abrir(coord, ['coordinador'], { mfa: true })).acceso;
+      const pedir = (ruta: string) =>
+        app.inject({ method: 'GET', url: `/api/v1${ruta}`, headers: { authorization: `Bearer ${token}` } });
+      const desde = new Date(AHORA - 60 * 86_400_000).toISOString();
+      const hasta = new Date(AHORA).toISOString();
+      for (const ruta of ['/panel/monitor', '/panel/cola', `/panel/indicadores?desde=${desde}&hasta=${hasta}`]) {
+        const r = await pedir(ruta);
+        expect(r.statusCode, ruta).toBe(200);
+      }
+      const ret = await pedir(`/panel/retencion?desde=${desde}&hasta=${hasta}`);
+      expect(ret.statusCode).toBe(200);
+      const embudo = ret.json().embudo as { pasos: Array<{ paso: string; cuenta: number }> };
+      expect(embudo.pasos.find((p) => p.paso === 'creada')!.cuenta).toBeGreaterThan(0);
+      expect(embudo.pasos.find((p) => p.paso === 'completada')!.cuenta).toBeGreaterThan(0);
+    } finally {
+      await app.close();
+    }
+  });
+});
