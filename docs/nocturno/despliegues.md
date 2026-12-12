@@ -39,3 +39,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-11 20:30  | 20261212-0019-967c977 | 967c977 | F1-34 parcial (panel 3, parte 3: pestaña «Finanzas»: reembolsos con doble aprobación y efectivo sin confirmar)                           | sí   |
 | 2026-12-11 21:25  | 20261212-0117-7ce274d | 7ce274d | F1-34 parcial (panel 3, parte 4: conciliación con la pasarela y alertas sin ver en «Finanzas»)                                           | sí   |
 | 2026-12-11 22:28  | 20261212-0218-071edf4 | 071edf4 | F1-34 parcial (panel 3, parte 5: liquidaciones de la semana en «Finanzas», con comprobante y certificado en PDF)                         | sí   |
+| 2026-12-11 23:29  | 20261212-0320-6146cf7 | 6146cf7 | F1-34 hecho (panel 3, parte 6: pestaña «Auditoría» y `GET /auditoria` con datos sensibles tapados y hash comprobado)                     | sí   |
