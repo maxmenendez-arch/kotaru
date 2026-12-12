@@ -6,6 +6,8 @@
 // rechazar envía el motivo, agenda agrupada por día, sin desbordes y sin errores en la consola.
 // F1-36: sin red, el check-in, una nota de la bitácora y el check-out se guardan en el teléfono («pendientes de envío»), salir avisa,
 // y al volver la red («Enviar ahora» a 100 %, el evento «online» a 200 %) llega cada uno una vez y en orden.
+// F1-37: «Disponibilidad»: la semana tipo con sus horas, añadir una franja de noche, un solape que impide guardar,
+// quitarlo, guardar la semana entera (PUT), un día suelto mal escrito que no se envía, uno bueno (POST) y quitar otro (DELETE).
 /* global document */
 // Playwright no es dependencia del repo: viene instalado en el entorno de las pasadas.
 import { createRequire } from 'node:module';
@@ -33,6 +35,18 @@ for (const zoom of [1, 2]) {
   const claves = [];
   let sinRed = false;
   const ahora = Date.now();
+  // Disponibilidad simulada (F1-37).
+  let reglas = [{ dia: 1, desde: '08:00', hasta: '14:00' }];
+  let excepciones = [
+    {
+      id: 'e1',
+      tipo: 'bloqueo',
+      inicio: new Date(ahora + 24 * 3600_000).toISOString(),
+      fin: new Date(ahora + 48 * 3600_000).toISOString(),
+      motivo: 'Consulta médica',
+    },
+  ];
+  const disp = [];
   await pag.route('**/api/v1/**', async (ruta) => {
     const req = ruta.request();
     const camino = new URL(req.url()).pathname.replace(/^.*\/api\/v1/, '');
@@ -53,6 +67,26 @@ for (const zoom of [1, 2]) {
         },
       });
     if (sinRed && req.method() !== 'GET') return ruta.abort('internetdisconnected');
+    if (camino === '/prestadores/yo/disponibilidad') {
+      if (req.method() === 'PUT') {
+        disp.push(['PUT', req.postDataJSON()]);
+        reglas = req.postDataJSON().reglas;
+        return json(200, { ok: true });
+      }
+      return json(200, { reglas, excepciones, ventanas: [] });
+    }
+    if (camino === '/prestadores/yo/disponibilidad/excepciones' && req.method() === 'POST') {
+      const cuerpo = req.postDataJSON();
+      disp.push(['POST', cuerpo]);
+      excepciones = [...excepciones, { id: `e${excepciones.length + 2}`, motivo: null, ...cuerpo }];
+      return json(201, { id: 'nueva' });
+    }
+    const quitar = /^\/prestadores\/yo\/disponibilidad\/excepciones\/(.+)$/.exec(camino);
+    if (quitar && req.method() === 'DELETE') {
+      disp.push(['DELETE', quitar[1]]);
+      excepciones = excepciones.filter((x) => x.id !== quitar[1]);
+      return ruta.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+    }
     if (req.method() === 'POST') enviados.push([camino, req.postDataJSON?.() ?? null]);
     if (/^\/prestadores\/yo\/turnos\/t1\/check(in|out)$/.test(camino)) {
       claves.push(req.headers()['idempotency-key'] ?? null);
@@ -244,6 +278,92 @@ for (const zoom of [1, 2]) {
   );
   comprobar((await pag.getByText(/ · Enviado$/).count()) === 3, `zoom ${zoom}: los tres registros dicen «Enviado»`);
   await pag.screenshot({ path: `${SAL}/prestador-enviado-${zoom}.png`, fullPage: true });
+
+  // F1-37: «Disponibilidad».
+  await pag.getByRole('button', { name: 'Disponibilidad' }).click();
+  await pag.getByText('Mi disponibilidad').waitFor();
+  await pag.getByText('Lunes, de 08:00 a 14:00').waitFor();
+  comprobar((await pag.getByText('6 h por semana').count()) === 1, `zoom ${zoom}: la semana tipo con sus horas`);
+  comprobar(
+    (await pag
+      .getByText(/^No puedo \(enfermedad, viaje…\): del \d{4}-\d{2}-\d{2} a las \d{2}:\d{2} al .* · Consulta médica$/)
+      .count()) === 1,
+    `zoom ${zoom}: el día suelto en hora de La Habana con su motivo`,
+  );
+  const guardarSemana = pag.getByRole('button', { name: 'Guardar la semana' });
+  comprobar(await guardarSemana.isDisabled(), `zoom ${zoom}: sin cambios no se puede guardar`);
+  await pag.getByRole('radio', { name: 'Viernes' }).click();
+  await pag.getByLabel('Desde · Hora (HH:MM)').first().fill('20:00');
+  await pag.getByLabel('Hasta · Hora (HH:MM)').first().fill('8:00');
+  await pag.getByRole('button', { name: 'Añadir horario' }).click();
+  await pag.getByText('Viernes, de 20:00 a 08:00 del día siguiente').waitFor();
+  comprobar(
+    (await pag.getByText('18 h por semana').count()) === 1 &&
+      (await pag.getByText('Hay cambios sin guardar.').count()) === 1,
+    `zoom ${zoom}: una franja de noche se añade («8:00» → 08:00), suma 12 h y avisa de que no está guardada`,
+  );
+  await pag.getByRole('radio', { name: 'Lunes' }).click();
+  await pag.getByLabel('Desde · Hora (HH:MM)').first().fill('13:00');
+  await pag.getByLabel('Hasta · Hora (HH:MM)').first().fill('15:00');
+  await pag.getByRole('button', { name: 'Añadir horario' }).click();
+  await pag.getByText('Dos horarios se pisan: únelos o cambia uno.').waitFor();
+  comprobar(await guardarSemana.isDisabled(), `zoom ${zoom}: con un solape no se puede guardar`);
+  await pag.getByRole('button', { name: 'Quitar: Lunes, de 13:00 a 15:00' }).click();
+  comprobar(
+    (await pag.getByText('Dos horarios se pisan: únelos o cambia uno.').count()) === 0,
+    `zoom ${zoom}: quitar la franja que se pisa quita el aviso`,
+  );
+  await guardarSemana.click();
+  await pag.getByText('Semana guardada.').waitFor();
+  const put = disp.filter(([m]) => m === 'PUT');
+  comprobar(
+    put.length === 1 &&
+      JSON.stringify(put[0][1]) ===
+        JSON.stringify({
+          reglas: [
+            { dia: 1, desde: '08:00', hasta: '14:00' },
+            { dia: 5, desde: '20:00', hasta: '08:00' },
+          ],
+        }),
+    `zoom ${zoom}: guardar envía la semana entera ordenada, una vez`,
+  );
+  comprobar(
+    (await pag.getByText('Hay cambios sin guardar.').count()) === 0,
+    `zoom ${zoom}: tras guardar ya no hay cambios pendientes`,
+  );
+  await pag.screenshot({ path: `${SAL}/prestador-disponibilidad-${zoom}.png`, fullPage: true });
+
+  const dia = (n) => new Date(ahora + n * 86_400_000).toISOString().slice(0, 10);
+  await pag.getByRole('radio', { name: 'Puedo además' }).click();
+  await pag.getByLabel('Desde · Fecha (AAAA-MM-DD)').fill(dia(5));
+  await pag.getByLabel('Desde · Hora (HH:MM)').last().fill('18:00');
+  await pag.getByLabel('Hasta · Fecha (AAAA-MM-DD)').fill(dia(5));
+  await pag.getByLabel('Hasta · Hora (HH:MM)').last().fill('10:00');
+  await pag.getByRole('button', { name: 'Añadir día suelto' }).click();
+  await pag.getByText('El final tiene que ser después del inicio.').waitFor();
+  comprobar(!disp.some(([m]) => m === 'POST'), `zoom ${zoom}: un día suelto al revés no se envía`);
+  await pag.getByLabel('Hasta · Hora (HH:MM)').last().fill('22:00');
+  await pag.getByLabel('Motivo (opcional)').fill('Cubro a una compañera');
+  await pag.getByRole('button', { name: 'Añadir día suelto' }).click();
+  await pag.getByText('Día suelto guardado.').waitFor();
+  const post = disp.filter(([m]) => m === 'POST');
+  comprobar(
+    post.length === 1 &&
+      post[0][1].tipo === 'extra' &&
+      Date.parse(post[0][1].fin) - Date.parse(post[0][1].inicio) === 4 * 3600_000 &&
+      post[0][1].motivo === 'Cubro a una compañera',
+    `zoom ${zoom}: el día suelto bueno se envía una vez con inicio y fin en ISO y su motivo`,
+  );
+  await pag.getByText(/^Puedo además: del .* · Cubro a una compañera$/).waitFor();
+  await pag.getByRole('button', { name: 'Quitar', exact: true }).first().click();
+  await pag.getByText(/Consulta médica/).waitFor({ state: 'detached' });
+  comprobar(
+    JSON.stringify(disp.filter(([m]) => m === 'DELETE')) === JSON.stringify([['DELETE', 'e1']]),
+    `zoom ${zoom}: quitar un día suelto lo borra en la API`,
+  );
+  await pag.screenshot({ path: `${SAL}/prestador-dias-sueltos-${zoom}.png`, fullPage: true });
+  const dDisp = await desborda();
+  comprobar(dDisp.length === 0, `zoom ${zoom}: disponibilidad sin desbordes ${dDisp.join(' | ')}`);
   // Los envíos cortados a propósito (sin red) dejan su traza de red; cualquier otro error cuenta.
   const inesperados = errores.filter((x) => !/ERR_INTERNET_DISCONNECTED/.test(x));
   comprobar(

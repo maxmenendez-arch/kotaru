@@ -185,3 +185,51 @@ export function textoFranja(f: Franja): {
     hasta: f.hasta,
   };
 }
+
+/** Hora escrita a mano («8:00», «8.00», «0800», « 08:00 ») a «HH:MM»; null si no es una hora. */
+export function normalizarHora(texto: string): string | null {
+  const m = /^\s*(\d{1,2})\s*[:.h]?\s*(\d{2})\s*$/.exec(texto);
+  if (!m) return null;
+  const hora = `${m[1]!.padStart(2, '0')}:${m[2]}`;
+  return horaValida(hora) ? hora : null;
+}
+
+/** Franja del formulario «Añadir horario» o null si falta el día o una hora no vale. */
+export function franjaNueva(dia: number | null, desde: string, hasta: string): Franja | null {
+  const d = normalizarHora(desde);
+  const h = normalizarHora(hasta);
+  if (dia === null || !claveDia(dia) || !d || !h) return null;
+  return { dia, desde: d, hasta: h };
+}
+
+/** Semana tal como llega de la API, ordenada y solo con lo que usa la pantalla. */
+export function semanaDeApi(reglas: Franja[] | undefined): Franja[] {
+  return ordenarFranjas((reglas ?? []).map(({ dia, desde, hasta }) => ({ dia, desde, hasta })));
+}
+
+/** ¿Cambió la semana respecto de la guardada? (el orden no cuenta). */
+export function semanaCambiada(guardada: Franja[], actual: Franja[]): boolean {
+  const clave = (s: Franja[]) => JSON.stringify(cuerpoSemana(s).reglas);
+  return clave(guardada) !== clave(actual);
+}
+
+/** Clave y variables del texto de un día suelto («No puedo: del 2027-03-01 a las 08:00 al …»). */
+export function textoExcepcion(e: Excepcion): {
+  clave: 'prestador.disp.excepcionTexto';
+  tipo: 'prestador.disp.bloqueo' | 'prestador.disp.extra';
+  fechaInicio: string;
+  horaInicio: string;
+  fechaFin: string;
+  horaFin: string;
+} {
+  const i = fechaHoraHabana(e.inicio);
+  const f = fechaHoraHabana(e.fin);
+  return {
+    clave: 'prestador.disp.excepcionTexto',
+    tipo: e.tipo === 'extra' ? 'prestador.disp.extra' : 'prestador.disp.bloqueo',
+    fechaInicio: i.fecha,
+    horaInicio: i.hora,
+    fechaFin: f.fecha,
+    horaFin: f.hora,
+  };
+}

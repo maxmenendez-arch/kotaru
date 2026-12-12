@@ -15,6 +15,23 @@ import {
 } from './acciones-turno';
 import { agruparAgenda, type DiaAgenda, nombreServicio, type TurnoAgenda } from './agenda';
 import { Api, ErrorApi, type Sesion } from './api';
+import {
+  claveDia,
+  cuerpoSemana,
+  DIAS,
+  excepcionesVigentes,
+  excepcionNueva,
+  franjaNueva,
+  horasSemana,
+  problemasSemana,
+  semanaCambiada,
+  semanaDeApi,
+  textoExcepcion,
+  textoFranja,
+  type Franja,
+  type ProblemaExcepcion,
+  type ResumenDisponibilidad,
+} from './disponibilidad';
 import type { ColaAbierta } from './cola-cifrada';
 import { abrirColaDelDispositivo } from './cola-dispositivo';
 import { cuentaAtras, MOTIVOS_RECHAZO, ofertasVigentes, type MotivoRechazo, type Oferta } from './ofertas';
@@ -40,7 +57,7 @@ export default function App() {
   const api = useMemo(() => new Api(almacenDelDispositivo(), BASE), []);
   const [idioma, setIdioma] = useState<Idioma>(() => idiomaPreferido(getLocales().map((l) => l.languageTag)));
   const [estado, setEstado] = useState<'cargando' | 'fuera' | 'dentro'>('cargando');
-  const [pestana, setPestana] = useState<'ofertas' | 'agenda'>('ofertas');
+  const [pestana, setPestana] = useState<'ofertas' | 'agenda' | 'disponibilidad'>('ofertas');
   const t: T = useCallback((c, v) => traducir(idioma, c, v), [idioma]);
   // Pantalla estrecha o letra muy grande: las pestañas van una debajo de otra.
   const estrecho = useWindowDimensions().width < 260;
@@ -127,16 +144,18 @@ export default function App() {
             alEnviar={() => void sincronizar(true)}
           />
           <View style={[e.pestanas, estrecho && e.pestanasEnColumna]} accessibilityRole="tablist">
-            {(['ofertas', 'agenda'] as const).map((p) => (
+            {(['ofertas', 'agenda', 'disponibilidad'] as const).map((p) => (
               <Boton key={p} variante={pestana === p ? 'primario' : 'secundario'} onPress={() => setPestana(p)}>
                 {t(`prestador.${p}`)}
               </Boton>
             ))}
           </View>
-          {pestana === 'ofertas' ? (
-            <Ofertas api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />
-          ) : (
+          {pestana === 'ofertas' && <Ofertas api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />}
+          {pestana === 'agenda' && (
             <Agenda api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} ops={ops} registrar={registrar} />
+          )}
+          {pestana === 'disponibilidad' && (
+            <Disponibilidad api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />
           )}
           <View style={e.pie}>
             {confirmarSalida > 0 ? (
@@ -555,6 +574,324 @@ function AccionesTurno({
   );
 }
 
+/** Texto de una franja de la semana tipo en el idioma de la app. */
+function textoDeFranja(f: Franja, t: T): string {
+  const x = textoFranja(f);
+  return t(x.clave, { dia: x.dia ? t(x.dia) : '—', desde: x.desde, hasta: x.hasta });
+}
+
+/**
+ * «Mi disponibilidad» (F1-37, D-67): la semana tipo se edita en el teléfono y se guarda entera con
+ * «Guardar la semana» (`PUT`); los días sueltos se añaden y se quitan uno a uno (`POST`/`DELETE`).
+ * Todo en hora de La Habana. La API vuelve a comprobarlo todo.
+ */
+function Disponibilidad({ api, idioma, t, alPerderSesion }: Props & { alPerderSesion: () => void }) {
+  const cargar = useCallback(() => api.pedir<ResumenDisponibilidad>('GET', '/prestadores/yo/disponibilidad'), [api]);
+  const { datos, recargar, textoDeError } = useCargar(cargar, 300_000, alPerderSesion, idioma);
+  const guardada = useMemo(() => semanaDeApi(datos?.reglas), [datos]);
+  // Lo que se edita; null = igual que lo guardado (se sigue lo que llega de la API).
+  const [editada, setEditada] = useState<Franja[] | null>(null);
+  const semana = editada ?? guardada;
+  const [dia, setDia] = useState<number | null>(null);
+  const [desde, setDesde] = useState('');
+  const [hasta, setHasta] = useState('');
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+
+  const nueva = franjaNueva(dia, desde, hasta);
+  const problemas = problemasSemana(semana);
+  const cambiada = semanaCambiada(guardada, semana);
+
+  const fallar = (x: unknown) => {
+    const err = x instanceof ErrorApi ? x : new ErrorApi(0, 'desconocido');
+    if (err.estado === 401) alPerderSesion();
+    setFallo(textoError(idioma, err.codigo));
+  };
+  const anadir = () => {
+    if (!nueva) return;
+    setEditada(semanaDeApi([...semana, nueva]));
+    setDesde('');
+    setHasta('');
+    setAviso(null);
+  };
+  const quitar = (i: number) => {
+    setEditada(semana.filter((_, j) => j !== i));
+    setAviso(null);
+  };
+  const guardar = async () => {
+    setFallo(null);
+    setAviso(null);
+    setOcupado(true);
+    try {
+      await api.pedir('PUT', '/prestadores/yo/disponibilidad', cuerpoSemana(semana));
+      await recargar();
+      setEditada(null);
+      setAviso(t('prestador.disp.guardada'));
+    } catch (x) {
+      fallar(x);
+    }
+    setOcupado(false);
+  };
+
+  return (
+    <View style={e.contenido}>
+      <Text style={e.subtitulo} accessibilityRole="header">
+        {t('prestador.disp.titulo')}
+      </Text>
+      {textoDeError && <Text style={e.error}>{textoDeError}</Text>}
+      {fallo && (
+        <Text style={e.error} accessibilityLiveRegion="polite">
+          {fallo}
+        </Text>
+      )}
+      {aviso && (
+        <Text style={e.aviso} accessibilityLiveRegion="polite">
+          {aviso}
+        </Text>
+      )}
+      {datos && (
+        <>
+          <View style={e.tarjeta}>
+            <Text style={e.etiqueta}>{t('prestador.disp.semana')}</Text>
+            <Text style={e.cuenta}>{t('prestador.disp.horasSemana', { horas: horasSemana(semana) })}</Text>
+            {semana.length === 0 && <Text style={e.texto}>{t('prestador.disp.sinFranjas')}</Text>}
+            {semana.map((f, i) => (
+              <View key={`${f.dia}-${f.desde}-${f.hasta}-${i}`} style={e.fila}>
+                <Text style={[e.texto, e.crece]}>{textoDeFranja(f, t)}</Text>
+                <Boton
+                  variante="secundario"
+                  onPress={() => quitar(i)}
+                  etiqueta={t('prestador.disp.quitarFranja', { franja: textoDeFranja(f, t) })}
+                >
+                  {t('prestador.disp.quitar')}
+                </Boton>
+              </View>
+            ))}
+            {problemas.map((p) => (
+              <Text key={p} style={e.error} accessibilityLiveRegion="polite">
+                {t(`prestador.disp.problemas.${p}`)}
+              </Text>
+            ))}
+            {cambiada && <Text style={e.aviso}>{t('prestador.disp.sinGuardar')}</Text>}
+            <Boton onPress={() => void guardar()} desactivado={!cambiada || problemas.length > 0 || ocupado}>
+              {t('prestador.disp.guardarSemana')}
+            </Boton>
+          </View>
+          <View style={e.tarjeta}>
+            <Text style={e.etiqueta}>{t('prestador.disp.anadirFranja')}</Text>
+            <Text style={e.texto}>{t('prestador.disp.dia')}</Text>
+            <View style={e.fila} accessibilityRole="radiogroup">
+              {DIAS.map((_, i) => {
+                const clave = claveDia(i + 1);
+                return (
+                  <Boton
+                    key={i}
+                    variante={dia === i + 1 ? 'primario' : 'secundario'}
+                    onPress={() => setDia(i + 1)}
+                    rol="radio"
+                    marcado={dia === i + 1}
+                  >
+                    {clave ? t(clave) : ''}
+                  </Boton>
+                );
+              })}
+            </View>
+            <CampoHora
+              etiqueta={`${t('prestador.disp.desde')} · ${t('prestador.disp.hora')}`}
+              valor={desde}
+              alCambiar={setDesde}
+            />
+            <CampoHora
+              etiqueta={`${t('prestador.disp.hasta')} · ${t('prestador.disp.hora')}`}
+              valor={hasta}
+              alCambiar={setHasta}
+            />
+            {nueva && <Text style={e.suave}>{textoDeFranja(nueva, t)}</Text>}
+            {Boolean(desde.trim() || hasta.trim()) && dia !== null && !nueva && (
+              <Text style={e.error}>{t('prestador.disp.problemas.hora')}</Text>
+            )}
+            <Boton variante="secundario" onPress={anadir} desactivado={!nueva}>
+              {t('prestador.disp.anadirFranja')}
+            </Boton>
+          </View>
+          <DiasSueltos
+            api={api}
+            idioma={idioma}
+            t={t}
+            datos={datos}
+            recargar={recargar}
+            fallar={fallar}
+            limpiarFallo={() => setFallo(null)}
+          />
+        </>
+      )}
+    </View>
+  );
+}
+
+function CampoHora({
+  etiqueta,
+  valor,
+  alCambiar,
+}: {
+  etiqueta: string;
+  valor: string;
+  alCambiar: (v: string) => void;
+}) {
+  return (
+    <>
+      <Text style={e.texto}>{etiqueta}</Text>
+      <TextInput
+        style={e.campo}
+        value={valor}
+        onChangeText={alCambiar}
+        placeholder="08:00"
+        keyboardType="numbers-and-punctuation"
+        maxLength={5}
+        accessibilityLabel={etiqueta}
+      />
+    </>
+  );
+}
+
+/** Días sueltos: «No puedo» (bloqueo) o «Puedo además» (extra), con fecha y hora de La Habana. */
+function DiasSueltos({
+  api,
+  t,
+  datos,
+  recargar,
+  fallar,
+  limpiarFallo,
+}: Props & {
+  datos: ResumenDisponibilidad;
+  recargar: () => Promise<void>;
+  fallar: (x: unknown) => void;
+  limpiarFallo: () => void;
+}) {
+  const [tipo, setTipo] = useState<'bloqueo' | 'extra'>('bloqueo');
+  const [fechaInicio, setFechaInicio] = useState('');
+  const [horaInicio, setHoraInicio] = useState('');
+  const [fechaFin, setFechaFin] = useState('');
+  const [horaFin, setHoraFin] = useState('');
+  const [motivo, setMotivo] = useState('');
+  const [problema, setProblema] = useState<ProblemaExcepcion | null>(null);
+  const [aviso, setAviso] = useState(false);
+  const vigentes = excepcionesVigentes(datos.excepciones);
+
+  const anadir = async () => {
+    limpiarFallo();
+    setAviso(false);
+    const r = excepcionNueva({ tipo, fechaInicio, horaInicio, fechaFin, horaFin, motivo });
+    if ('problema' in r) {
+      setProblema(r.problema);
+      return;
+    }
+    setProblema(null);
+    try {
+      await api.pedir('POST', '/prestadores/yo/disponibilidad/excepciones', r.cuerpo);
+      setFechaInicio('');
+      setHoraInicio('');
+      setFechaFin('');
+      setHoraFin('');
+      setMotivo('');
+      setAviso(true);
+      await recargar();
+    } catch (x) {
+      fallar(x);
+    }
+  };
+  const quitar = async (id: string) => {
+    limpiarFallo();
+    setAviso(false);
+    try {
+      await api.pedir('DELETE', `/prestadores/yo/disponibilidad/excepciones/${id}`);
+      await recargar();
+    } catch (x) {
+      fallar(x);
+    }
+  };
+
+  return (
+    <View style={e.tarjeta}>
+      <Text style={e.etiqueta} accessibilityRole="header">
+        {t('prestador.disp.excepciones')}
+      </Text>
+      {vigentes.length === 0 && <Text style={e.texto}>{t('prestador.disp.sinExcepciones')}</Text>}
+      {vigentes.map((x) => {
+        const v = textoExcepcion(x);
+        return (
+          <View key={x.id} style={e.fila}>
+            <Text style={[e.texto, e.crece]}>
+              {t(v.clave, { ...v, tipo: t(v.tipo) })}
+              {x.motivo ? ` · ${x.motivo}` : ''}
+            </Text>
+            <Boton variante="secundario" onPress={() => void quitar(x.id)}>
+              {t('prestador.disp.quitar')}
+            </Boton>
+          </View>
+        );
+      })}
+      <View accessibilityRole="radiogroup">
+        {(['bloqueo', 'extra'] as const).map((x) => (
+          <Boton
+            key={x}
+            variante={tipo === x ? 'primario' : 'secundario'}
+            onPress={() => setTipo(x)}
+            rol="radio"
+            marcado={tipo === x}
+          >
+            {t(`prestador.disp.${x}`)}
+          </Boton>
+        ))}
+      </View>
+      {(
+        [
+          ['desde', fechaInicio, setFechaInicio, horaInicio, setHoraInicio],
+          ['hasta', fechaFin, setFechaFin, horaFin, setHoraFin],
+        ] as const
+      ).map(([cual, fecha, setFecha, hora, setHora]) => (
+        <View key={cual}>
+          <Text style={e.texto}>{`${t(`prestador.disp.${cual}`)} · ${t('prestador.disp.fecha')}`}</Text>
+          <TextInput
+            style={e.campo}
+            value={fecha}
+            onChangeText={setFecha}
+            placeholder="2027-01-31"
+            keyboardType="numbers-and-punctuation"
+            maxLength={10}
+            accessibilityLabel={`${t(`prestador.disp.${cual}`)} · ${t('prestador.disp.fecha')}`}
+          />
+          <CampoHora
+            etiqueta={`${t(`prestador.disp.${cual}`)} · ${t('prestador.disp.hora')}`}
+            valor={hora}
+            alCambiar={setHora}
+          />
+        </View>
+      ))}
+      <Text style={e.texto}>{t('prestador.disp.motivo')}</Text>
+      <TextInput
+        style={e.campo}
+        value={motivo}
+        onChangeText={setMotivo}
+        maxLength={200}
+        accessibilityLabel={t('prestador.disp.motivo')}
+      />
+      {problema && (
+        <Text style={e.error} accessibilityLiveRegion="polite">
+          {t(`prestador.disp.problemas.${problema}`)}
+        </Text>
+      )}
+      {aviso && (
+        <Text style={e.aviso} accessibilityLiveRegion="polite">
+          {t('prestador.disp.excepcionGuardada')}
+        </Text>
+      )}
+      <Boton onPress={() => void anadir()}>{t('prestador.disp.anadirExcepcion')}</Boton>
+    </View>
+  );
+}
+
 function franja(inicio: string, fin: string, idioma: Idioma) {
   const f = new Intl.DateTimeFormat(idioma, {
     timeZone: 'America/Havana',
@@ -573,16 +910,23 @@ function Boton({
   onPress,
   variante = 'primario',
   desactivado = false,
+  rol = 'button',
+  marcado,
+  etiqueta,
 }: {
   children: ReactNode;
   onPress: () => void;
   variante?: 'primario' | 'secundario';
   desactivado?: boolean;
+  rol?: 'button' | 'radio';
+  marcado?: boolean;
+  etiqueta?: string;
 }) {
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: desactivado }}
+      accessibilityRole={rol}
+      accessibilityLabel={etiqueta}
+      accessibilityState={rol === 'radio' ? { disabled: desactivado, checked: !!marcado } : { disabled: desactivado }}
       disabled={desactivado}
       onPress={onPress}
       style={({ pressed }) => [
@@ -624,7 +968,8 @@ const e = StyleSheet.create({
     gap: espacio(1),
     marginTop: espacio(1),
   },
-  fila: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio(1) },
+  fila: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio(1), alignItems: 'center' },
+  crece: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
   texto: { fontSize: letra.base, color: color.texto },
   suave: { fontSize: letra.base, color: color.suave },
   etiqueta: { fontSize: letra.base, fontWeight: '600', color: color.texto },

@@ -8,10 +8,15 @@ import {
   excepcionesVigentes,
   excepcionNueva,
   fechaHoraHabana,
+  franjaNueva,
   horasSemana,
   instanteIso,
   MAX_FRANJAS,
+  normalizarHora,
   problemasSemana,
+  semanaCambiada,
+  semanaDeApi,
+  textoExcepcion,
   textoFranja,
   type Excepcion,
   type Franja,
@@ -154,5 +159,89 @@ describe('textos de la disponibilidad', () => {
     expect(claves(catalogos['es-CU'].prestador.disp.problemas)).toEqual(
       expect.arrayContaining(['dia', 'hora', 'demasiadas', 'solape', 'fecha', 'orden', 'pasado', 'motivo']),
     );
+  });
+});
+
+describe('pantalla «Mi disponibilidad» (D-67)', () => {
+  it('normaliza las horas escritas a mano y rechaza las que no existen', () => {
+    expect(normalizarHora('8:00')).toBe('08:00');
+    expect(normalizarHora(' 08.30 ')).toBe('08:30');
+    expect(normalizarHora('0800')).toBe('08:00');
+    expect(normalizarHora('8h15')).toBe('08:15');
+    expect(normalizarHora('23:59')).toBe('23:59');
+    expect(normalizarHora('24:00')).toBeNull();
+    expect(normalizarHora('12:60')).toBeNull();
+    expect(normalizarHora('8')).toBeNull();
+    expect(normalizarHora('')).toBeNull();
+    expect(normalizarHora('ocho')).toBeNull();
+  });
+
+  it('una franja nueva necesita día y dos horas válidas; la que cruza la medianoche vale', () => {
+    expect(franjaNueva(1, '8:00', '14:00')).toEqual(f(1, '08:00', '14:00'));
+    expect(franjaNueva(5, '20:00', '08:00')).toEqual(f(5, '20:00', '08:00'));
+    expect(franjaNueva(null, '08:00', '14:00')).toBeNull();
+    expect(franjaNueva(0, '08:00', '14:00')).toBeNull();
+    expect(franjaNueva(8, '08:00', '14:00')).toBeNull();
+    expect(franjaNueva(1, '08:00', '')).toBeNull();
+    expect(franjaNueva(1, '25:00', '14:00')).toBeNull();
+  });
+
+  it('la semana de la API se ordena y se compara sin importar el orden', () => {
+    const api = [
+      { dia: 3, desde: '08:00', hasta: '12:00', id: 9 },
+      { dia: 1, desde: '14:00', hasta: '18:00' },
+      { dia: 1, desde: '08:00', hasta: '12:00' },
+    ] as unknown as Franja[];
+    const semana = semanaDeApi(api);
+    expect(semana).toEqual([f(1, '08:00', '12:00'), f(1, '14:00', '18:00'), f(3, '08:00', '12:00')]);
+    expect(semanaDeApi(undefined)).toEqual([]);
+    expect(semanaCambiada(semana, [...semana].reverse())).toBe(false);
+    expect(semanaCambiada(semana, semana.slice(1))).toBe(true);
+    expect(semanaCambiada([], [])).toBe(false);
+    expect(semanaCambiada(semana, [...semana.slice(0, 2), f(3, '08:00', '13:00')])).toBe(true);
+  });
+
+  it('el texto de un día suelto va en hora de La Habana y en los dos idiomas', () => {
+    const e: Excepcion = {
+      id: 'x',
+      tipo: 'bloqueo',
+      inicio: new Date(instanteHabana('2027-03-01', 8)).toISOString(),
+      fin: new Date(instanteHabana('2027-03-03', 20, 30)).toISOString(),
+    };
+    const v = textoExcepcion(e);
+    expect(v).toEqual({
+      clave: 'prestador.disp.excepcionTexto',
+      tipo: 'prestador.disp.bloqueo',
+      fechaInicio: '2027-03-01',
+      horaInicio: '08:00',
+      fechaFin: '2027-03-03',
+      horaFin: '20:30',
+    });
+    expect(t('es-CU', v.clave, { ...v, tipo: t('es-CU', v.tipo) })).toBe(
+      'No puedo (enfermedad, viaje…): del 2027-03-01 a las 08:00 al 2027-03-03 a las 20:30',
+    );
+    expect(t('en', v.clave, { ...v, tipo: t('en', v.tipo) })).toBe(
+      'I cannot (illness, travel…): from 2027-03-01 at 08:00 to 2027-03-03 at 20:30',
+    );
+    expect(textoExcepcion({ ...e, tipo: 'extra' }).tipo).toBe('prestador.disp.extra');
+  });
+
+  it('los textos nuevos de la pantalla existen en español y en inglés', () => {
+    const claves = [
+      'prestador.disponibilidad',
+      'prestador.disp.dia',
+      'prestador.disp.anadirExcepcion',
+      'prestador.disp.excepcionGuardada',
+      'prestador.disp.sinGuardar',
+      'prestador.disp.quitarFranja',
+    ] as const;
+    for (const c of claves) {
+      for (const idioma of ['es-CU', 'en'] as const) {
+        const texto = t(idioma, c, { franja: 'Lunes' });
+        expect(texto).not.toBe(c);
+        expect(texto.length).toBeGreaterThan(2);
+      }
+    }
+    expect(catalogos).toBeDefined();
   });
 });
