@@ -16,6 +16,7 @@
     "@e24/textos": "workspace:*",
     "@expo/metro-runtime": "~58.0.19",
     "expo": "~58.1.2",
+    "expo-build-properties": "~58.0.12",
     "expo-crypto": "~58.0.9",
     "expo-localization": "~58.0.5",
     "expo-secure-store": "~58.0.4",
