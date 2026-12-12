@@ -5,6 +5,7 @@ import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { Pool } from 'pg';
 import { AppModule } from './app.module';
+import { vigilarConexiones } from './comun/conexiones';
 import { AsignacionServicio } from './asignacion/asignacion.servicio';
 import { EjecucionServicio } from './ejecucion/ejecucion.servicio';
 import { SustitucionServicio } from './sustitucion/sustitucion.servicio';
@@ -26,6 +27,7 @@ async function arrancar(): Promise<void> {
   if (!entorno.REDIS_URL) throw new Error('El worker necesita REDIS_URL');
   const conexion = new Redis(entorno.REDIS_URL, { maxRetriesPerRequest: null });
   const pool = new Pool({ connectionString: entorno.DATABASE_URL, max: 5 });
+  vigilarConexiones('worker', { pool, redis: conexion });
   const app = await NestFactory.createApplicationContext(AppModule.registrar(entorno, pool, conexion), {
     logger: ['warn', 'error'],
   });

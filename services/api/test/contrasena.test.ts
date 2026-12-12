@@ -101,6 +101,13 @@ describe.skipIf(!url)('contraseña opcional con Argon2id (con Postgres)', () => 
     expect(
       (await post('/yo/contrasena', { destino: 'ana@e24.test', codigo, contrasena: 'aaaaaaaaaaaa' }, token)).statusCode,
     ).toBe(400);
+    // ASVS 2.1.1 (D-73): 11 caracteres ya no bastan, y las comunes de 12 o más tampoco.
+    expect(
+      (await post('/yo/contrasena', { destino: 'ana@e24.test', codigo, contrasena: 'Malecón 195' }, token)).statusCode,
+    ).toBe(400);
+    expect(
+      (await post('/yo/contrasena', { destino: 'ana@e24.test', codigo, contrasena: 'Password1234' }, token)).json(),
+    ).toMatchObject({ error: 'datos_invalidos' });
     expect(
       (await post('/yo/contrasena', { destino: 'ana@e24.test', codigo: '123456', contrasena: CLAVE })).statusCode,
     ).toBe(401);

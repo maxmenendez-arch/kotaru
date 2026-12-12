@@ -596,10 +596,10 @@
       "objetivo": "Revisión interna de todos los módulos con informe de hallazgos y corrección de críticos y altos; contenedores sin root.",
       "aceptacion": ["Cero hallazgos críticos o altos abiertos"],
       "depende": ["F1-38"],
-      "estado": "pendiente",
-      "intentos": 0,
+      "estado": "en_curso",
+      "intentos": 1,
       "nota": "",
-      "actualizado": null
+      "actualizado": "2026-12-12T08:11:53.627Z"
     },
     {
       "id": "F1-40",

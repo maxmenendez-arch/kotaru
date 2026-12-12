@@ -27,7 +27,8 @@ export const PARAMETROS_ARGON2 = {
   parallelism: 1,
 } as const;
 
-export const REGLAS_CONTRASENA = { minimo: 10, maximo: 128, intentosFallidos: 5, minutosVentana: 15 } as const;
+// Mínimo 12 (OWASP ASVS 2.1.1, nivel 2; D-73). Antes 10 (D-28): las ya fijadas siguen sirviendo para entrar.
+export const REGLAS_CONTRASENA = { minimo: 12, maximo: 128, intentosFallidos: 5, minutosVentana: 15 } as const;
 
 const DEMASIADO_COMUNES = new Set([
   '1234567890',
@@ -39,6 +40,16 @@ const DEMASIADO_COMUNES = new Set([
   'enfermera24',
   'cuba123456',
   'habana1234',
+  '123456789012',
+  'password1234',
+  'qwerty123456',
+  'contraseña123',
+  'contrasena123',
+  'enfermera2024',
+  'enfermera2025',
+  'enfermera2026',
+  'habana123456',
+  'cuba12345678',
 ]);
 
 export const contrasena = z

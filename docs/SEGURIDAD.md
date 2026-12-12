@@ -32,7 +32,7 @@ Estado: **hecho** (en el código, con pruebas), **parcial** o **pendiente**.
 | Fuerza bruta del código de 6 cifras                   | 5 intentos por código y se anula; el código caduca a los 10 min; comparación en tiempo constante                                  | hecho (`IdentidadServicio`) |
 | Bombardeo de SMS o email a un tercero (coste y acoso) | 3 códigos por destino cada 15 min, serializados con candado                                                                       | hecho                       |
 | Bots que piden códigos a muchos destinos desde una IP | Límite por IP del grupo `codigo` (60 cada 15 min, amplio por el CGNAT de ETECSA)                                                  | hecho (D-71)                |
-| Relleno de credenciales con contraseña                | Bloqueo por intentos en la cuenta; Argon2id con parámetros OWASP; límite por IP del grupo `acceso`                                | hecho                       |
+| Relleno de credenciales con contraseña                | Bloqueo por intentos en la cuenta; Argon2id con parámetros OWASP; mínimo 12 caracteres (D-73); límite por IP del grupo `acceso`   | hecho                       |
 | Enumeración de cuentas                                | La misma respuesta exista o no la cuenta                                                                                          | hecho                       |
 | Robo de sesión                                        | Acceso de 15 min, renovación rotativa con detección de reutilización y revocación por familia                                     | hecho                       |
 | Personal del panel sin segundo factor                 | TOTP obligatorio para los roles del personal                                                                                      | hecho                       |
@@ -120,6 +120,8 @@ Implementados en `services/api/src/comun/limites.ts` con el decorador `@LimiteFr
 En las pruebas los límites están apagados (todas salen de la misma IP) salvo en `test/limites.test.ts`, que los activa con valores bajos.
 
 ## Pendiente (F1-39 y antes del lanzamiento público)
+
+La revisión estilo ASVS nivel 2 y sus hallazgos están en `docs/ASVS.md` (F1-39, D-73).
 
 Lo que quedaba de F1-38 (validación de todos los endpoints, logs y cabeceras de la API) se hizo en D-72.
 

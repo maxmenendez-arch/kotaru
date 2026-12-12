@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Redis } from 'ioredis';
 import { Pool } from 'pg';
 import { crearAplicacion } from './aplicacion';
+import { vigilarConexiones } from './comun/conexiones';
 import { ConfiguracionServicio } from './configuracion/configuracion.servicio';
 import { leerEntorno } from './config/entorno';
 import { carpetaMigraciones, migrar } from './db/migrar';
@@ -12,6 +13,7 @@ async function arrancar(): Promise<void> {
   const redis = entorno.REDIS_URL
     ? new Redis(entorno.REDIS_URL, { lazyConnect: false, maxRetriesPerRequest: 3 })
     : undefined;
+  vigilarConexiones('API', { pool, redis });
 
   // Las migraciones se aplican antes de aceptar tráfico, con candado para que no corran dos a la vez.
   const resultado = await migrar(pool, carpetaMigraciones(entorno.E24_MIGRACIONES_DIR));
