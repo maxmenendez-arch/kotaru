@@ -302,10 +302,14 @@ export class ContabilidadServicio {
 
   /**
    * Liquidación: paga lo disponible menos la deuda de efectivo, que se compensa. Bloquea al
-   * prestador para que dos liquidaciones a la vez no paguen dos veces.
+   * prestador para que dos liquidaciones a la vez no paguen dos veces. Con `db` va en la transacción
+   * de quien llama; `creadoEn` es solo para las semillas de demostración (D-90).
    */
-  async liquidar(o: { prestadorId: string; clave: string; creadoPor?: string; ahora?: number }) {
-    return this.enTransaccion(undefined, async (c) => {
+  async liquidar(
+    o: { prestadorId: string; clave: string; creadoPor?: string; ahora?: number; creadoEn?: Date },
+    db?: Db,
+  ) {
+    return this.enTransaccion(db, async (c) => {
       await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`liquidacion:${o.prestadorId}`]);
       const repetida = await c.query('SELECT 1 FROM asiento WHERE clave_idempotencia = $1', [`liquidacion:${o.clave}`]);
       if (repetida.rows[0]) return { pagado: 0, compensado: 0, repetida: true };
@@ -319,6 +323,7 @@ export class ContabilidadServicio {
         referencia: o.prestadorId,
         descripcion: 'Liquidación al prestador (descontada la deuda de efectivo)',
         creadoPor: o.creadoPor,
+        creadoEn: o.creadoEn,
         lineas: [
           { cuenta: ContabilidadServicio.porPagar(o.prestadorId), importe: s.disponible },
           { cuenta: ContabilidadServicio.deuda(o.prestadorId), importe: -compensado },

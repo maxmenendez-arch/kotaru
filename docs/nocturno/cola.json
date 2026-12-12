@@ -853,10 +853,10 @@
         "F1-16",
         "F1-26"
       ],
-      "estado": "parcial",
-      "intentos": 2,
-      "nota": "Parte 2: dinero en las semillas (cobros simulados, devoluciones, ganancias, efectivo, check-in y salida); check-out con tarjeta asienta la ganancia; asientos en la transacción de quien llama (D-89). Falta parte 3: bitácora, chat, observadores y liquidación",
-      "actualizado": "2026-12-12T20:36:31.137Z"
+      "estado": "hecho",
+      "intentos": 3,
+      "nota": "Parte 3: bitácora cifrada con las plantillas, chat sin datos de contacto, dos familiares observadores y dos liquidaciones de la semana pasada (D-90). pnpm semillas deja el entorno de demostración completo",
+      "actualizado": "2026-12-12T21:19:22.604Z"
     },
     {
       "id": "F1-44",

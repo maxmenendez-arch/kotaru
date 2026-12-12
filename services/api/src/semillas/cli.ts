@@ -27,7 +27,8 @@ async function principal(): Promise<number> {
           .map(([e, n]) => `${e} ${n}`)
           .join(', ')}), ` +
         `${r.calificaciones} calificaciones, ${r.pagos} pagos con tarjeta (${r.reembolsos} devueltos), ` +
-        `${r.cobrosEfectivo} cobros en efectivo, ${r.asientos} asientos`,
+        `${r.cobrosEfectivo} cobros en efectivo, ${r.liquidaciones} liquidaciones, ${r.asientos} asientos, ` +
+        `${r.bitacora} entradas de bitácora, ${r.mensajesChat} mensajes de chat, ${r.observadores} familiares observadores`,
     );
     return 0;
   } catch (error) {

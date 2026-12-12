@@ -12,7 +12,17 @@ import { migrar } from '../src/db/migrar';
 import { SesionesServicio } from '../src/identidad/sesiones.servicio';
 import { type EstadoSolicitud, puedeTransitar } from '../src/solicitudes/maquina';
 import { generarPlanDemostracion, MUNICIPIOS_DEMO, PREFIJO_TELEFONO_SEMILLAS } from '../src/semillas/datos';
-import { haySemillas, sembrarDemostracion, transicionesDemo } from '../src/semillas/semillas.servicio';
+import {
+  BITACORA_DEMO,
+  CHAT_DEMO,
+  haySemillas,
+  sembrarDemostracion,
+  transicionesDemo,
+} from '../src/semillas/semillas.servicio';
+import { type TipoBitacora, validarDatos } from '../src/bitacora/bitacora.servicio';
+import { detectarContacto } from '../src/chat/filtro';
+import { mesHabana } from '../src/liquidaciones/ganancias';
+import { semanaHabana } from '../src/liquidaciones/liquidaciones.servicio';
 
 const url = process.env.DATABASE_URL_PRUEBAS;
 const AHORA = Date.UTC(2026, 11, 12, 15, 0);
@@ -61,6 +71,12 @@ describe('semillas: plan sintético', () => {
       if (s.nota !== null) expect(s.resultado).toBe('calificada');
       if (s.resultado === 'buscando') expect(s.prestador).toBeNull();
     }
+  });
+
+  it('bitácora con las plantillas de la aplicación y chat sin datos de contacto', () => {
+    for (const e of BITACORA_DEMO.flat()) expect(validarDatos(e.tipo as TipoBitacora, e.datos), e.tipo).not.toBeNull();
+    expect(BITACORA_DEMO.flat().some((e) => e.tipo === 'medicacion')).toBe(false);
+    for (const m of CHAT_DEMO) for (const t of [m.es, m.en]) expect(detectarContacto(t).tipos, t).toEqual([]);
   });
 });
 
@@ -166,6 +182,49 @@ describe.skipIf(!url)('semillas: carga en Postgres', () => {
       0,
     );
 
+    // Parte 3 (D-90): bitácora cifrada y válida dentro de cada turno de su autor, chat cifrado,
+    // familiares observadores activos y dos liquidaciones de la semana pasada.
+    expect(r.bitacora).toBeGreaterThan(0);
+    const entradas = (await pool.query('SELECT id, tipo, datos_cifrados FROM bitacora_entrada')).rows;
+    expect(entradas).toHaveLength(r.bitacora);
+    for (const e of entradas) {
+      expect(e.datos_cifrados).not.toMatch(/tension|comida|texto/);
+      const datos = cifrador.descifrarJson(e.datos_cifrados, contextoCampo('bitacora', e.id, 'datos'));
+      expect(validarDatos(e.tipo, datos), e.tipo).not.toBeNull();
+    }
+    expect(
+      await cuenta(`SELECT count(*) n FROM bitacora_entrada b JOIN turno t ON t.id = b.turno_id
+                     WHERE b.autor_id <> t.prestador_id OR t.estado NOT IN ('completado', 'en_curso')
+                        OR b.creado_en < t.inicio OR b.creado_en > t.fin OR b.creado_en > to_timestamp(${AHORA / 1000})`),
+    ).toBe(0);
+    expect(r.mensajesChat).toBeGreaterThan(0);
+    const mensajes = (await pool.query('SELECT id, texto_cifrado, oculto FROM chat_mensaje')).rows;
+    expect(mensajes).toHaveLength(r.mensajesChat);
+    for (const m of mensajes) {
+      expect(m.oculto).toBe(false);
+      const texto = cifrador.descifrar(m.texto_cifrado, contextoCampo('chat', m.id, 'texto'));
+      expect(CHAT_DEMO.some((x) => x.es === texto || x.en === texto)).toBe(true);
+    }
+    expect(r.observadores).toBe(2);
+    expect(
+      await cuenta(`SELECT count(*) n FROM familiar_observador f JOIN usuario u ON u.id = f.usuario_id
+                     WHERE f.estado = 'activo' AND 'observador' = ANY (u.roles)
+                       AND EXISTS (SELECT 1 FROM bitacora_entrada b WHERE b.paciente_id = f.paciente_id)`),
+    ).toBe(2);
+    expect(r.liquidaciones).toBe(2);
+    const liq = (
+      await pool.query<{ referencia: string; clave_idempotencia: string; creado_en: Date }>(
+        `SELECT referencia, clave_idempotencia, creado_en FROM asiento WHERE tipo = 'liquidacion'`,
+      )
+    ).rows;
+    expect(liq).toHaveLength(2);
+    for (const l of liq) {
+      expect(AHORA - l.creado_en.getTime()).toBeGreaterThan(5 * 86_400_000);
+      expect(semanaHabana(l.creado_en.getTime())).not.toBe(semanaHabana(AHORA));
+      expect(l.clave_idempotencia).toBe(`liquidacion:${semanaHabana(l.creado_en.getTime())}:${l.referencia}`);
+    }
+    expect(await cuenta(`SELECT count(*) n FROM auditoria WHERE accion = 'liquidar'`)).toBe(2);
+
     const otra = await sembrarDemostracion(pool, cifrador, { entorno: 'piloto' });
     expect(otra.yaSembrado).toBe(true);
     expect(await cuenta('SELECT count(*) n FROM prestador')).toBe(12);
@@ -216,6 +275,41 @@ describe.skipIf(!url)('semillas: carga en Postgres', () => {
       const embudo = ret.json().embudo as { pasos: Array<{ paso: string; cuenta: number }> };
       expect(embudo.pasos.find((p) => p.paso === 'creada')!.cuenta).toBeGreaterThan(0);
       expect(embudo.pasos.find((p) => p.paso === 'completada')!.cuenta).toBeGreaterThan(0);
+
+      // El familiar observador ve la bitácora de su paciente.
+      const sesiones = app.get(SesionesServicio);
+      const con = (token: string) => (ruta: string) =>
+        app.inject({ method: 'GET', url: `/api/v1${ruta}`, headers: { authorization: `Bearer ${token}` } });
+      const obs = (
+        await pool.query<{ usuario_id: string; paciente_id: string }>(
+          `SELECT usuario_id, paciente_id FROM familiar_observador WHERE estado = 'activo' LIMIT 1`,
+        )
+      ).rows[0]!;
+      const bit = await con((await sesiones.abrir(obs.usuario_id, ['observador'], { mfa: false })).acceso)(
+        `/pacientes/${obs.paciente_id}/bitacora`,
+      );
+      expect(bit.statusCode).toBe(200);
+      expect((bit.json() as { entradas: unknown[] }).entradas.length).toBeGreaterThan(0);
+
+      // Los prestadores liquidados ven su liquidación en el mes y, después, lo que se les vuelve a deber.
+      const liquidadas = (
+        await pool.query<{ referencia: string; creado_en: Date }>(
+          `SELECT referencia, creado_en FROM asiento WHERE tipo = 'liquidacion'`,
+        )
+      ).rows;
+      for (const liq of liquidadas) {
+        const gan = await con((await sesiones.abrir(liq.referencia, ['prestador'], { mfa: false })).acceso)(
+          `/prestadores/yo/ganancias?mes=${mesHabana(liq.creado_en.getTime())}`,
+        );
+        expect(gan.statusCode).toBe(200);
+        const g = gan.json() as {
+          saldo: { porPagar: number };
+          liquidaciones: Array<{ pagado: number; compensado: number }>;
+        };
+        expect(g.liquidaciones).toHaveLength(1);
+        expect(g.liquidaciones[0]!.pagado + g.liquidaciones[0]!.compensado).toBeGreaterThan(0);
+        expect(g.saldo.porPagar).toBeGreaterThan(0);
+      }
     } finally {
       await app.close();
     }

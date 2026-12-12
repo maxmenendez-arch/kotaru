@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
-import { reglasPorDefecto } from '@e24/config';
+import { diaSemanaIso, instanteHabana, localHabana, reglasPorDefecto, sumarDias } from '@e24/config';
 import { comisionCentavos, tasaComision } from '@e24/precios';
 import { ContabilidadServicio } from '../contabilidad/contabilidad.servicio';
 import { type Cifrador, contextoCampo } from '../cripto/cifrado';
@@ -24,6 +24,12 @@ export interface ResumenSemillas {
   reembolsos: number;
   cobrosEfectivo: number;
   asientos: number;
+  /** Entradas de bitácora (cifradas) de los turnos recientes. */
+  bitacora: number;
+  mensajesChat: number;
+  /** Familiares observadores activos. */
+  observadores: number;
+  liquidaciones: number;
   porEstado: Record<string, number>;
 }
 
@@ -34,6 +40,67 @@ const RESUMENES = [
   'Tomó la merienda y vimos la novela. Todo en orden.',
   'Durmió casi todo el turno. Sin novedades.',
 ];
+
+/**
+ * Bitácora de demostración (parte 3, D-90): lo que anota el prestador con las plantillas de la
+ * aplicación (`PLANTILLAS` de `bitacora.servicio`; la prueba las valida con `validarDatos`). Sin
+ * medicación: solo la anota quien tiene la indicación de un médico. `parte`: momento del turno (0 a 1).
+ */
+export const BITACORA_DEMO: Array<Array<{ tipo: string; datos: Record<string, unknown>; parte: number }>> = [
+  [
+    {
+      tipo: 'signos_vitales',
+      datos: { tensionSistolica: 126, tensionDiastolica: 78, pulso: 74, temperatura: 36.6 },
+      parte: 0.05,
+    },
+    { tipo: 'alimentacion', datos: { comida: 'almuerzo', cantidad: 'casi_todo', liquidosMl: 400 }, parte: 0.5 },
+    { tipo: 'animo', datos: { estado: 'tranquilo', nota: 'Conversó con la vecina un rato.' }, parte: 0.9 },
+  ],
+  [
+    { tipo: 'higiene', datos: { tipo: 'aseo_parcial' }, parte: 0.1 },
+    { tipo: 'movilidad', datos: { actividad: 'Paseo corto por la sala con el andador', ayuda: 'parcial' }, parte: 0.4 },
+    { tipo: 'sueno', datos: { horas: 2, calidad: 'buena', nota: 'Siesta después del almuerzo.' }, parte: 0.8 },
+  ],
+  [
+    {
+      tipo: 'signos_vitales',
+      datos: { tensionSistolica: 134, tensionDiastolica: 82, pulso: 80, saturacion: 96 },
+      parte: 0.05,
+    },
+    { tipo: 'alimentacion', datos: { comida: 'merienda', cantidad: 'todo', liquidosMl: 250 }, parte: 0.6 },
+    { tipo: 'nota', datos: { texto: 'Sin novedades. Queda acostado y con el timbre a mano.' }, parte: 0.95 },
+  ],
+];
+
+/**
+ * Chat de demostración: coordinación de la visita, sin teléfonos, emails ni frases de contacto
+ * (la prueba pasa cada texto por el filtro del chat). El prestador escribe en español.
+ */
+export const CHAT_DEMO: Array<{ autor: 'cliente' | 'prestador'; es: string; en: string; minutos: number }> = [
+  {
+    autor: 'cliente',
+    es: 'Buenas, gracias por aceptar. La llave la tiene la vecina de al lado.',
+    en: 'Hi, thanks for taking the shift. The neighbour next door has the key.',
+    minutos: 10,
+  },
+  {
+    autor: 'prestador',
+    es: 'Buenas, con gusto. Llego unos minutos antes para conocer la casa.',
+    en: 'Buenas, con gusto. Llego unos minutos antes para conocer la casa.',
+    minutos: 25,
+  },
+  { autor: 'cliente', es: 'Perfecto, muchas gracias.', en: 'Perfect, thank you.', minutos: 40 },
+];
+
+/** Turnos recientes con bitácora (días) y con chat (días tras su fin). */
+const DIAS_BITACORA = 21;
+const DIAS_CHAT = 7;
+
+/** Lunes (AAAA-MM-DD, La Habana) de la semana del instante, como `semanaHabana` de las liquidaciones. */
+function lunesHabana(ms: number): string {
+  const fecha = localHabana(ms).fecha;
+  return sumarDias(fecha, 1 - diaSemanaIso(fecha));
+}
 
 /** Estado final de la solicitud y del turno según el resultado del plan. */
 const FINAL: Record<SolicitudDemo['resultado'], { solicitud: string; turno: string }> = {
@@ -110,6 +177,10 @@ export async function sembrarDemostracion(
     reembolsos: 0,
     cobrosEfectivo: 0,
     asientos: 0,
+    bitacora: 0,
+    mensajesChat: 0,
+    observadores: 0,
+    liquidaciones: 0,
     porEstado: {},
   };
   const libro = new ContabilidadServicio(pool);
@@ -203,10 +274,65 @@ export async function sembrarDemostracion(
       }
     }
 
+    // Liquidación de demostración (D-90): el lunes de la semana pasada a las 10:00, a dos prestadores con
+    // algo disponible, con lo sembrado hasta entonces (el plan va ordenado por inicio). Primero los que
+    // después vuelven a ganar con tarjeta, para que su pantalla de ganancias muestre las dos cosas.
+    const instanteLiquidacion = instanteHabana(sumarDias(lunesHabana(ahora), -7), 10);
+    const ganaDespues = new Set(
+      plan.solicitudes
+        .filter(
+          (x) =>
+            x.inicio >= instanteLiquidacion &&
+            x.formaPago === 'tarjeta' &&
+            (x.resultado === 'completada' || x.resultado === 'calificada'),
+        )
+        .map((x) => x.prestador),
+    );
+    const ordenLiquidacion = [
+      ...plan.prestadores.filter((p) => ganaDespues.has(p.clave)),
+      ...plan.prestadores.filter((p) => !ganaDespues.has(p.clave)),
+    ];
+    let liquidado = false;
+    const liquidar = async () => {
+      liquidado = true;
+      const semana = lunesHabana(instanteLiquidacion);
+      for (const p of ordenLiquidacion) {
+        if (resumen.liquidaciones >= 2) break;
+        const prestadorId = id[p.clave]!;
+        const saldo = await libro.saldoPrestador(prestadorId, instanteLiquidacion, c);
+        if (saldo.disponible <= 0) continue;
+        const r = await libro.liquidar(
+          {
+            prestadorId,
+            clave: `${semana}:${prestadorId}`,
+            creadoPor: id.finanzas,
+            ahora: instanteLiquidacion,
+            creadoEn: new Date(instanteLiquidacion),
+          },
+          c,
+        );
+        if (r.repetida || r.pagado + r.compensado === 0) continue;
+        const { rows } = await c.query<{ id: string }>('SELECT id FROM asiento WHERE clave_idempotencia = $1', [
+          `liquidacion:${semana}:${prestadorId}`,
+        ]);
+        // Como `LiquidacionesServicio.ejecutar`: queda en la auditoría a nombre de finanzas.
+        await c.query(
+          `INSERT INTO auditoria (actor, actor_rol, accion, entidad, entidad_id, valor_nuevo, creado_en)
+           VALUES ($1, 'finanzas', 'liquidar', 'liquidacion', $2, $3::jsonb, $4)`,
+          [id.finanzas, rows[0]!.id, JSON.stringify({ prestadorId, semana, ...r }), new Date(instanteLiquidacion)],
+        );
+        resumen.liquidaciones++;
+        resumen.asientos++;
+      }
+    };
+    const clientePlan = Object.fromEntries(plan.clientes.map((cl) => [cl.clave, cl]));
+    const conBitacora: string[] = [];
+
     const completados: Record<string, number> = {};
     const previosPar: Record<string, number> = {};
     const notas: Record<string, number[]> = {};
     for (const s of plan.solicitudes) {
+      if (!liquidado && s.inicio >= instanteLiquidacion) await liquidar();
       const sid = randomUUID();
       const final = FINAL[s.resultado];
       const pasos = transicionesDemo(s);
@@ -380,6 +506,88 @@ export async function sembrarDemostracion(
         (notas[s.prestador] ??= []).push(s.nota);
         resumen.calificaciones++;
       }
+
+      // Bitácora cifrada de los turnos recientes (completados y en curso), como la escribe el prestador.
+      if (prestadorId && (final.turno === 'en_curso' || (terminado && fin >= ahora - DIAS_BITACORA * DIA))) {
+        const entradas = BITACORA_DEMO[resumen.turnos % BITACORA_DEMO.length]!;
+        let n = 0;
+        for (const e of entradas) {
+          const en = s.inicio + Math.round(e.parte * s.horas * HORA);
+          if (en > ahora) continue;
+          const bid = randomUUID();
+          await c.query(
+            `INSERT INTO bitacora_entrada (id, autor_id, id_local, turno_id, solicitud_id, paciente_id, tipo, datos_cifrados,
+               creado_en, recibido_en)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`,
+            [
+              bid,
+              prestadorId,
+              `demo-${turnoId}-${n++}`,
+              turnoId,
+              sid,
+              pacienteId[s.paciente],
+              e.tipo,
+              cifrador.cifrarJson(e.datos, contextoCampo('bitacora', bid, 'datos')),
+              new Date(en),
+            ],
+          );
+          resumen.bitacora++;
+        }
+        if (n && !conBitacora.includes(s.paciente)) conBitacora.push(s.paciente);
+      }
+
+      // Chat del turno tras confirmarse: en los próximos, en curso y en los terminados hace poco.
+      const reciente = terminado
+        ? fin >= ahora - DIAS_CHAT * DIA
+        : final.turno === 'en_curso' || final.turno === 'confirmado';
+      if (prestadorId && reciente) {
+        const confirmada = pasos.find((p) => p.a === 'confirmada')!.en;
+        const idioma = clientePlan[s.cliente]?.idioma === 'en' ? 'en' : 'es';
+        for (const m of CHAT_DEMO) {
+          const en = confirmada + m.minutos * MIN;
+          if (en > ahora) continue;
+          const mid = randomUUID();
+          await c.query(
+            `INSERT INTO chat_mensaje (id, turno_id, solicitud_id, autor_id, autor_rol, texto_cifrado, creado_en)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [
+              mid,
+              turnoId,
+              sid,
+              m.autor === 'cliente' ? id[s.cliente] : prestadorId,
+              m.autor,
+              cifrador.cifrar(m.autor === 'cliente' ? m[idioma] : m.es, contextoCampo('chat', mid, 'texto')),
+              new Date(en),
+            ],
+          );
+          resumen.mensajesChat++;
+        }
+      }
+    }
+    if (!liquidado) await liquidar();
+
+    // Familiar observador activo en dos pacientes con bitácora: su contacto de emergencia, que aceptó la invitación.
+    for (const clave of conBitacora.slice(0, 2)) {
+      const cl = plan.clientes.find((x) => x.pacientes.some((pa) => pa.clave === clave))!;
+      const pa = cl.pacientes.find((x) => x.clave === clave)!;
+      const invitado = new Date(ahora - 60 * DIA);
+      const { rows } = await c.query<{ id: string }>(
+        `INSERT INTO usuario (roles, telefono, idioma, creado_en) VALUES ('{observador}', $1, $2, $3) RETURNING id`,
+        [pa.contactoEmergencia.telefono, cl.idioma, invitado],
+      );
+      await c.query(
+        `INSERT INTO familiar_observador (paciente_id, destino, usuario_id, estado, invitado_por, creado_en, aceptado_en)
+         VALUES ($1, $2, $3, 'activo', $4, $5, $6)`,
+        [
+          pacienteId[clave],
+          pa.contactoEmergencia.telefono,
+          rows[0]!.id,
+          id[cl.clave],
+          invitado,
+          new Date(invitado.getTime() + HORA),
+        ],
+      );
+      resumen.observadores++;
     }
     for (const p of plan.prestadores) {
       const n = notas[p.clave] ?? [];
