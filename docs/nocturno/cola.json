@@ -786,10 +786,10 @@
       "depende": [
         "F1-38"
       ],
-      "estado": "parcial",
-      "intentos": 6,
+      "estado": "en_curso",
+      "intentos": 7,
       "nota": "Parte 5 hecha (D-78): GET /yo/datos (exportación de los datos propios, auditada y con límite) desplegado 20261212-1044-61137b1. A-11 sigue abierto (alto) hasta la baja. Siguiente: parte 6 (POST /yo/baja, botones en web y app del prestador, repaso final y cierre).",
-      "actualizado": "2026-12-12T10:55:13.114Z"
+      "actualizado": "2026-12-12T11:11:53.804Z"
     },
     {
       "id": "F1-40",
