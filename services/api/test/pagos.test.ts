@@ -2,10 +2,11 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { instanteHabana, localHabana, sumarDias } from '@e24/config';
 import { join } from 'node:path';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { crearAplicacion } from '../src/aplicacion';
 import { leerEntorno } from '../src/config/entorno';
 import { ConfiguracionServicio } from '../src/configuracion/configuracion.servicio';
+import { ContabilidadServicio } from '../src/contabilidad/contabilidad.servicio';
 import { migrar } from '../src/db/migrar';
 import { SesionesServicio } from '../src/identidad/sesiones.servicio';
 import { PagosServicio } from '../src/pagos/pagos.servicio';
@@ -182,6 +183,51 @@ describe.skipIf(!url)('pagos con tarjeta (con Postgres)', () => {
     expect(transiciones.rows[0].n).toBe(1);
     expect((await pedir('GET', `/pagos/${id.p1}`, 'ana')).json().estado).toBe('cobrado');
     expect((await pedir('POST', `/solicitudes/${id.s1}/pago`, 'ana')).json()).toEqual({ error: 'ya_pagado' });
+  });
+
+  it('si aplicar un aviso falla a mitad, el reintento de la pasarela lo aplica (A-10)', async () => {
+    const sid = await solicitudPorPagar('tarjeta', 7);
+    const p = (await pedir('POST', `/solicitudes/${sid}/pago`, 'ana')).json();
+    const r = (await pasarela.simularResultado(p.url.split('/').pop(), 'pagado'))!;
+    // Corte a mitad (por ejemplo, Postgres reiniciándose): el asiento del cobro falla una vez.
+    const espia = vi.spyOn(app.get(ContabilidadServicio), 'cobro').mockRejectedValueOnce(new Error('conexión perdida'));
+    const fallida = await pedir('POST', '/pagos/notificacion/simulado', undefined, r.cuerpo, r.cabeceras);
+    expect(fallida.statusCode).toBe(500);
+    espia.mockRestore();
+    // Nada quedó a medias: ni el aviso registrado ni el pago cobrado.
+    const avisos = await pool.query('SELECT count(*)::int AS n FROM notificacion_pago WHERE id_evento = $1', [
+      r.cuerpo.idEvento,
+    ]);
+    expect(avisos.rows[0].n).toBe(0);
+    expect((await pool.query('SELECT estado FROM pago WHERE id = $1', [p.pagoId])).rows[0].estado).toBe('pendiente');
+    // El reintento ya no se da por repetido: cobra, y el siguiente sí es repetido.
+    const reintento = await pedir('POST', '/pagos/notificacion/simulado', undefined, r.cuerpo, r.cabeceras);
+    expect(reintento.json()).toEqual({ recibida: true, repetida: false, resultado: 'cobrado' });
+    expect(await estadoSolicitud(sid)).toBe('buscando');
+    const guardado = await pool.query('SELECT resultado, pago_id FROM notificacion_pago WHERE id_evento = $1', [
+      r.cuerpo.idEvento,
+    ]);
+    expect(guardado.rows[0]).toEqual({ resultado: 'cobrado', pago_id: p.pagoId });
+    const otraVez = await pedir('POST', '/pagos/notificacion/simulado', undefined, r.cuerpo, r.cabeceras);
+    expect(otraVez.json()).toEqual({ recibida: true, repetida: true });
+  });
+
+  it('el mismo aviso diez veces a la vez: se aplica una vez y los demás son repetidos', async () => {
+    const sid = await solicitudPorPagar('tarjeta', 8);
+    const p = (await pedir('POST', `/solicitudes/${sid}/pago`, 'ana')).json();
+    const r = (await pasarela.simularResultado(p.url.split('/').pop(), 'pagado'))!;
+    const respuestas = await Promise.all(
+      Array.from({ length: 10 }, () => pedir('POST', '/pagos/notificacion/simulado', undefined, r.cuerpo, r.cabeceras)),
+    );
+    const cuerpos = respuestas.map((x) => x.json());
+    expect(cuerpos.filter((x) => x.resultado === 'cobrado')).toHaveLength(1);
+    expect(cuerpos.filter((x) => x.repetida === true)).toHaveLength(9);
+    const asientos = await pool.query(
+      `SELECT count(*)::int AS n FROM movimiento_contable m JOIN asiento a ON a.id = m.asiento_id
+        WHERE a.tipo = 'cobro' AND m.cuenta_id = 'pasarela' AND a.referencia = $1`,
+      [p.pagoId],
+    );
+    expect(asientos.rows[0].n).toBe(1);
   });
 
   it('diez notificaciones distintas a la vez para el mismo pago: un solo cobro', async () => {

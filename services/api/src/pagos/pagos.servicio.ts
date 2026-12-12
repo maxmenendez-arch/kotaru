@@ -314,28 +314,44 @@ export class PagosServicio {
       this.log.warn(`Notificación de pago con firma inválida (${proveedor})`);
       throw new UnauthorizedException({ error: 'firma_invalida' });
     }
-    const nueva = await this.pool.query(
-      `INSERT INTO notificacion_pago (proveedor, id_evento, cuerpo, firma_valida) VALUES ($1, $2, $3, true)
-       ON CONFLICT (proveedor, id_evento) DO NOTHING RETURNING id`,
-      [proveedor, n.idEvento, JSON.stringify(n)],
-    );
-    if (!nueva.rows[0]) return { recibida: true, repetida: true };
-    const resultado = await this.aplicar(n);
-    await this.pool.query(
-      `UPDATE notificacion_pago SET resultado = $2, pago_id = (SELECT id FROM pago WHERE proveedor = $3 AND id_externo = $4)
-        WHERE id = $1`,
-      [nueva.rows[0].id, resultado, proveedor, n.idExterno],
-    );
+    const resultado = await this.aplicarEnTransaccion(n, n);
+    if (resultado === null) return { recibida: true, repetida: true };
     return { recibida: true, repetida: false, resultado };
   }
 
   /** Aplica una confirmación del servidor. Bloquea el pago: dos confirmaciones a la vez no cobran dos veces. */
   async aplicar(n: Pick<NotificacionPago, 'idExterno' | 'estado' | 'importeCentavos'>): Promise<ResultadoAplicar> {
+    return (await this.aplicarEnTransaccion(n))!;
+  }
+
+  /**
+   * Con `evento` (aviso de la pasarela), el aviso se registra en la misma transacción que su efecto (A-10,
+   * D-77): si la aplicación falla a mitad (reinicio, corte de la base), no queda guardado y el reintento de
+   * la pasarela se aplica; antes quedaba como recibido sin resultado y los reintentos se daban por repetidos.
+   * Dos avisos iguales a la vez: el segundo espera al primero en el índice único y sale como repetido (`null`).
+   */
+  private async aplicarEnTransaccion(
+    n: Pick<NotificacionPago, 'idExterno' | 'estado' | 'importeCentavos'>,
+    evento?: NotificacionPago,
+  ): Promise<ResultadoAplicar | null> {
     const c = await this.pool.connect();
     let solicitudBuscando: string | null = null;
     let resultado: ResultadoAplicar;
     try {
       await c.query('BEGIN');
+      let avisoId: string | undefined;
+      if (evento) {
+        const nueva = await c.query<{ id: string }>(
+          `INSERT INTO notificacion_pago (proveedor, id_evento, cuerpo, firma_valida) VALUES ($1, $2, $3, true)
+           ON CONFLICT (proveedor, id_evento) DO NOTHING RETURNING id`,
+          [this.proveedor.nombre, evento.idEvento, JSON.stringify(evento)],
+        );
+        avisoId = nueva.rows[0]?.id;
+        if (!avisoId) {
+          await c.query('ROLLBACK');
+          return null;
+        }
+      }
       const pago = (
         await c.query<Pago>('SELECT * FROM pago WHERE proveedor = $1 AND id_externo = $2 FOR UPDATE', [
           this.proveedor.nombre,
@@ -354,6 +370,12 @@ export class PagosServicio {
         await this.contabilidad.cobro({ pagoId: pago!.id, importe: pago!.importe_centavos }, c);
       if (resultado === 'cobrado' && pago!.tipo === 'servicio')
         solicitudBuscando = await this.avanzarSolicitud(c, pago!.solicitud_id);
+      if (avisoId)
+        await c.query('UPDATE notificacion_pago SET resultado = $2, pago_id = $3 WHERE id = $1', [
+          avisoId,
+          resultado,
+          pago?.id ?? null,
+        ]);
       await c.query('COMMIT');
     } catch (error) {
       await c.query('ROLLBACK').catch(() => undefined);

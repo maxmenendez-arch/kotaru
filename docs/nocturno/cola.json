@@ -596,10 +596,10 @@
       "objetivo": "Revisión interna de todos los módulos con informe de hallazgos y corrección de críticos y altos; contenedores sin root.",
       "aceptacion": ["Cero hallazgos críticos o altos abiertos"],
       "depende": ["F1-38"],
-      "estado": "parcial",
-      "intentos": 4,
+      "estado": "en_curso",
+      "intentos": 5,
       "nota": "Parte 3b hecha (D-76): las 37 rutas con pertenencia apuntan a su prueba de otra cuenta (403 o 404), 13 comprobaciones nuevas, sin cambios en la API. Siguiente: parte 4 (V8, V9, V11, A-09, repaso del informe y cierre).",
-      "actualizado": "2026-12-12T09:45:55.014Z"
+      "actualizado": "2026-12-12T10:11:45.253Z"
     },
     {
       "id": "F1-40",
