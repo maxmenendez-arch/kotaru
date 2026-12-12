@@ -15,6 +15,17 @@ import {
   type AccionTurno,
 } from './acciones-turno';
 import { agruparAgenda, type DiaAgenda, nombreServicio, type TurnoAgenda } from './agenda';
+import {
+  confirmarAntesDe,
+  confirmarTurno,
+  dejarTurno,
+  detalleCancelacionValido,
+  MOTIVOS_CANCELACION,
+  type MotivoCancelacion,
+  penalizaCancelacion,
+  puedeConfirmar,
+  puedeDejar,
+} from './confirmacion';
 import { Api, CuerpoBinario, ErrorApi, type Sesion } from './api';
 import {
   claveDia,
@@ -78,7 +89,15 @@ import {
 import { guardarJson, guardarPdf } from './guardar-pdf';
 import { cuentaAtras, MOTIVOS_RECHAZO, ofertasVigentes, type MotivoRechazo, type Oferta } from './ofertas';
 import { almacenEnMemoria, almacenTolerante, type AlmacenSeguro } from './sesion';
-import { claveEstado, ColaSincronizacion, resumir, type Operacion, type TipoOperacion } from './sincronizacion';
+import {
+  claveEstado,
+  ColaSincronizacion,
+  MONEDAS_EFECTIVO,
+  type MonedaEfectivo,
+  resumir,
+  type Operacion,
+  type TipoOperacion,
+} from './sincronizacion';
 import { tema } from './tema';
 
 const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'https://enfermera24.com/api/v1';
@@ -438,7 +457,7 @@ function Agenda({
   registrar,
 }: Props & { alPerderSesion: () => void; ops: Operacion[]; registrar: Registrar }) {
   const cargar = useCallback(() => api.pedir<TurnoAgenda[]>('GET', '/prestadores/yo/agenda'), [api]);
-  const { datos, error, textoDeError } = useCargar(cargar, 60_000, alPerderSesion, idioma);
+  const { datos, error, recargar, textoDeError } = useCargar(cargar, 60_000, alPerderSesion, idioma);
   const ahora = Date.now();
   const dias: DiaAgenda[] = agruparAgenda(datos ?? [], ahora, turnosPorCerrar(datos ?? [], ops));
   return (
@@ -461,11 +480,141 @@ function Agenda({
               </Text>
               <Text style={e.texto}>{nombreServicio(x, idioma)}</Text>
               {x.direccion && <Text style={e.texto}>{x.direccion}</Text>}
+              <GestionTurno api={api} idioma={idioma} t={t} turno={x} ahora={ahora} alCambiar={recargar} />
               <AccionesTurno turnoId={x.id} accion={accionTurno(x, ops, ahora)} t={t} registrar={registrar} />
             </View>
           ))}
         </View>
       ))}
+    </View>
+  );
+}
+
+/**
+ * Confirmar el turno o dejarlo antes de que empiece (F1-46, D-92). Directo a la API, sin la cola:
+ * sin red se muestra el error y la prestadora llama a la coordinación.
+ */
+function GestionTurno({
+  api,
+  idioma,
+  t,
+  turno,
+  ahora,
+  alCambiar,
+}: Props & { turno: TurnoAgenda; ahora: number; alCambiar: () => Promise<void> }) {
+  const [dejando, setDejando] = useState(false);
+  const [motivo, setMotivo] = useState<MotivoCancelacion | null>(null);
+  const [detalle, setDetalle] = useState('');
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const confirmable = puedeConfirmar(turno, ahora);
+  const dejable = puedeDejar(turno, ahora);
+  const limite = confirmarAntesDe(turno, ahora);
+  const hora = (iso: string) =>
+    new Intl.DateTimeFormat(idioma, { timeZone: 'America/Havana', hour: '2-digit', minute: '2-digit' }).format(
+      new Date(iso),
+    );
+  const hacer = async (accion: () => Promise<unknown>, ok: string) => {
+    setOcupado(true);
+    setFallo(null);
+    try {
+      await accion();
+      setAviso(ok);
+      setDejando(false);
+      setMotivo(null);
+      setDetalle('');
+      await alCambiar();
+    } catch (x) {
+      setFallo(textoError(idioma, x instanceof ErrorApi ? x.codigo : undefined));
+    } finally {
+      setOcupado(false);
+    }
+  };
+  const avisos = (
+    <>
+      {aviso && (
+        <Text style={e.texto} accessibilityLiveRegion="polite">
+          {aviso}
+        </Text>
+      )}
+      {fallo && <Text style={e.error}>{fallo}</Text>}
+    </>
+  );
+  if (dejando)
+    return (
+      <View>
+        {avisos}
+        <Text style={e.etiqueta}>{t('prestador.turno.motivoDejar')}</Text>
+        {MOTIVOS_CANCELACION.map((m) => (
+          <Pressable
+            key={m}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: motivo === m }}
+            onPress={() => setMotivo(m)}
+            style={e.casilla}
+          >
+            <Text style={e.texto}>
+              {motivo === m ? '◉' : '○'} {t(`prestador.turno.motivos.${m}`)}
+            </Text>
+          </Pressable>
+        ))}
+        {motivo && (
+          <Text style={e.suave}>
+            {t(penalizaCancelacion(motivo) ? 'prestador.turno.avisoPenaliza' : 'prestador.turno.avisoNoPenaliza')}
+          </Text>
+        )}
+        <Text style={e.etiqueta}>{t('prestador.turno.detalleDejar')}</Text>
+        <TextInput
+          style={e.campo}
+          value={detalle}
+          onChangeText={setDetalle}
+          maxLength={300}
+          accessibilityLabel={t('prestador.turno.detalleDejar')}
+        />
+        <View style={e.fila}>
+          <Boton
+            onPress={() =>
+              motivo && void hacer(() => dejarTurno(api, turno.id, motivo, detalle), t('prestador.turno.dejado'))
+            }
+            desactivado={!motivo || !detalleCancelacionValido(detalle) || ocupado}
+          >
+            {t('prestador.turno.dejar')}
+          </Boton>
+          <Boton variante="secundario" onPress={() => setDejando(false)}>
+            {t('prestador.turno.volver')}
+          </Boton>
+        </View>
+      </View>
+    );
+  return (
+    <View>
+      {avisos}
+      {turno.estado === 'confirmado' && <Text style={e.suave}>{t('prestador.turno.confirmado')}</Text>}
+      {confirmable && (
+        <Text style={e.urgente}>
+          {limite && Date.parse(limite) > ahora
+            ? t('prestador.turno.porConfirmar', { hora: hora(limite) })
+            : t('prestador.turno.porConfirmarYa')}
+        </Text>
+      )}
+      {(confirmable || dejable) && (
+        <View style={e.fila}>
+          {confirmable && (
+            <Boton
+              onPress={() => void hacer(() => confirmarTurno(api, turno.id), t('prestador.turno.confirmadoAhora'))}
+              desactivado={ocupado}
+            >
+              {t('prestador.turno.confirmar')}
+            </Boton>
+          )}
+          {dejable && (
+            <Boton variante="secundario" onPress={() => setDejando(true)} desactivado={ocupado}>
+              {t('prestador.turno.noPuedoIr')}
+            </Boton>
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -505,6 +654,9 @@ function EstadoEnvio({
             .map((o) => (
               <Text key={o.id} style={o.estado === 'rechazada' ? e.error : e.texto}>
                 {t(`prestador.sync.${o.tipo}`)} · {hora.format(new Date(o.creadaEn))} · {t(claveEstado(o))}
+                {o.tipo === 'checkout' && o.estado === 'enviada' && o.error
+                  ? ` · ${t('prestador.sync.efectivoNoRegistrado')}`
+                  : ''}
               </Text>
             ))}
         </View>
@@ -529,6 +681,7 @@ function AccionesTurno({
   const [codigo, setCodigo] = useState('');
   const [resumen, setResumen] = useState('');
   const [efectivo, setEfectivo] = useState(false);
+  const [moneda, setMoneda] = useState<MonedaEfectivo>('USD');
   const [guardado, setGuardado] = useState(false);
   const [nota, setNota] = useState<string | null>(null);
   const aviso = guardado && (
@@ -589,12 +742,13 @@ function AccionesTurno({
       turnoId,
       accion === 'checkin'
         ? { codigo: codigo.trim() }
-        : { resumen: resumen.trim(), ...(efectivo ? { cobradoEfectivo: true } : {}) },
+        : { resumen: resumen.trim(), ...(efectivo ? { cobradoEfectivo: true, moneda } : {}) },
     );
     setAbierto(false);
     setCodigo('');
     setResumen('');
     setEfectivo(false);
+    setMoneda('USD');
     setGuardado(true);
   };
   const cancelar = (
@@ -643,6 +797,26 @@ function AccionesTurno({
           {efectivo ? '☑' : '☐'} {t('prestador.sync.cobradoEfectivo')}
         </Text>
       </Pressable>
+      {efectivo && (
+        <View>
+          <Text style={e.etiqueta}>{t('prestador.sync.monedaEfectivo')}</Text>
+          <View style={e.fila}>
+            {MONEDAS_EFECTIVO.map((m) => (
+              <Pressable
+                key={m}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: moneda === m }}
+                onPress={() => setMoneda(m)}
+                style={e.casilla}
+              >
+                <Text style={e.texto}>
+                  {moneda === m ? '◉' : '○'} {m}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
       <View style={e.fila}>
         <Boton onPress={() => void guardar()} desactivado={!resumenCheckoutValido(resumen)}>
           {t('prestador.sync.registrar')}

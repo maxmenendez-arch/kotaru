@@ -30,6 +30,9 @@ function servidor() {
     checkout: new Map<string, { clave: string; registradoEn: string }>(),
     bitacora: new Map<string, { turnoId: string; registradoEn: string; datos: unknown }>(),
     claves: [] as string[],
+    efectivo: new Map<string, string>(),
+    /** Error que devuelve `POST /turnos/:id/efectivo` (una vez). */
+    falloEfectivo: null as ErrorApi | null,
   };
   const enviar: Enviar = async (metodo, ruta, cuerpo, cabeceras) => {
     s.llamadas += 1;
@@ -57,7 +60,20 @@ function servidor() {
           return { idLocal: id, estado: ya ? 'duplicada' : 'creada', id: `srv-${id}` };
         }),
       };
+    } else if (/^\/turnos\/[^/]+\/efectivo$/.test(ruta)) {
+      const turno = ruta.split('/')[2]!;
+      if (s.falloEfectivo) {
+        const e = s.falloEfectivo;
+        s.falloEfectivo = null;
+        throw e;
+      }
+      if (!s.checkout.has(turno)) throw new ErrorApi(409, 'turno_no_iniciado');
+      const previa = s.efectivo.get(turno);
+      if (previa && previa !== c.moneda) throw new ErrorApi(409, 'cobro_ya_marcado');
+      s.efectivo.set(turno, String(c.moneda));
+      respuesta = { estado: 'marcado' };
     } else {
+      expect(c).not.toHaveProperty('moneda');
       const m = /^\/prestadores\/yo\/turnos\/([^/]+)\/(checkin|checkout)$/.exec(ruta);
       expect(m).not.toBeNull();
       const clave = cabeceras?.['Idempotency-Key'];
@@ -225,5 +241,45 @@ describe('cola sin conexión del prestador', () => {
       registradoEn: new Date(T0).toISOString(),
     });
     expect(claveEstado(op!)).toBe('prestador.sync.pendiente');
+  });
+  it('F1-46: el check-out en efectivo crea el cobro tras el check-out, sin duplicar y con reintentos', async () => {
+    const { s, enviar } = servidor();
+    const cola = new ColaSincronizacion(colaEnMemoria(), ids());
+    await cola.registrar('checkin', TURNO, { codigo: '4821' }, T0);
+    await cola.registrar('checkout', TURNO, { resumen: 'Bien', cobradoEfectivo: true, moneda: 'CUP' }, T0 + HORA);
+    // El cobro falla por la red después de que el check-out llegó: todo queda pendiente.
+    s.falloEfectivo = new ErrorApi(0, 'sin_conexion');
+    const r1 = await cola.sincronizar(enviar, T0 + HORA);
+    expect(r1.cortada).toBe(true);
+    expect(s.checkout.has(TURNO)).toBe(true);
+    expect(s.efectivo.size).toBe(0);
+    // Reintento: el check-out se reenvía con la misma clave (no duplica) y el cobro se crea en CUP.
+    const r2 = await cola.sincronizar(enviar, T0 + 2 * HORA, true);
+    expect(r2).toMatchObject({ enviadas: 1, cortada: false });
+    expect(s.efectivo.get(TURNO)).toBe('CUP');
+    const [, checkout] = await cola.operaciones();
+    expect(checkout).toMatchObject({ estado: 'enviada' });
+    expect(checkout!.error).toBeUndefined();
+    // Se envió dos veces con la misma clave y el servidor guarda un solo check-out.
+    expect(s.claves.filter((k) => k === checkout!.id)).toHaveLength(2);
+    expect(s.checkout.get(TURNO)!.clave).toBe(checkout!.id);
+  });
+
+  it('F1-46: sin efectivo no hay cobro; un rechazo del cobro queda anotado sin deshacer el check-out', async () => {
+    const otro = '7a1f0c5e-0000-4000-8000-000000000002';
+    const { s, enviar } = servidor();
+    const cola = new ColaSincronizacion(colaEnMemoria(), ids());
+    await cola.registrar('checkin', TURNO, { codigo: '4821' }, T0);
+    await cola.registrar('checkout', TURNO, { resumen: 'Bien', cobradoEfectivo: false }, T0 + HORA);
+    await cola.registrar('checkin', otro, { codigo: '1234' }, T0);
+    await cola.registrar('checkout', otro, { resumen: 'Bien', cobradoEfectivo: true, moneda: 'USD' }, T0 + HORA);
+    s.falloEfectivo = new ErrorApi(422, 'turno_no_es_efectivo');
+    const r = await cola.sincronizar(enviar, T0 + HORA);
+    expect(r).toMatchObject({ enviadas: 4, rechazadas: 0, cortada: false });
+    expect(s.efectivo.size).toBe(0);
+    const ops = await cola.operaciones();
+    expect(ops.map((o) => o.estado)).toEqual(['enviada', 'enviada', 'enviada', 'enviada']);
+    expect(ops[3]!.error).toBe('turno_no_es_efectivo');
+    expect(s.checkout.has(otro)).toBe(true);
   });
 });

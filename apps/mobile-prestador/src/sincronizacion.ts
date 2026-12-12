@@ -56,6 +56,11 @@ export type Enviar = (
   cabeceras?: Record<string, string>,
 ) => Promise<unknown>;
 
+/** Monedas del cobro en efectivo que acepta la API (`POST /turnos/:id/efectivo`). */
+export const MONEDAS_EFECTIVO = ['USD', 'CUP'] as const;
+export type MonedaEfectivo = (typeof MONEDAS_EFECTIVO)[number];
+const esMoneda = (m: unknown): m is MonedaEfectivo => m === 'USD' || m === 'CUP';
+
 /** Lote máximo de la bitácora que acepta la API (`loteBitacora`). */
 export const LOTE_BITACORA = 100;
 const SEG = 1000;
@@ -184,10 +189,23 @@ export class ColaSincronizacion {
             this.marcar(o, x.estado === 'rechazada' ? 'rechazada' : 'enviada', ahora, x.error);
           }
         } else {
-          await enviar('POST', `/prestadores/yo/turnos/${op.turnoId}/${op.tipo}`, op.cuerpo, {
+          // `moneda` es solo del teléfono: la API del check-out no la lleva (F1-46, D-92).
+          const { moneda, ...cuerpo } = op.cuerpo;
+          await enviar('POST', `/prestadores/yo/turnos/${op.turnoId}/${op.tipo}`, cuerpo, {
             'Idempotency-Key': op.id,
           });
-          this.marcar(op, 'enviada', ahora);
+          // Cobrado en efectivo: tras el check-out se crea el cobro pendiente de respuesta del cliente.
+          // Repetirlo no duplica (misma moneda). Un fallo pasajero deja el check-out pendiente y se
+          // reenvía todo con la misma clave; un rechazo queda anotado sin deshacer el check-out.
+          let error: string | undefined;
+          if (op.tipo === 'checkout' && op.cuerpo.cobradoEfectivo === true && esMoneda(moneda))
+            try {
+              await enviar('POST', `/turnos/${op.turnoId}/efectivo`, { moneda });
+            } catch (e) {
+              if (esPasajero(e)) throw e;
+              error = e instanceof ErrorApi ? e.codigo : 'desconocido';
+            }
+          this.marcar(op, 'enviada', ahora, error);
         }
       } catch (e) {
         if (esPasajero(e)) {
