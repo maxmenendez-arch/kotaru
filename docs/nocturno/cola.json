@@ -836,10 +836,10 @@
         "F1-31",
         "F1-27"
       ],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 3,
-      "nota": "Partes 1 y 2: recompra 30/60/90, 2 o más servicios, señales de fuga (par sin volver, cancelaciones, intentos de contacto, caída de disponibilidad) y embudo de solicitudes (API y panel). Falta la parte 3: acciones (encuesta, crédito de regreso, tarea para el coordinador).",
-      "actualizado": "2026-12-12T18:12:03.204Z"
+      "nota": "Partes 1 a 3: recompra 30/60/90, 2 o más servicios, señales de fuga, embudo y acciones (encuesta, crédito de regreso, tarea de coordinación) en la API y el panel (D-85, D-86, D-87)",
+      "actualizado": "2026-12-12T18:36:58.700Z"
     },
     {
       "id": "F1-43",
