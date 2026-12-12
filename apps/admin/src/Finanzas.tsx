@@ -4,16 +4,23 @@ import { Aviso, Boton, Campo, type TipoAviso } from '@e24/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { type Api, ErrorApi } from './api';
 import {
+  type AlertaOperaciones,
   type CobroEfectivoPendiente,
+  type Conciliacion,
   FILTROS_REEMBOLSOS,
   type FiltroReembolsos,
   type Reembolso,
   TEXTO_MINIMO_REEMBOLSO,
+  ayerCuba,
+  claveAlerta,
   cuerpoReembolso,
   decisionReembolso,
   horaCuba,
+  puedeVerConciliacion,
   puedeVerEfectivo,
+  rutaConciliar,
   rutaReembolsos,
+  textoDiferencia,
   usd,
 } from './logica';
 
@@ -263,7 +270,164 @@ export function CobrosEfectivo({ api, idioma }: { api: Api; idioma: Idioma }) {
   );
 }
 
-/** Pestaña «Finanzas»: reembolsos (lista, pedir, segunda aprobación) y efectivo sin confirmar. */
+/** Una alerta sin ver: su tipo en el idioma del panel y la hora; el texto del sistema va tal cual (en español). */
+export function FilaAlerta({ idioma, alerta: a }: { idioma: Idioma; alerta: AlertaOperaciones }) {
+  return (
+    <li className="incidencia reembolso--pendiente">
+      <p>
+        <strong>
+          {'⚠ '}
+          {t(idioma, 'panel.fin.alertaFila', { tipo: t(idioma, claveAlerta(a.tipo)), hora: horaCuba(a.creadaEn) })}
+        </strong>
+      </p>
+      <p className="texto-libre">
+        <span className="detalle">{t(idioma, 'panel.fin.alertaTextoSistema')}:</span> {a.mensaje}
+      </p>
+    </li>
+  );
+}
+
+/** Una conciliación diaria: día, si cuadra, cuántos pagos y cada diferencia en palabras. */
+export function FilaConciliacion({ idioma, conciliacion: c }: { idioma: Idioma; conciliacion: Conciliacion }) {
+  const clases = ['incidencia'];
+  if (c.estado === 'con_diferencias') clases.push('reembolso--pendiente');
+  return (
+    <li className={clases.join(' ')}>
+      <h4 className="incidencia__titulo">
+        {t(idioma, 'panel.fin.conciliacionFila', { fecha: c.fecha, proveedor: c.proveedor })}
+        {' · '}
+        {c.estado === 'cuadra' ? '✓ ' : '⚠ '}
+        {t(idioma, c.estado === 'cuadra' ? 'panel.fin.c_cuadra' : 'panel.fin.c_con_diferencias')}
+      </h4>
+      <p className="detalle">
+        {t(idioma, 'panel.fin.revisados', { n: c.revisados, d: c.diferencias })}
+        {' · '}
+        {t(idioma, 'panel.fin.hecha', { hora: horaCuba(c.creadoEn) })}
+      </p>
+      {c.detalle.length > 0 && (
+        <ul>
+          {c.detalle.map((d, i) => {
+            const { clave, valores } = textoDiferencia(d);
+            return (
+              <li key={`${d.pagoId}-${d.tipo}-${i}`}>
+                {t(idioma, clave, valores)}{' '}
+                <span className="detalle">
+                  {t(idioma, 'panel.fin.pago')}: <code>{d.pagoId}</code>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+/** Conciliación con la pasarela (F1-22): alertas sin ver, últimas conciliaciones y repetir un día. */
+export function Conciliaciones({ api, idioma, ahora }: { api: Api; idioma: Idioma; ahora?: number }) {
+  const [lista, setLista] = useState<Conciliacion[] | null>(null);
+  const [alertas, setAlertas] = useState<AlertaOperaciones[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [cargando, setCargando] = useState(false);
+  const [fecha, setFecha] = useState(() => ayerCuba(ahora));
+  const [faltaFecha, setFaltaFecha] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [mensaje, setMensaje] = useState<Mensaje | null>(null);
+
+  const cargar = useCallback(() => {
+    setCargando(true);
+    setError(null);
+    Promise.all([
+      api.pedir<Conciliacion[]>('GET', '/conciliaciones'),
+      api.pedir<AlertaOperaciones[]>('GET', '/conciliaciones/alertas'),
+    ])
+      .then(([c, a]) => {
+        setLista(c);
+        setAlertas(a);
+      })
+      .catch((e: unknown) => setError(codigoDe(e)))
+      .finally(() => setCargando(false));
+  }, [api]);
+  useEffect(cargar, [cargar]);
+
+  const repetir = async (e: FormEvent) => {
+    e.preventDefault();
+    const ruta = rutaConciliar(fecha, ahora);
+    if (!ruta) {
+      setFaltaFecha(true);
+      return;
+    }
+    setFaltaFecha(false);
+    setOcupado(true);
+    setMensaje(null);
+    try {
+      const r = await api.pedir<{ fecha: string; revisados: number; diferencias: number; estado: string }>(
+        'POST',
+        ruta,
+      );
+      setMensaje({
+        tipo: r.diferencias > 0 ? 'atencion' : 'exito',
+        texto: t(idioma, 'panel.fin.conciliado', { fecha: r.fecha, n: r.revisados, d: r.diferencias }),
+      });
+      cargar();
+    } catch (err) {
+      setMensaje({ tipo: 'peligro', texto: t(idioma, 'panel.errorApi', { codigo: codigoDe(err) }) });
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby="titulo-conciliacion">
+      <h3 id="titulo-conciliacion">{t(idioma, 'panel.fin.conciliacion')}</h3>
+      <p className="detalle">{t(idioma, 'panel.fin.conciliacionAyuda')}</p>
+      {error && <Aviso tipo="peligro">{t(idioma, 'panel.errorApi', { codigo: error })}</Aviso>}
+      <Boton variante="secundario" onClick={cargar} cargando={cargando}>
+        {t(idioma, 'panel.actualizarAhora')}
+      </Boton>
+      {!lista && !error && <p role="status">{t(idioma, 'comun.cargando')}</p>}
+      {alertas && (
+        <>
+          <h4>{t(idioma, 'panel.fin.alertas')}</h4>
+          {alertas.length === 0 ? (
+            <p className="vacio">{t(idioma, 'panel.fin.alertasVacio')}</p>
+          ) : (
+            <ul className="incidencias">
+              {alertas.map((a) => (
+                <FilaAlerta key={a.id} idioma={idioma} alerta={a} />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      {lista && lista.length === 0 && <p className="vacio">{t(idioma, 'panel.fin.conciliacionesVacio')}</p>}
+      {lista && lista.length > 0 && (
+        <ul className="incidencias" aria-live="polite">
+          {lista.map((c) => (
+            <FilaConciliacion key={c.id} idioma={idioma} conciliacion={c} />
+          ))}
+        </ul>
+      )}
+      <form className="formulario" onSubmit={(e) => void repetir(e)} noValidate aria-labelledby="titulo-repetir">
+        <h4 id="titulo-repetir">{t(idioma, 'panel.fin.repetir')}</h4>
+        <Campo
+          etiqueta={t(idioma, 'panel.fin.fecha')}
+          ayuda={t(idioma, 'panel.fin.repetirAyuda')}
+          type="date"
+          value={fecha}
+          error={faltaFecha ? t(idioma, 'panel.fin.faltaFecha') : undefined}
+          onChange={(e) => setFecha(e.target.value)}
+        />
+        {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
+        <Boton type="submit" variante="primario" cargando={ocupado}>
+          {t(idioma, 'panel.fin.repetirBoton')}
+        </Boton>
+      </form>
+    </section>
+  );
+}
+
+/** Pestaña «Finanzas»: reembolsos (lista, pedir, segunda aprobación), efectivo sin confirmar y conciliación. */
 export function Finanzas({
   api,
   idioma,
@@ -342,6 +506,7 @@ export function Finanzas({
       )}
       <PedirReembolso api={api} idioma={idioma} alPedir={cargar} />
       {puedeVerEfectivo(roles) && <CobrosEfectivo api={api} idioma={idioma} />}
+      {puedeVerConciliacion(roles) && <Conciliaciones api={api} idioma={idioma} />}
     </section>
   );
 }

@@ -1,5 +1,5 @@
-import { type Idioma, instanteHabana, localHabana } from '@e24/config';
-import { t } from '@e24/textos';
+import { type Idioma, instanteHabana, localHabana, sumarDias } from '@e24/config';
+import { type ClaveTexto, t } from '@e24/textos';
 
 /**
  * Lógica pura del panel (sin React), para probarla sin navegador. El panel no decide nada:
@@ -668,4 +668,92 @@ export function decisionReembolso(
 ): 'decidir' | 'propio' | null {
   if (r.estado !== 'pendiente_aprobacion' || !puedeAprobarReembolso(roles)) return null;
   return r.solicitadoPor === usuarioId ? 'propio' : 'decidir';
+}
+
+/* Panel 3 (F1-34): conciliación diaria contra la pasarela y alertas sin ver (F1-22). */
+
+/** Conciliación y alertas: solo finanzas y administración (la API lo vuelve a comprobar). */
+export const puedeVerConciliacion = (roles: readonly string[]) =>
+  ['administrador', 'finanzas'].some((r) => roles.includes(r));
+
+export const TIPOS_DIFERENCIA = ['estado', 'importe', 'sin_asiento', 'asiento_importe', 'consulta_fallida'] as const;
+export type TipoDiferencia = (typeof TIPOS_DIFERENCIA)[number];
+export const TIPOS_ALERTA = ['conciliacion', 'sos', 'incidencia_critica', 'retraso_checkin'] as const;
+
+export interface DiferenciaConciliacion {
+  pagoId: string;
+  tipo: TipoDiferencia;
+  detalle: Record<string, unknown>;
+}
+
+export interface Conciliacion {
+  id: string;
+  fecha: string;
+  proveedor: string;
+  revisados: number;
+  diferencias: number;
+  estado: 'cuadra' | 'con_diferencias';
+  creadoEn: string;
+  detalle: DiferenciaConciliacion[];
+}
+
+export interface AlertaOperaciones {
+  id: string;
+  tipo: string;
+  referencia: string;
+  mensaje: string;
+  creadaEn: string;
+}
+
+const centavos = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? usd(v) : '?');
+const palabra = (v: unknown) => (typeof v === 'string' && v ? v : '?');
+
+/**
+ * Una diferencia en palabras: la clave del texto (`panel.fin.d_<tipo>`) y sus valores. Los estados
+ * se dejan como los nombra el sistema (`cobrado`, `pagado`…): son los de la pasarela y del registro.
+ */
+export function textoDiferencia(d: Pick<DiferenciaConciliacion, 'tipo' | 'detalle'>): {
+  clave: ClaveTexto;
+  valores: Record<string, string>;
+} {
+  const x = d.detalle ?? {};
+  switch (d.tipo) {
+    case 'estado':
+      return { clave: 'panel.fin.d_estado', valores: { nuestro: palabra(x.nuestro), pasarela: palabra(x.pasarela) } };
+    case 'importe':
+      return {
+        clave: 'panel.fin.d_importe',
+        valores: { nuestro: centavos(x.nuestro), pasarela: centavos(x.pasarela) },
+      };
+    case 'sin_asiento':
+      return { clave: 'panel.fin.d_sin_asiento', valores: { importe: centavos(x.importe) } };
+    case 'asiento_importe':
+      return {
+        clave: 'panel.fin.d_asiento_importe',
+        valores: { nuestro: centavos(x.nuestro), libro: centavos(x.libro) },
+      };
+    case 'consulta_fallida':
+      return { clave: 'panel.fin.d_consulta_fallida', valores: { estado: palabra(x.estado) } };
+    default:
+      return { clave: 'panel.fin.d_otra', valores: { tipo: palabra(d.tipo) } };
+  }
+}
+
+/** Ruta para repetir la conciliación de un día (AAAA-MM-DD), o null si la fecha no vale o es futura. */
+export function rutaConciliar(fecha: string, ahora = Date.now()): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || Number.isNaN(Date.parse(`${fecha}T00:00:00Z`))) return null;
+  if (fecha > localHabana(ahora).fecha) return null;
+  return `/conciliaciones?fecha=${fecha}`;
+}
+
+/** Ayer en La Habana (AAAA-MM-DD): el día que concilia el worker cada mañana. */
+export function ayerCuba(ahora = Date.now()): string {
+  return sumarDias(localHabana(ahora).fecha, -1);
+}
+
+/** Nombre de una alerta en el idioma del panel (las de tipo desconocido, «Otra alerta»). */
+export function claveAlerta(tipo: string): ClaveTexto {
+  return (TIPOS_ALERTA as readonly string[]).includes(tipo)
+    ? (`panel.fin.a_${tipo as (typeof TIPOS_ALERTA)[number]}` as const)
+    : 'panel.fin.a_otra';
 }

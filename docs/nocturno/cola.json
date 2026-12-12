@@ -535,10 +535,10 @@
       "objetivo": "Incidencias y disputas, finanzas (pagos, reembolsos con doble aprobación, conciliación, liquidaciones, deudas de efectivo), auditoría e indicadores clave.",
       "aceptacion": ["Indicadores de la especificación visibles con datos de prueba"],
       "depende": ["F1-33", "F1-22", "F1-28"],
-      "estado": "parcial",
-      "intentos": 3,
+      "estado": "en_curso",
+      "intentos": 4,
       "nota": "Parte 3 (D-60): pestaña Finanzas con reembolsos (lista por estado, pedir, aprobar o rechazar con nota; quien pidió no aprueba) y efectivo sin confirmar. Faltan conciliación y alertas, liquidaciones y Auditoría (GET /auditoria nueva).",
-      "actualizado": "2026-12-12T00:19:44.011Z"
+      "actualizado": "2026-12-12T01:12:16.459Z"
     },
     {
       "id": "F1-35",
