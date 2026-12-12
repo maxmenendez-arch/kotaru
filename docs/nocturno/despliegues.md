@@ -37,3 +37,4 @@ Una línea por versión publicada. «Sana» = `api` healthy y `/api/v1/salud` co
 | 2026-12-11 18:34  | 20261211-2225-a83f05c | a83f05c | F1-34 parcial (panel 3, parte 1: indicadores clave con sus metas en la API y en la pestaña «Indicadores»)                                | sí   |
 | 2026-12-11 19:32  | 20261211-2318-027e216 | 027e216 | F1-34 parcial (panel 3, parte 2: pestaña «Incidencias»: lista, detalle, tomar, nota y resolver)                                          | sí   |
 | 2026-12-11 20:30  | 20261212-0019-967c977 | 967c977 | F1-34 parcial (panel 3, parte 3: pestaña «Finanzas»: reembolsos con doble aprobación y efectivo sin confirmar)                           | sí   |
+| 2026-12-11 21:25  | 20261212-0117-7ce274d | 7ce274d | F1-34 parcial (panel 3, parte 4: conciliación con la pasarela y alertas sin ver en «Finanzas»)                                           | sí   |
