@@ -559,10 +559,10 @@
       "objetivo": "Check-in, check-out y bitácora sin conexión con SQLite y cola de sincronización (idempotencia, reintentos), estados «pendiente de envío» y «enviado», borrado local al cerrar sesión.",
       "aceptacion": ["Prueba de 72 h sin red simulada sin perder datos"],
       "depende": ["F1-35", "F1-26"],
-      "estado": "parcial",
-      "intentos": 1,
-      "nota": "Parte 1: cola sin conexión (lógica, SQLite, 72 h simulada en la app y en la API). Faltan expo-sqlite cifrado y las pantallas (D-64).",
-      "actualizado": "2026-12-12T03:46:12.985Z"
+      "estado": "hecho",
+      "intentos": 2,
+      "nota": "Parte 2: SQLite cifrada con SQLCipher y clave en Keystore, check-in, nota de bitácora y check-out sin red en la agenda, pendientes y «Enviar ahora», aviso al salir; recorrido web sin red (D-65).",
+      "actualizado": "2026-12-12T04:26:40.773Z"
     },
     {
       "id": "F1-37",

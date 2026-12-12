@@ -1,14 +1,25 @@
 import type { Idioma } from '@e24/config';
 import { idiomaPreferido, t as traducir, textoError, type ClaveTexto } from '@e24/textos';
+import { randomUUID } from 'expo-crypto';
 import { getLocales } from 'expo-localization';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import {
+  accionTurno,
+  codigoCheckinValido,
+  resumenCheckoutValido,
+  turnosPorCerrar,
+  type AccionTurno,
+} from './acciones-turno';
 import { agruparAgenda, type DiaAgenda, nombreServicio, type TurnoAgenda } from './agenda';
 import { Api, ErrorApi, type Sesion } from './api';
+import type { ColaAbierta } from './cola-cifrada';
+import { abrirColaDelDispositivo } from './cola-dispositivo';
 import { cuentaAtras, MOTIVOS_RECHAZO, ofertasVigentes, type MotivoRechazo, type Oferta } from './ofertas';
 import { almacenEnMemoria, almacenTolerante, type AlmacenSeguro } from './sesion';
+import { claveEstado, ColaSincronizacion, resumir, type Operacion, type TipoOperacion } from './sincronizacion';
 import { tema } from './tema';
 
 const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'https://enfermera24.com/api/v1';
@@ -23,6 +34,7 @@ function almacenDelDispositivo(): AlmacenSeguro {
 }
 
 type T = (clave: ClaveTexto, variables?: Record<string, string | number>) => string;
+type Registrar = (tipo: TipoOperacion, turnoId: string, datos: Record<string, unknown>) => Promise<void>;
 
 export default function App() {
   const api = useMemo(() => new Api(almacenDelDispositivo(), BASE), []);
@@ -39,6 +51,60 @@ export default function App() {
 
   const alPerderSesion = useCallback(() => setEstado('fuera'), []);
 
+  // Cola sin conexión (D-64, D-65): check-in, check-out y bitácora se guardan primero en el teléfono.
+  const [cola, setCola] = useState<{ cola: ColaSincronizacion; abierta: ColaAbierta } | null>(null);
+  const [ops, setOps] = useState<Operacion[]>([]);
+  const [confirmarSalida, setConfirmarSalida] = useState(0);
+  useEffect(() => {
+    void abrirColaDelDispositivo().then((abierta) =>
+      setCola({ cola: new ColaSincronizacion(abierta.almacen, randomUUID), abierta }),
+    );
+  }, []);
+  const refrescar = useCallback(async () => {
+    if (cola) setOps(await cola.cola.operaciones());
+  }, [cola]);
+  const sincronizar = useCallback(
+    async (forzar = false) => {
+      if (!cola || estado !== 'dentro') return;
+      await cola.cola.sincronizar((m, r, c, h) => api.pedir(m, r, c, h), Date.now(), forzar).catch(() => undefined);
+      await refrescar();
+    },
+    [cola, estado, api, refrescar],
+  );
+  // Una ronda al abrir la app, otra cada 60 s (respetando la espera tras un fallo) y al volver la red.
+  useEffect(() => {
+    if (!cola || estado !== 'dentro') return;
+    void refrescar().then(() => sincronizar());
+    const id = setInterval(() => void sincronizar(), 60_000);
+    const web = Platform.OS === 'web' && typeof window !== 'undefined';
+    const alVolverRed = () => void sincronizar(true);
+    if (web) window.addEventListener('online', alVolverRed);
+    return () => {
+      clearInterval(id);
+      if (web) window.removeEventListener('online', alVolverRed);
+    };
+  }, [cola, estado, refrescar, sincronizar]);
+  const registrar: Registrar = useCallback(
+    async (tipo, turnoId, datos) => {
+      if (!cola) return;
+      await cola.cola.registrar(tipo, turnoId, datos, Date.now());
+      await refrescar();
+      void sincronizar(true);
+    },
+    [cola, refrescar, sincronizar],
+  );
+  // Al salir se borra la cola del teléfono; con algo pendiente, solo tras confirmarlo.
+  const salir = async (confirmado = false) => {
+    if (cola && !(await cola.cola.borrarAlCerrarSesion(confirmado))) {
+      setConfirmarSalida(resumir(await cola.cola.operaciones()).pendientes);
+      return;
+    }
+    setConfirmarSalida(0);
+    setOps([]);
+    await api.salir();
+    setEstado('fuera');
+  };
+
   return (
     <ScrollView style={e.raiz} contentContainerStyle={e.pagina}>
       <StatusBar style="dark" />
@@ -53,6 +119,13 @@ export default function App() {
       {estado === 'fuera' && <Entrar api={api} idioma={idioma} t={t} alEntrar={() => setEstado('dentro')} />}
       {estado === 'dentro' && (
         <>
+          <EstadoEnvio
+            ops={ops}
+            abierta={cola?.abierta ?? null}
+            idioma={idioma}
+            t={t}
+            alEnviar={() => void sincronizar(true)}
+          />
           <View style={[e.pestanas, estrecho && e.pestanasEnColumna]} accessibilityRole="tablist">
             {(['ofertas', 'agenda'] as const).map((p) => (
               <Boton key={p} variante={pestana === p ? 'primario' : 'secundario'} onPress={() => setPestana(p)}>
@@ -63,12 +136,26 @@ export default function App() {
           {pestana === 'ofertas' ? (
             <Ofertas api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />
           ) : (
-            <Agenda api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />
+            <Agenda api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} ops={ops} registrar={registrar} />
           )}
           <View style={e.pie}>
-            <Boton variante="secundario" onPress={() => void api.salir().then(() => setEstado('fuera'))}>
-              {t('prestador.salir')}
-            </Boton>
+            {confirmarSalida > 0 ? (
+              <View style={e.tarjeta}>
+                <Text style={e.aviso} accessibilityLiveRegion="polite">
+                  {t('prestador.sync.avisoCierre', { n: confirmarSalida })}
+                </Text>
+                <View style={e.fila}>
+                  <Boton onPress={() => setConfirmarSalida(0)}>{t('prestador.sync.seguirAqui')}</Boton>
+                  <Boton variante="secundario" onPress={() => void salir(true)}>
+                    {t('prestador.sync.salirIgual')}
+                  </Boton>
+                </View>
+              </View>
+            ) : (
+              <Boton variante="secundario" onPress={() => void salir()}>
+                {t('prestador.salir')}
+              </Boton>
+            )}
           </View>
         </>
       )}
@@ -244,10 +331,18 @@ function Ofertas({ api, idioma, t, alPerderSesion }: Props & { alPerderSesion: (
   );
 }
 
-function Agenda({ api, idioma, t, alPerderSesion }: Props & { alPerderSesion: () => void }) {
+function Agenda({
+  api,
+  idioma,
+  t,
+  alPerderSesion,
+  ops,
+  registrar,
+}: Props & { alPerderSesion: () => void; ops: Operacion[]; registrar: Registrar }) {
   const cargar = useCallback(() => api.pedir<TurnoAgenda[]>('GET', '/prestadores/yo/agenda'), [api]);
   const { datos, error, textoDeError } = useCargar(cargar, 60_000, alPerderSesion, idioma);
-  const dias: DiaAgenda[] = agruparAgenda(datos ?? [], Date.now());
+  const ahora = Date.now();
+  const dias: DiaAgenda[] = agruparAgenda(datos ?? [], ahora, turnosPorCerrar(datos ?? [], ops));
   return (
     <View style={e.contenido}>
       {error?.estado === 404 ? (
@@ -268,10 +363,194 @@ function Agenda({ api, idioma, t, alPerderSesion }: Props & { alPerderSesion: ()
               </Text>
               <Text style={e.texto}>{nombreServicio(x, idioma)}</Text>
               {x.direccion && <Text style={e.texto}>{x.direccion}</Text>}
+              <AccionesTurno turnoId={x.id} accion={accionTurno(x, ops, ahora)} t={t} registrar={registrar} />
             </View>
           ))}
         </View>
       ))}
+    </View>
+  );
+}
+
+/** Pendientes de envío, «Enviar ahora» y el estado de los últimos registros, en palabras. */
+function EstadoEnvio({
+  ops,
+  abierta,
+  idioma,
+  t,
+  alEnviar,
+}: {
+  ops: Operacion[];
+  abierta: ColaAbierta | null;
+  idioma: Idioma;
+  t: T;
+  alEnviar: () => void;
+}) {
+  if (!ops.length && !abierta?.motivo && !abierta?.reiniciada) return null;
+  const r = resumir(ops);
+  const hora = new Intl.DateTimeFormat(idioma, { timeZone: 'America/Havana', hour: '2-digit', minute: '2-digit' });
+  return (
+    <View style={e.contenido}>
+      {abierta?.motivo && <Text style={e.aviso}>{t('prestador.sync.soloMemoria')}</Text>}
+      {abierta?.reiniciada && <Text style={e.aviso}>{t('prestador.sync.reiniciada')}</Text>}
+      {ops.length > 0 && (
+        <View style={e.tarjeta}>
+          <Text style={e.etiqueta} accessibilityLiveRegion="polite">
+            {r.pendientes > 0
+              ? t('prestador.sync.resumenPendientes', { n: r.pendientes })
+              : t('prestador.sync.sinPendientes')}
+          </Text>
+          {r.pendientes > 0 && <Boton onPress={alEnviar}>{t('prestador.sync.enviarAhora')}</Boton>}
+          {ops
+            .slice(-8)
+            .reverse()
+            .map((o) => (
+              <Text key={o.id} style={o.estado === 'rechazada' ? e.error : e.texto}>
+                {t(`prestador.sync.${o.tipo}`)} · {hora.format(new Date(o.creadaEn))} · {t(claveEstado(o))}
+              </Text>
+            ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** «Hacer check-in» (código de 4 dígitos) y «Hacer check-out» (resumen y efectivo), con o sin red. */
+function AccionesTurno({
+  turnoId,
+  accion,
+  t,
+  registrar,
+}: {
+  turnoId: string;
+  accion: AccionTurno;
+  t: T;
+  registrar: Registrar;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const [codigo, setCodigo] = useState('');
+  const [resumen, setResumen] = useState('');
+  const [efectivo, setEfectivo] = useState(false);
+  const [guardado, setGuardado] = useState(false);
+  const [nota, setNota] = useState<string | null>(null);
+  const aviso = guardado && (
+    <Text style={e.suave} accessibilityLiveRegion="polite">
+      {t('prestador.sync.registrado')}
+    </Text>
+  );
+  if (!accion) return aviso || null;
+  // Durante el turno (check-in hecho), una nota en la bitácora, también sin red (tipo «nota» de F1-26).
+  if (nota !== null)
+    return (
+      <View>
+        <Text style={e.suave}>{t('prestador.sync.avisoBitacora')}</Text>
+        <Text style={e.etiqueta}>{t('prestador.sync.notaBitacora')}</Text>
+        <TextInput
+          style={[e.campo, e.campoLargo]}
+          value={nota}
+          onChangeText={setNota}
+          multiline
+          maxLength={4000}
+          accessibilityLabel={t('prestador.sync.notaBitacora')}
+        />
+        <View style={e.fila}>
+          <Boton
+            onPress={() =>
+              void registrar('bitacora', turnoId, { tipo: 'nota', datos: { texto: nota.trim() } }).then(() => {
+                setNota(null);
+                setGuardado(true);
+              })
+            }
+            desactivado={!nota.trim()}
+          >
+            {t('prestador.sync.registrar')}
+          </Boton>
+          <Boton variante="secundario" onPress={() => setNota(null)}>
+            {t('prestador.sync.cancelar')}
+          </Boton>
+        </View>
+      </View>
+    );
+  if (!abierto)
+    return (
+      <View>
+        {aviso}
+        {accion === 'checkout' && (
+          <Boton variante="secundario" onPress={() => setNota('')}>
+            {t('prestador.sync.anadirNota')}
+          </Boton>
+        )}
+        <Boton onPress={() => setAbierto(true)}>
+          {t(accion === 'checkin' ? 'prestador.sync.hacerCheckin' : 'prestador.sync.hacerCheckout')}
+        </Boton>
+      </View>
+    );
+  const guardar = async () => {
+    await registrar(
+      accion,
+      turnoId,
+      accion === 'checkin'
+        ? { codigo: codigo.trim() }
+        : { resumen: resumen.trim(), ...(efectivo ? { cobradoEfectivo: true } : {}) },
+    );
+    setAbierto(false);
+    setCodigo('');
+    setResumen('');
+    setEfectivo(false);
+    setGuardado(true);
+  };
+  const cancelar = (
+    <Boton variante="secundario" onPress={() => setAbierto(false)}>
+      {t('prestador.sync.cancelar')}
+    </Boton>
+  );
+  if (accion === 'checkin')
+    return (
+      <View>
+        <Text style={e.etiqueta}>{t('prestador.sync.codigoCheckin')}</Text>
+        <TextInput
+          style={e.campo}
+          value={codigo}
+          onChangeText={setCodigo}
+          keyboardType="number-pad"
+          maxLength={4}
+          accessibilityLabel={t('prestador.sync.codigoCheckin')}
+        />
+        <View style={e.fila}>
+          <Boton onPress={() => void guardar()} desactivado={!codigoCheckinValido(codigo)}>
+            {t('prestador.sync.registrar')}
+          </Boton>
+          {cancelar}
+        </View>
+      </View>
+    );
+  return (
+    <View>
+      <Text style={e.etiqueta}>{t('prestador.sync.resumenCheckout')}</Text>
+      <TextInput
+        style={[e.campo, e.campoLargo]}
+        value={resumen}
+        onChangeText={setResumen}
+        multiline
+        maxLength={2000}
+        accessibilityLabel={t('prestador.sync.resumenCheckout')}
+      />
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: efectivo }}
+        onPress={() => setEfectivo(!efectivo)}
+        style={e.casilla}
+      >
+        <Text style={e.texto}>
+          {efectivo ? '☑' : '☐'} {t('prestador.sync.cobradoEfectivo')}
+        </Text>
+      </Pressable>
+      <View style={e.fila}>
+        <Boton onPress={() => void guardar()} desactivado={!resumenCheckoutValido(resumen)}>
+          {t('prestador.sync.registrar')}
+        </Boton>
+        {cancelar}
+      </View>
     </View>
   );
 }
@@ -363,6 +642,8 @@ const e = StyleSheet.create({
     fontSize: letra.base,
     color: color.texto,
   },
+  campoLargo: { minHeight: tactil * 2, paddingVertical: espacio(1), textAlignVertical: 'top' },
+  casilla: { minHeight: tactil, justifyContent: 'center' },
   boton: {
     minHeight: tactil,
     minWidth: tactil,

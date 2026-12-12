@@ -25,13 +25,20 @@ const hhmm = (ms: number) => {
   return `${String(l.hora).padStart(2, '0')}:${String(l.minuto).padStart(2, '0')}`;
 };
 
-/** Agrupa por día de La Habana (D-23), en orden, sin los turnos ya terminados ni cancelados. */
-export function agruparAgenda(turnos: readonly TurnoAgenda[], ahora: number): DiaAgenda[] {
+/**
+ * Agrupa por día de La Habana (D-23), en orden, sin los turnos ya terminados ni cancelados. Los de
+ * `mantener` siguen aunque haya pasado su fin (check-in hecho y check-out pendiente, D-65).
+ */
+export function agruparAgenda(
+  turnos: readonly TurnoAgenda[],
+  ahora: number,
+  mantener: ReadonlySet<string> = new Set(),
+): DiaAgenda[] {
   const hoy = localHabana(ahora).fecha;
   const manana = sumarDias(hoy, 1);
   const dias = new Map<string, DiaAgenda>();
   const vigentes = turnos
-    .filter((t) => Date.parse(t.fin) > ahora && t.estado !== 'cancelado')
+    .filter((t) => (Date.parse(t.fin) > ahora || mantener.has(t.id)) && t.estado !== 'cancelado')
     .sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
   for (const t of vigentes) {
     const ini = Date.parse(t.inicio);

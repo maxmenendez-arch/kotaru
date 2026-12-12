@@ -4,6 +4,8 @@
 // (React Native Web fija la letra en px, así que el 200 % se emula como el zoom del navegador: 180 px de ancho),
 // con la API simulada y datos sintéticos: entrar con código (demo), ofertas con cuenta atrás que baja,
 // rechazar envía el motivo, agenda agrupada por día, sin desbordes y sin errores en la consola.
+// F1-36: sin red, el check-in, una nota de la bitácora y el check-out se guardan en el teléfono («pendientes de envío»), salir avisa,
+// y al volver la red («Enviar ahora» a 100 %, el evento «online» a 200 %) llega cada uno una vez y en orden.
 /* global document */
 // Playwright no es dependencia del repo: viene instalado en el entorno de las pasadas.
 import { createRequire } from 'node:module';
@@ -28,6 +30,8 @@ for (const zoom of [1, 2]) {
   pag.on('console', (m) => m.type() === 'error' && errores.push(m.text()));
   pag.on('pageerror', (x) => errores.push(String(x)));
   const enviados = [];
+  const claves = [];
+  let sinRed = false;
   const ahora = Date.now();
   await pag.route('**/api/v1/**', async (ruta) => {
     const req = ruta.request();
@@ -48,7 +52,16 @@ for (const zoom of [1, 2]) {
           'access-control-allow-methods': '*',
         },
       });
+    if (sinRed && req.method() !== 'GET') return ruta.abort('internetdisconnected');
     if (req.method() === 'POST') enviados.push([camino, req.postDataJSON?.() ?? null]);
+    if (/^\/prestadores\/yo\/turnos\/t1\/check(in|out)$/.test(camino)) {
+      claves.push(req.headers()['idempotency-key'] ?? null);
+      return json(200, { ok: true });
+    }
+    if (camino === '/prestadores/yo/bitacora') {
+      const { entradas } = req.postDataJSON();
+      return json(200, { resultados: entradas.map((x) => ({ idLocal: x.idLocal, estado: 'creada' })) });
+    }
     if (camino === '/auth/codigo')
       return json(202, { enviado: true, canal: 'email', expiraEnSegundos: 600, codigoDemo: '123456' });
     if (camino === '/auth/verificar')
@@ -161,9 +174,81 @@ for (const zoom of [1, 2]) {
   await pag.screenshot({ path: `${SAL}/prestador-agenda-${zoom}.png`, fullPage: true });
   const dAgenda = await desborda();
   comprobar(dAgenda.length === 0, `zoom ${zoom}: agenda sin desbordes ${dAgenda.join(' | ')}`);
+
+  // Sin red: check-in y check-out se guardan en el teléfono.
+  sinRed = true;
+  await pag.getByRole('button', { name: 'Hacer check-in' }).click();
+  await pag.getByLabel('Código de 4 dígitos que te da el paciente o su familia').fill('4821');
+  await pag.getByRole('button', { name: 'Registrar' }).click();
+  await pag.getByText('1 registros pendientes de envío').waitFor();
   comprobar(
-    errores.length === 0,
-    `zoom ${zoom}: sin errores en la consola${errores.length ? ': ' + errores.join(' | ') : ''}`,
+    (await pag.getByText(/Check-in · .* · Pendiente de envío/).count()) === 1,
+    `zoom ${zoom}: sin red, el check-in queda «Pendiente de envío»`,
+  );
+  await pag.getByRole('button', { name: 'Añadir nota a la bitácora' }).click();
+  comprobar(
+    (await pag.getByText(/enfermera24 no da consejo médico ni prescribe/).count()) === 1,
+    `zoom ${zoom}: la bitácora muestra el aviso también sin red`,
+  );
+  await pag.getByLabel('Nota de la bitácora (lo observado y lo hecho)').fill('Merendó bien y caminó por el pasillo.');
+  await pag.getByRole('button', { name: 'Registrar' }).click();
+  await pag.getByText('2 registros pendientes de envío').waitFor();
+  await pag.getByRole('button', { name: 'Hacer check-out' }).click();
+  await pag.getByLabel('Resumen del servicio').fill('Acompañamiento sin novedades; cenó y descansó.');
+  await pag.getByRole('checkbox', { name: /Cobré el servicio en efectivo/ }).click();
+  await pag.getByRole('button', { name: 'Registrar' }).click();
+  await pag.getByText('3 registros pendientes de envío').waitFor();
+  comprobar(
+    (await pag.getByText('Guardado en el teléfono. Se enviará solo cuando haya conexión.').count()) === 1,
+    `zoom ${zoom}: avisa de que se guardó en el teléfono`,
+  );
+  await pag.screenshot({ path: `${SAL}/prestador-sin-red-${zoom}.png`, fullPage: true });
+  const dSinRed = await desborda();
+  comprobar(dSinRed.length === 0, `zoom ${zoom}: sin red, sin desbordes ${dSinRed.join(' | ')}`);
+  await pag.getByRole('button', { name: 'Salir' }).click();
+  await pag.getByText(/Tienes 3 registros sin enviar/).waitFor();
+  await pag.getByRole('button', { name: 'Seguir en la app' }).click();
+  comprobar(
+    (await pag.getByText('3 registros pendientes de envío').count()) === 1,
+    `zoom ${zoom}: salir con pendientes avisa y no borra nada`,
+  );
+  comprobar(
+    !enviados.some(([c]) => c.includes('/turnos/t1/') || c.endsWith('/bitacora')),
+    `zoom ${zoom}: sin red no llega nada a la API`,
+  );
+
+  // Vuelve la red.
+  sinRed = false;
+  if (zoom === 1) await pag.getByRole('button', { name: 'Enviar ahora' }).click();
+  else await pag.evaluate(() => globalThis.dispatchEvent(new Event('online')));
+  await pag.getByText('Todo enviado').waitFor({ timeout: 10_000 });
+  const turno = enviados.filter(([c]) => c.includes('/turnos/t1/') || c.endsWith('/bitacora'));
+  const entrada = turno[1]?.[1]?.entradas?.[0];
+  comprobar(
+    turno.length === 3 &&
+      turno[0][0].endsWith('/checkin') &&
+      turno[0][1]?.codigo === '4821' &&
+      typeof turno[0][1]?.registradoEn === 'string' &&
+      turno[1][0] === '/prestadores/yo/bitacora' &&
+      entrada?.tipo === 'nota' &&
+      entrada?.turnoId === 't1' &&
+      typeof entrada?.idLocal === 'string' &&
+      typeof entrada?.registradoEn === 'string' &&
+      turno[2][0].endsWith('/checkout') &&
+      turno[2][1]?.cobradoEfectivo === true,
+    `zoom ${zoom}: al volver la red llegan check-in, nota y check-out una vez, en orden y con la hora del teléfono`,
+  );
+  comprobar(
+    claves.length === 2 && claves.every((c) => typeof c === 'string' && c.length >= 8) && claves[0] !== claves[1],
+    `zoom ${zoom}: cada envío lleva su clave de idempotencia`,
+  );
+  comprobar((await pag.getByText(/ · Enviado$/).count()) === 3, `zoom ${zoom}: los tres registros dicen «Enviado»`);
+  await pag.screenshot({ path: `${SAL}/prestador-enviado-${zoom}.png`, fullPage: true });
+  // Los envíos cortados a propósito (sin red) dejan su traza de red; cualquier otro error cuenta.
+  const inesperados = errores.filter((x) => !/ERR_INTERNET_DISCONNECTED/.test(x));
+  comprobar(
+    inesperados.length === 0,
+    `zoom ${zoom}: sin errores en la consola${inesperados.length ? ': ' + inesperados.join(' | ') : ''}`,
   );
   await pag.close();
 }
