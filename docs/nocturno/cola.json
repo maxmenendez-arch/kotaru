@@ -946,10 +946,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 4,
-      "nota": "Parte 2b: Tras el turno (estrellas, chips, Reportar un problema aparte; D-99), desplegada 20261213-0351-d619c6b; Seguimiento y Tras el turno capturados en es y en a 390, 1280 y 360 px al 200 % sin desbordes. Faltan: Mi cuenta, invitación de familiares y captura de la Bitácora con entradas.",
-      "actualizado": "2026-12-13T04:12:01.100Z"
+      "nota": "Parte 3: Mi cuenta, familiares y título del chat (D-100), desplegada 20261213-0421-5c55026; todas las pantallas capturadas en es y en a 390, 1280 y 360 px al 200 % sin desbordes.",
+      "actualizado": "2026-12-13T04:30:29.484Z"
     },
     {
       "id": "F1-49",
