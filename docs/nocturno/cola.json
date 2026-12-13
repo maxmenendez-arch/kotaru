@@ -964,10 +964,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "en_curso",
+      "estado": "parcial",
       "intentos": 7,
-      "nota": "Partes 1 (Finanzas, D-101), 2 (Indicadores, señales de fuga, Incidencias, D-102), 3 (Sistema y Auditoría, cabeceras de sección, D-103), 4 (Cola, explicación de la asignación, D-104), 5 (respuestas de las ofertas traducidas, formularios de Finanzas en rejilla, D-105) y 6 (Catálogo en tarjetas con etiquetas y formulario en rejilla, Configuración con flags en filas compactas, D-106) desplegadas. Faltan: Verificación con candidatos; Finanzas, Indicadores, Incidencias, Sistema, Auditoría y Configuración capturados en en; app del prestador.",
-      "actualizado": "2026-12-13T07:38:10.652Z"
+      "nota": "Partes 1 a 6 del panel desplegadas (D-101 a D-106); parte 7 (D-107): app del prestador, cabecera, Ofertas y Agenda (fecha en palabras, estado en etiqueta), sin desplegar (sale con el APK). Faltan: app del prestador Ganancias (cifra grande), Disponibilidad, Documentos y Mi cuenta, sexo del paciente en en; panel Verificación con candidatos y capturas en en de Configuración, Finanzas, Indicadores, Incidencias, Sistema y Auditoría.",
+      "actualizado": "2026-12-13T07:48:05.079Z"
     }
   ]
 }
