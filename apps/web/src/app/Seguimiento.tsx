@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import type { Api } from './api';
 import { BitacoraSolicitud, bitacoraDisponible } from './BitacoraSolicitud';
 import { ChatTurno, chatDisponible } from './ChatTurno';
-import { type SolicitudAnterior, fechaHabana, repetibles } from './pedido';
+import { type SolicitudAnterior, fechaHabana, grupoEstado, grupoEstadoTurno, iniciales, repetibles } from './pedido';
 import { Calificar, Propina, ReportarIncidencia, puedeReportar } from './TrasElTurno';
 
 type T = (clave: ClaveTexto, vars?: Record<string, string | number>) => string;
@@ -113,16 +113,20 @@ export function Seguimiento({
 
   return (
     <section aria-labelledby="seguimiento-titulo" className="seguimiento">
-      <h2 id="seguimiento-titulo">
-        {t('seguimiento.titulo')} · {nombreServicio}
-      </h2>
-      {detalle && (
-        <p>
-          <span className={`pedir-estado pedir-estado--${detalle.estado}`}>
-            {t(`estados.${detalle.estado}` as ClaveTexto)}
-          </span>
-        </p>
-      )}
+      <div className="seguimiento-cabecera">
+        <h2 id="seguimiento-titulo">
+          {t('seguimiento.titulo')} · {nombreServicio}
+        </h2>
+        {detalle && (
+          <p>
+            <span
+              className={`e24-chip pedir-estado pedir-estado--${detalle.estado} estado--${grupoEstado(detalle.estado)}`}
+            >
+              {t(`estados.${detalle.estado}` as ClaveTexto)}
+            </span>
+          </p>
+        )}
+      </div>
       {fallo && <Aviso tipo="peligro">{fallo}</Aviso>}
       {!detalle && !fallo && <p aria-busy="true">…</p>}
       {detalle?.turnos.map((turno) => (
@@ -201,20 +205,31 @@ export function TarjetaTurno({
   };
 
   return (
-    <Tarjeta titulo={t('seguimiento.turno', { fecha: fechaHabana(turno.inicio, idioma) })} nivel={3}>
+    <Tarjeta
+      className="seguimiento-turno"
+      titulo={t('seguimiento.turno', { fecha: fechaHabana(turno.inicio, idioma) })}
+      nivel={3}
+    >
       <p>
-        <span className={`pedir-estado pedir-estado--${turno.estado}`}>
+        <span
+          className={`e24-chip pedir-estado pedir-estado--${turno.estado} estado--${grupoEstadoTurno(turno.estado)}`}
+        >
           {t(`estadosTurno.${turno.estado}` as ClaveTexto)}
         </span>
       </p>
       {p ? (
         <div className="seguimiento-ficha">
-          <p>
-            {t('seguimiento.quienAtiende')}: <strong>{p.nombre}</strong>
-            <br />
-            {t(p.tipo === 'enfermeria' ? 'seguimiento.enfermeria' : 'seguimiento.cuidado')}
-          </p>
-          <ul>
+          <div className="seguimiento-persona">
+            <span className="app-avatar" aria-hidden="true">
+              {iniciales(p.nombre)}
+            </span>
+            <p>
+              {t('seguimiento.quienAtiende')}: <strong>{p.nombre}</strong>
+              <br />
+              {t(p.tipo === 'enfermeria' ? 'seguimiento.enfermeria' : 'seguimiento.cuidado')}
+            </p>
+          </div>
+          <ul className="seguimiento-verificaciones">
             <li>
               {p.calificacionMedia === null
                 ? t('seguimiento.nuevo')
@@ -249,39 +264,41 @@ export function TarjetaTurno({
               </Boton>
             )
           )}
-          {emergencias ? (
-            <Aviso tipo="peligro">
-              <strong>{t('seguimiento.sosEnviado')}</strong>
-              <br />
-              {emergencias.protocolo[idioma === 'en' ? 'en' : 'es']}
-              <ul>
-                {emergencias.numeros.map((n) => (
-                  <li key={n.numero}>
-                    <a href={`tel:${n.numero}`}>
-                      {t('seguimiento.llamar', { numero: n.numero, servicio: t(`seguimiento.${n.servicio}`) })}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-              {!emergencias.verificados && <small>{t('seguimiento.numerosSinVerificar')}</small>}
-            </Aviso>
-          ) : preguntaSos ? (
-            <div role="alertdialog" aria-label={t('seguimiento.sos')}>
-              <p>
-                <strong>{t('seguimiento.sosConfirmar')}</strong>
-              </p>
-              <Boton variante="peligro" ancho grande cargando={ocupado === 'sos'} onClick={() => void sos()}>
-                {t('seguimiento.sosSi')}
+          <div className="seguimiento-sos">
+            {emergencias ? (
+              <Aviso tipo="peligro">
+                <strong>{t('seguimiento.sosEnviado')}</strong>
+                <br />
+                {emergencias.protocolo[idioma === 'en' ? 'en' : 'es']}
+                <ul>
+                  {emergencias.numeros.map((n) => (
+                    <li key={n.numero}>
+                      <a href={`tel:${n.numero}`}>
+                        {t('seguimiento.llamar', { numero: n.numero, servicio: t(`seguimiento.${n.servicio}`) })}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                {!emergencias.verificados && <small>{t('seguimiento.numerosSinVerificar')}</small>}
+              </Aviso>
+            ) : preguntaSos ? (
+              <div role="alertdialog" aria-label={t('seguimiento.sos')}>
+                <p>
+                  <strong>{t('seguimiento.sosConfirmar')}</strong>
+                </p>
+                <Boton variante="peligro" ancho grande cargando={ocupado === 'sos'} onClick={() => void sos()}>
+                  {t('seguimiento.sosSi')}
+                </Boton>
+                <Boton variante="texto" ancho onClick={() => setPreguntaSos(false)}>
+                  {t('cliente.cancelar')}
+                </Boton>
+              </div>
+            ) : (
+              <Boton variante="peligro" ancho onClick={() => setPreguntaSos(true)}>
+                {t('seguimiento.sos')}
               </Boton>
-              <Boton variante="texto" ancho onClick={() => setPreguntaSos(false)}>
-                {t('cliente.cancelar')}
-              </Boton>
-            </div>
-          ) : (
-            <Boton variante="peligro" ancho onClick={() => setPreguntaSos(true)}>
-              {t('seguimiento.sos')}
-            </Boton>
-          )}
+            )}
+          </div>
         </>
       )}
       {p && necesitaConfirmar(turno) && (

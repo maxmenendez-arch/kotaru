@@ -330,3 +330,28 @@ export function pagoDeRuta(ruta: string): string | null {
   const m = /^\/app\/pago\/([0-9a-f-]{36})\/?$/i.exec(ruta);
   return m ? m[1]!.toLowerCase() : null;
 }
+
+/** Dos iniciales para el avatar (sin foto: ahorro de datos). */
+export const iniciales = (nombre: string) =>
+  nombre
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((x) => x[0]?.toLocaleUpperCase() ?? '')
+    .join('');
+
+/** Grupo de color de la etiqueta de estado de una solicitud (el texto lo dice siempre; D-94). */
+export function grupoEstado(estado: string): 'activo' | 'hecho' | 'atencion' | 'cerrado' {
+  if (['buscando', 'ofertada', 'asignada', 'confirmada', 'en_curso'].includes(estado)) return 'activo';
+  if (['completada', 'calificada'].includes(estado)) return 'hecho';
+  if (['pendiente_pago', 'sin_cobertura', 'en_disputa', 'no_presentado'].includes(estado)) return 'atencion';
+  return 'cerrado';
+}
+
+/** Grupo de color de la etiqueta de estado de un turno (el texto lo dice siempre; D-94). */
+export function grupoEstadoTurno(estado: string): 'activo' | 'hecho' | 'atencion' | 'cerrado' {
+  if (['asignado', 'confirmado', 'en_curso'].includes(estado)) return 'activo';
+  if (estado === 'completado') return 'hecho';
+  if (['pendiente', 'no_presentado'].includes(estado)) return 'atencion';
+  return 'cerrado';
+}

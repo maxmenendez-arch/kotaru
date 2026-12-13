@@ -1,5 +1,5 @@
 // Capturas para revisar el diseño contra el stack local con semillas (docs/DISENO.md).
-// Uso: node scripts/capturas-diseno.mjs <carpeta> [web|panel|prestador|todo]
+// Uso: node scripts/capturas-diseno.mjs <carpeta> [web|pedir|seguimiento|panel|prestador|todo]
 // Necesita: API en :3000, web (Vite) en :5173, panel (Vite) en :5174 y, para la app del prestador,
 // su exportación web servida en :5175 con /api hacia :3000. Solo datos sintéticos; nada sale de la máquina.
 import { createHmac } from 'node:crypto';
@@ -81,6 +81,109 @@ if (que === 'web' || que === 'todo') {
     }
     await p.context().close();
   }
+}
+
+// Los cinco pasos de Pedir (F1-48): una sola entrada; cambia el ancho y el idioma en la misma página.
+if (que === 'pedir') {
+  const p = await (
+    await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'es-ES' })
+  ).newPage();
+  await p.goto(`${WEB}/app`);
+  await p.waitForSelector('input');
+  await p.fill('input[autocomplete="username"]', `cliente@${DEMO}`);
+  const codigo = await codigoDemo(p, 'cliente', p.locator('button[type="submit"]'));
+  await p.fill('input[autocomplete="one-time-code"]', codigo);
+  await p.click('button[type="submit"]');
+  await p.waitForTimeout(1500);
+  const manana = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+  for (const idioma of ['es', 'en']) {
+    if (idioma === 'en') {
+      await p.locator('.app-cabecera__idioma').click();
+      await p.waitForTimeout(600);
+    }
+    for (const [disp, vp] of [
+      ['movil', { width: 390, height: 844 }],
+      ['escritorio', { width: 1280, height: 860 }],
+    ]) {
+      await p.setViewportSize(vp);
+      const n = (paso) => `pedir-${idioma}-${disp}-${paso}`;
+      await p
+        .getByRole('button', { name: /^(Pedir un cuidado|Request care)$/ })
+        .first()
+        .click();
+      await p.waitForTimeout(900);
+      await foto(p, n('1-servicio'));
+      await p.locator('.e24-decision__opcion').first().click();
+      await p.waitForTimeout(600);
+      if (await p.locator('.e24-decision__opcion').count()) {
+        await foto(p, n('2-paciente'));
+        await p.locator('.e24-decision__opcion').first().click();
+        await p.waitForTimeout(600);
+      }
+      await p.fill('input[type="datetime-local"]', `${manana}T09:00`);
+      await p.waitForTimeout(1500);
+      await foto(p, n('3-cuando'));
+      await p.locator('form button[type="submit"]').click();
+      await p.waitForTimeout(600);
+      await p.locator('.pedir-alternativa input').nth(1).check();
+      await foto(p, n('4-donde-hospital'));
+      await p.locator('.pedir-alternativa input').first().check();
+      await p.fill('input[autocomplete="address-line1"]', 'Calle 23');
+      await p.locator('.pedir-lugar select').selectOption({ index: 1 });
+      await p.waitForTimeout(400);
+      await foto(p, n('4-donde'));
+      await p.locator('form button[type="submit"]').click();
+      await p.waitForTimeout(1500);
+      await foto(p, n('5-revisar'));
+      await p.goto(`${WEB}/app`);
+      await p.waitForTimeout(1500);
+    }
+  }
+  await p.context().close();
+}
+
+// Seguimiento de la primera solicitud con seguimiento (F1-48), con el código de llegada a la vista.
+if (que === 'seguimiento') {
+  const p = await (
+    await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'es-ES' })
+  ).newPage();
+  await p.goto(`${WEB}/app`);
+  await p.waitForSelector('input');
+  await p.fill('input[autocomplete="username"]', `cliente@${DEMO}`);
+  const codigo = await codigoDemo(p, 'cliente', p.locator('button[type="submit"]'));
+  await p.fill('input[autocomplete="one-time-code"]', codigo);
+  await p.click('button[type="submit"]');
+  await p.waitForTimeout(1500);
+  for (const idioma of ['es', 'en']) {
+    if (idioma === 'en') {
+      await p.locator('.app-cabecera__idioma').click();
+      await p.waitForTimeout(600);
+    }
+    for (const [disp, vp] of [
+      ['movil', { width: 390, height: 844 }],
+      ['escritorio', { width: 1280, height: 860 }],
+    ]) {
+      await p.setViewportSize(vp);
+      const botones = p.getByRole('button', { name: /seguimiento|tracking/i });
+      const total = await botones.count();
+      for (let i = 0; i < Math.min(total, 2); i++) {
+        await p
+          .getByRole('button', { name: /seguimiento|tracking/i })
+          .nth(i)
+          .click();
+        await p.waitForTimeout(1500);
+        const ver = p.getByRole('button', { name: /código de llegada|arrival code/i }).first();
+        if (await ver.count()) {
+          await ver.click();
+          await p.waitForTimeout(800);
+        }
+        await foto(p, `seguimiento-${idioma}-${disp}-${i + 1}`);
+        await p.goto(`${WEB}/app`);
+        await p.waitForTimeout(1500);
+      }
+    }
+  }
+  await p.context().close();
 }
 
 if (que === 'panel' || que === 'todo') {

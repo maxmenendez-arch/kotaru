@@ -13,6 +13,9 @@ import {
   pedidoRepetido,
   repetibles,
   textoLugar,
+  grupoEstado,
+  grupoEstadoTurno,
+  iniciales,
 } from './pedido';
 
 const listo = () => {
@@ -243,5 +246,24 @@ describe('volver a pedir a la misma persona (D-55)', () => {
     ];
     expect(repetibles(turnos, [LUIS, ANA])).toEqual([ANA]);
     expect(repetibles(turnos, [])).toEqual([]);
+  });
+});
+
+describe('presentación de estados y avatares (D-94, D-97)', () => {
+  it('agrupa los estados de la solicitud y del turno para el color de la etiqueta', () => {
+    expect(grupoEstado('confirmada')).toBe('activo');
+    expect(grupoEstado('calificada')).toBe('hecho');
+    expect(grupoEstado('pendiente_pago')).toBe('atencion');
+    expect(grupoEstado('cancelada_cliente')).toBe('cerrado');
+    expect(grupoEstadoTurno('confirmado')).toBe('activo');
+    expect(grupoEstadoTurno('en_curso')).toBe('activo');
+    expect(grupoEstadoTurno('completado')).toBe('hecho');
+    expect(grupoEstadoTurno('pendiente')).toBe('atencion');
+    expect(grupoEstadoTurno('no_presentado')).toBe('atencion');
+    expect(grupoEstadoTurno('cancelado')).toBe('cerrado');
+  });
+  it('saca dos iniciales del nombre', () => {
+    expect(iniciales('Marisol Castillo Leyva')).toBe('MC');
+    expect(iniciales('  mercedes ')).toBe('M');
   });
 });

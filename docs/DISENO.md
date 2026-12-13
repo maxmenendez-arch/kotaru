@@ -44,7 +44,7 @@ psql "UPDATE servicio_catalogo SET base_legal='Prueba local (sin validez)', acti
 # App del prestador (exportación web de Expo apuntando a la API local):
 (cd apps/mobile-prestador && EXPO_PUBLIC_API_URL=/api/v1 npx expo export --platform web --output-dir /tmp/e24-prestador-web)
 nohup node scripts/servir-estatico.mjs /tmp/e24-prestador-web 5175 > /tmp/e24-prestador.log 2>&1 &
-node scripts/capturas-diseno.mjs /tmp/capturas todo      # o web | panel | prestador
+node scripts/capturas-diseno.mjs /tmp/capturas todo      # o web | pedir | seguimiento | panel | prestador
 ```
 
 - Vite sirve `@e24/ui` y `@e24/textos` desde su `dist`: tras tocarlos, `pnpm --filter @e24/ui build` (y `@e24/textos`).

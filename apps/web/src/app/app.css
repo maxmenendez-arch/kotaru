@@ -28,10 +28,15 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--e24-espacio3);
+  flex-wrap: wrap;
   max-width: var(--e24-ancho-lectura);
   min-height: 4rem;
   margin: 0 auto;
-  padding-inline: 12px;
+  padding: 0.375rem 12px;
+}
+/* Con la letra al 200 % a 360 px, la marca y el idioma no caben en una fila: se reparten (F1-48) */
+.app-cabecera__marca {
+  min-width: 0;
 }
 .app-cabecera__marca {
   text-decoration: none;
@@ -295,23 +300,44 @@
   font-size: 1.3rem;
 }
 
-/* ——— Pedir y pagar (F1-30) ——— */
+/* ——— Pedir y pagar (F1-30; estilo de D-94 en F1-48) ——— */
 .pedir {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
 }
+.pedir h2 {
+  margin: var(--e24-espacio3) 0 var(--e24-espacio1);
+}
+/* Precio cerrado: la cifra manda */
 .pedir-precio {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  padding: var(--e24-espacio4) 16px;
+  padding: var(--e24-espacio4) 18px;
   border: 1px solid var(--e24-borde-suave);
-  border-left: 4px solid var(--e24-acento);
-  border-radius: var(--e24-radio);
+  border-radius: var(--e24-radio-grande);
   background: var(--e24-superficie);
-  box-shadow: var(--e24-sombra1);
-  font-size: 1.125rem;
+  color: var(--e24-texto-secundario);
+  box-shadow: var(--e24-sombra2);
+  font-size: var(--e24-letra-pequena);
+  position: relative;
+  overflow: hidden;
+}
+.pedir-precio::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: var(--e24-acento);
+}
+.pedir-precio strong {
+  color: var(--e24-texto);
+  font-family: var(--e24-familia-titulos);
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
 }
 .pedir-lugar,
 .pedir-pago {
@@ -324,56 +350,154 @@
   min-width: 0;
 }
 .pedir-lugar legend h2 {
-  margin: 0;
+  margin: 0 0 var(--e24-espacio2);
 }
 .pedir-pago legend {
-  font-weight: 700;
+  font-family: var(--e24-familia-titulos);
+  font-size: 1.3rem;
+  font-weight: 600;
   margin-bottom: 0.5rem;
 }
+/* Opciones como tarjetas (casa u hospital, forma de pago), con el círculo de marcado de D-94 */
 .pedir-alternativa {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--e24-espacio3);
 }
 .pedir-alternativa label,
 .pedir-pago label {
   display: flex;
-  gap: 0.75rem;
+  gap: 0.875rem;
   align-items: flex-start;
-  min-height: var(--e24-objetivo-tactil);
+  min-height: var(--e24-objetivo-tactil-grande);
+  padding: var(--e24-espacio4) 16px;
+  border: 1.5px solid var(--e24-borde-suave);
+  border-radius: var(--e24-radio-grande);
+  background: var(--e24-superficie);
+  color: var(--e24-texto);
+  box-shadow: var(--e24-sombra1);
   cursor: pointer;
+  transition:
+    border-color var(--e24-transicion),
+    box-shadow var(--e24-transicion);
+}
+.pedir-alternativa label:hover,
+.pedir-pago label:hover {
+  border-color: var(--e24-primario);
+  box-shadow: var(--e24-sombra2);
+}
+.pedir-alternativa label:has(input:checked),
+.pedir-pago label:has(input:checked) {
+  border-color: var(--e24-primario);
+  box-shadow:
+    0 0 0 1px var(--e24-primario),
+    var(--e24-sombra2);
+  background: var(--e24-primario-suave);
+  color: var(--e24-texto);
+}
+.pedir-alternativa label:has(input:focus-visible),
+.pedir-pago label:has(input:focus-visible) {
+  outline: 3px solid var(--e24-foco);
+  outline-offset: 2px;
+}
+.pedir-alternativa span,
+.pedir-pago span {
+  font-weight: 650;
+}
+.pedir-pago .pedir-opcion__detalle {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--e24-texto-secundario);
+  font-weight: 400;
+}
+.pedir-pago label:has(input:checked) .pedir-opcion__detalle {
+  color: var(--e24-texto);
 }
 .pedir-alternativa input,
 .pedir-pago input {
   width: 1.5rem;
   height: 1.5rem;
   flex: none;
-  margin-top: 0.15rem;
+  margin-top: 0.1rem;
+  accent-color: var(--e24-primario);
 }
+/* Resumen: filas claras y el total destacado */
 .pedir-resumen {
   display: grid;
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-  gap: 0.5rem 1rem;
+  gap: 0;
   margin: 0;
 }
+.pedir-resumen dt,
+.pedir-resumen dd {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--e24-borde-suave);
+}
 .pedir-resumen dt {
-  font-weight: 700;
+  padding-right: 1rem;
+  color: var(--e24-texto-secundario);
+  font-weight: 600;
 }
 .pedir-resumen dd {
   margin: 0;
+  color: var(--e24-texto);
+}
+.pedir-resumen .pedir-resumen__total {
+  border-bottom: 0;
+  padding-top: var(--e24-espacio3);
+  align-self: baseline;
+}
+.pedir-resumen dd.pedir-resumen__total strong {
+  font-family: var(--e24-familia-titulos);
+  font-size: 1.6rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 @media (max-width: 420px) {
   .pedir-resumen {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.125rem;
+  }
+  .pedir-resumen dt {
+    padding-bottom: 0;
+    border-bottom: 0;
+    font-size: var(--e24-letra-pequena);
   }
   .pedir-resumen dd {
-    margin-bottom: 0.5rem;
+    padding-top: 0.125rem;
   }
 }
+/* Política de cancelación: legible, en un bloque suave con viñetas propias */
+.pedir-politica {
+  padding: var(--e24-espacio4) 16px;
+  border-radius: var(--e24-radio-grande);
+  background: var(--e24-fondo-suave);
+  color: var(--e24-texto);
+}
+.pedir-politica h3 {
+  margin: 0 0 var(--e24-espacio2);
+  font-size: 1.15rem;
+}
 .pedir-politica ul {
+  display: grid;
+  gap: 0.5rem;
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pedir-politica li {
+  position: relative;
   padding-left: 1.25rem;
+  line-height: 1.5;
+}
+.pedir-politica li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.6em;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--e24-acento);
 }
 .pedir-estado {
   font-weight: 700;
@@ -559,4 +683,88 @@
 .app-motivos {
   margin: 0.5rem 0 0;
   padding-left: 1.25rem;
+}
+
+/* ——— Seguimiento (estilo de D-94, F1-48) ——— */
+.seguimiento-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--e24-espacio3);
+  margin-bottom: var(--e24-espacio2);
+}
+.seguimiento-cabecera h2 {
+  margin-bottom: var(--e24-espacio2);
+}
+.seguimiento-cabecera p {
+  margin: 0 0 var(--e24-espacio2);
+}
+.seguimiento-turno .e24-tarjeta__titulo {
+  font-variant-numeric: tabular-nums;
+}
+.seguimiento-persona {
+  display: flex;
+  align-items: center;
+  gap: var(--e24-espacio3);
+  margin: var(--e24-espacio3) 0;
+  padding: var(--e24-espacio3) 14px;
+  border-radius: var(--e24-radio);
+  background: var(--e24-fondo-suave);
+  color: var(--e24-texto);
+}
+.seguimiento-persona p {
+  margin: 0;
+}
+.seguimiento-ficha ul.seguimiento-verificaciones {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0 0 var(--e24-espacio3);
+  padding: 0;
+  list-style: none;
+}
+.seguimiento-verificaciones li {
+  position: relative;
+  padding-left: 1.9rem;
+  line-height: 1.5;
+}
+.seguimiento-verificaciones li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.2em;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background-color: var(--e24-primario);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  background-position: center;
+  background-size: 0.75rem;
+  background-repeat: no-repeat;
+}
+.app .seguimiento-codigo {
+  display: inline-block;
+  margin: 0.25rem 0;
+  padding: 0.4rem 0.9rem;
+  border: 1.5px dashed var(--e24-primario);
+  border-radius: var(--e24-radio);
+  background: var(--e24-superficie);
+  color: var(--e24-texto);
+  font-size: min(2.25rem, 12vw);
+  font-weight: 600;
+}
+/* El SOS va aparte, con aire y una línea encima, para no pulsarlo sin querer */
+.seguimiento-sos {
+  display: grid;
+  gap: var(--e24-espacio2);
+  margin-block: var(--e24-espacio5);
+  padding-block: var(--e24-espacio4);
+  border-block: 1px solid var(--e24-borde-suave);
+}
+.app-cabecera .e24-marca__nombre {
+  font-size: min(1.35rem, 7.5vw);
+}
+.app-cabecera .e24-marca__simbolo {
+  width: min(2.25rem, 10vw);
+  height: min(2.25rem, 10vw);
 }

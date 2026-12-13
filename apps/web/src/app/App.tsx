@@ -3,7 +3,9 @@ import { type ClaveTexto, idiomaPreferido, t as traducir, textoError } from '@e2
 import { Aviso, Boton, Campo, Marca, Selector, Tarjeta } from '@e24/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { almacen, Api, ErrorApi, type Sesion } from './api';
-import { type Pedido, pagoDeRuta, pasoParaRepetir, pedidoRepetido } from './pedido';
+import { iniciales, type Pedido, pagoDeRuta, pasoParaRepetir, pedidoRepetido } from './pedido';
+
+export { iniciales };
 import { MiCuenta } from './MiCuenta';
 import { MisSolicitudes, PagoVuelta, Pedir, type Resultado, type ServicioCatalogo, type SolicitudBreve } from './Pedir';
 import './app.css';
@@ -507,15 +509,6 @@ function TarjetaPaciente({
     </Tarjeta>
   );
 }
-
-/** Dos iniciales para el avatar (sin foto: ahorro de datos). */
-export const iniciales = (nombre: string) =>
-  nombre
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((x) => x[0]?.toLocaleUpperCase() ?? '')
-    .join('');
 
 const MOVILIDAD = ['autonomo', 'con_ayuda', 'silla_de_ruedas', 'encamado'] as const;
 

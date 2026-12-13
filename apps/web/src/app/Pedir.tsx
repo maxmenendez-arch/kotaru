@@ -18,6 +18,7 @@ import {
   cuerpoCotizacion,
   cuerpoSolicitud,
   fechaHabana,
+  grupoEstado,
   importe,
   instanteHabana,
   lineasPolitica,
@@ -386,8 +387,8 @@ export function Pedir({
               </dd>
             </>
           )}
-          <dt>{t('pedir.total')}</dt>
-          <dd>
+          <dt className="pedir-resumen__total">{t('pedir.total')}</dt>
+          <dd className="pedir-resumen__total">
             <strong>
               {cotizacion ? `${importe(cotizacion.precio.totalCentavos, idioma)} USD` : t('pedir.calculando')}
             </strong>
@@ -430,16 +431,14 @@ export function Pedir({
             />
             <span>
               {t('pago.efectivo')}
-              <br />
-              {efectivo.importes
-                .map((i) => t('pago.efectivoImporte', { importe: i.importe.toLocaleString(idioma), moneda: i.moneda }))
-                .join(' ')}
-              {efectivo.requiereLlamada && (
-                <>
-                  <br />
-                  {t('pago.efectivoLlamada')}
-                </>
-              )}
+              <span className="pedir-opcion__detalle">
+                {efectivo.importes
+                  .map((i) =>
+                    t('pago.efectivoImporte', { importe: i.importe.toLocaleString(idioma), moneda: i.moneda }),
+                  )
+                  .join(' ')}
+              </span>
+              {efectivo.requiereLlamada && <span className="pedir-opcion__detalle">{t('pago.efectivoLlamada')}</span>}
             </span>
           </label>
         ) : (
@@ -564,12 +563,7 @@ export const nombreLegible = (codigo: string) => {
 };
 
 /** Color de la etiqueta de estado (siempre con su texto): en marcha, hecho, atención o cerrado. */
-export function grupoEstado(estado: string): 'activo' | 'hecho' | 'atencion' | 'cerrado' {
-  if (['buscando', 'ofertada', 'asignada', 'confirmada', 'en_curso'].includes(estado)) return 'activo';
-  if (['completada', 'calificada'].includes(estado)) return 'hecho';
-  if (['pendiente_pago', 'sin_cobertura', 'en_disputa', 'no_presentado'].includes(estado)) return 'atencion';
-  return 'cerrado';
-}
+export { grupoEstado };
 
 export function MisSolicitudes({
   api,

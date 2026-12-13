@@ -946,10 +946,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "pendiente",
-      "intentos": 0,
+      "estado": "en_curso",
+      "intentos": 1,
       "nota": "Se puede repartir en varias pasadas (cerrar parcial con la lista de pantallas que faltan).",
-      "actualizado": null
+      "actualizado": "2026-12-13T02:11:52.870Z"
     },
     {
       "id": "F1-49",
