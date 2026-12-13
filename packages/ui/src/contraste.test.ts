@@ -36,7 +36,7 @@ describe('contraste WCAG AA', () => {
 describe('tokens', () => {
   it('genera una variable CSS por token y respeta la letra grande y los objetivos de 48 px', () => {
     const css = cssDeTokens();
-    expect(css).toContain('--e24-primario: #0B6E6E;');
+    expect(css).toContain('--e24-primario: #0B5D5A;');
     expect(css).toContain('--e24-objetivo-tactil: 48px;');
     expect(parseInt(medidas.letraBase, 10)).toBeGreaterThanOrEqual(18);
     expect(parseInt(medidas.objetivoTactil, 10)).toBeGreaterThanOrEqual(48);

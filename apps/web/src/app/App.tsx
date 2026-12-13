@@ -1,6 +1,6 @@
 import { type Idioma, marca } from '@e24/config';
 import { type ClaveTexto, idiomaPreferido, t as traducir, textoError } from '@e24/textos';
-import { Aviso, Boton, Campo, Selector, Tarjeta } from '@e24/ui';
+import { Aviso, Boton, Campo, Marca, Selector, Tarjeta } from '@e24/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { almacen, Api, ErrorApi, type Sesion } from './api';
 import { type Pedido, pagoDeRuta, pasoParaRepetir, pedidoRepetido } from './pedido';
@@ -61,50 +61,66 @@ export function App(props: { api?: Api }) {
   }, [prefs.idioma]);
 
   return (
-    <main className="pagina app" lang={prefs.idioma}>
-      <Aviso tipo="atencion">{t('comun.vistaPrevia')}</Aviso>
-      <h1>{marca.nombre}</h1>
-      {dentro && pagoId ? (
-        <PagoVuelta
-          api={api}
-          t={t}
-          pagoId={pagoId}
-          error={aError}
-          irInicio={() => {
-            window.history.replaceState(null, '', '/app');
-            setPagoId(null);
-          }}
-        />
-      ) : dentro ? (
-        <Inicio
-          api={api}
-          t={t}
-          idioma={prefs.idioma}
-          ahorro={prefs.ahorro}
-          salir={() => api.salir().then(() => setDentro(false))}
-          sesionCaducada={() => setDentro(false)}
-          deBaja={() => {
-            setDespedida(true);
-            setDentro(false);
-          }}
-        />
-      ) : (
-        <>
-          {despedida && <Aviso tipo="exito">{t('cuenta.hecha')}</Aviso>}
-          <Entrar
+    <div className="app-marco" lang={prefs.idioma}>
+      <p className="app-previa">{t('comun.vistaPrevia')}</p>
+      <header className="app-cabecera">
+        <div className="app-cabecera__fila">
+          <a href="/app" className="app-cabecera__marca" aria-label={marca.nombre}>
+            <Marca />
+          </a>
+          <button
+            type="button"
+            className="app-cabecera__idioma"
+            onClick={() => cambiar({ idioma: prefs.idioma === 'en' ? 'es-CU' : 'en' })}
+            lang={prefs.idioma === 'en' ? 'es' : 'en'}
+          >
+            {prefs.idioma === 'en' ? 'Español' : 'English'}
+          </button>
+        </div>
+      </header>
+      <main className="pagina app">
+        {dentro && pagoId ? (
+          <PagoVuelta
+            api={api}
+            t={t}
+            pagoId={pagoId}
+            error={aError}
+            irInicio={() => {
+              window.history.replaceState(null, '', '/app');
+              setPagoId(null);
+            }}
+          />
+        ) : dentro ? (
+          <Inicio
             api={api}
             t={t}
             idioma={prefs.idioma}
-            entrar={() => {
-              setDespedida(false);
-              setDentro(true);
+            ahorro={prefs.ahorro}
+            salir={() => api.salir().then(() => setDentro(false))}
+            sesionCaducada={() => setDentro(false)}
+            deBaja={() => {
+              setDespedida(true);
+              setDentro(false);
             }}
           />
-        </>
-      )}
-      <PanelPreferencias prefs={prefs} cambiar={cambiar} t={t} />
-      <footer>{t('sitio.pie')}</footer>
-    </main>
+        ) : (
+          <>
+            {despedida && <Aviso tipo="exito">{t('cuenta.hecha')}</Aviso>}
+            <Entrar
+              api={api}
+              t={t}
+              idioma={prefs.idioma}
+              entrar={() => {
+                setDespedida(false);
+                setDentro(true);
+              }}
+            />
+          </>
+        )}
+        <PanelPreferencias prefs={prefs} cambiar={cambiar} t={t} />
+        <footer className="app-pie">{t('sitio.pie')}</footer>
+      </main>
+    </div>
   );
 }
 
@@ -180,7 +196,9 @@ export function Entrar({ api, t, idioma, entrar }: { api: Api; t: T; idioma: Idi
 
   if (!enviado)
     return (
-      <form onSubmit={pedirCodigo} noValidate>
+      <form onSubmit={pedirCodigo} noValidate className="app-entrar">
+        <h1 className="app-titulo">{t('cliente.entrarTitulo')}</h1>
+        <p className="app-subtitulo">{t('cliente.entrarAyuda')}</p>
         <Aviso tipo="info">{t('cliente.demoAviso', { dominio: DOMINIO_DEMO })}</Aviso>
         <Campo
           etiqueta={t('acceso.tuTelefonoOEmail')}
@@ -199,8 +217,9 @@ export function Entrar({ api, t, idioma, entrar }: { api: Api; t: T; idioma: Idi
     );
 
   return (
-    <form onSubmit={verificar} noValidate>
-      <p>{t('acceso.codigoEnviado')}</p>
+    <form onSubmit={verificar} noValidate className="app-entrar">
+      <h1 className="app-titulo">{t('acceso.escribeCodigo')}</h1>
+      <p className="app-subtitulo">{t('acceso.codigoEnviado')}</p>
       {enviado.codigoDemo && <Aviso tipo="info">{t('cliente.codigoDemo', { codigo: enviado.codigoDemo })}</Aviso>}
       <Campo
         etiqueta={t('acceso.escribeCodigo')}
@@ -339,7 +358,14 @@ function Inicio({
 
   return (
     <>
-      <p className="entrada">{t('cliente.bienvenida')}</p>
+      <section className="app-saludo">
+        <h1 className="app-saludo__titulo">{t('cliente.bienvenida')}</h1>
+        {pacientes && pacientes.length > 0 && (
+          <Boton ancho grande className="app-saludo__accion" onClick={() => setPidiendo('')}>
+            {t('pedir.boton')}
+          </Boton>
+        )}
+      </section>
       {aviso && <Aviso tipo="exito">{aviso}</Aviso>}
       {error && (
         <Aviso tipo="peligro">
@@ -361,7 +387,7 @@ function Inicio({
           </ul>
         </Tarjeta>
       )}
-      <h2>{t('cliente.tusPacientes')}</h2>
+      <h2 className="app-seccion">{t('cliente.tusPacientes')}</h2>
       {pacientes === null && !error && <p role="status">{t('comun.cargando')}</p>}
       {pacientes?.length === 0 && !anadiendo && <p>{t('cliente.sinPacientes')}</p>}
       {pacientes?.map((p) => (
@@ -381,16 +407,11 @@ function Inicio({
           }}
         />
       ) : (
-        <Boton ancho grande onClick={() => setAnadiendo(true)}>
-          {t('cliente.anadirPaciente')}
+        <Boton variante="secundario" ancho grande onClick={() => setAnadiendo(true)}>
+          + {t('cliente.anadirPaciente')}
         </Boton>
       )}
-      {pacientes && pacientes.length > 0 && (
-        <Boton ancho grande onClick={() => setPidiendo('')}>
-          {t('pedir.boton')}
-        </Boton>
-      )}
-      <h2>{t('pedir.tusSolicitudes')}</h2>
+      <h2 className="app-seccion">{t('pedir.tusSolicitudes')}</h2>
       <MisSolicitudes
         api={api}
         t={t}
@@ -409,7 +430,7 @@ function Inicio({
         }
       />
       <MiCuenta api={api} t={t} idioma={idioma} error={aError} deBaja={deBaja} />
-      <Boton variante="secundario" ancho onClick={salir}>
+      <Boton variante="texto" ancho onClick={salir}>
         {t('cliente.salir')}
       </Boton>
     </>
@@ -448,17 +469,25 @@ function TarjetaPaciente({
   };
 
   return (
-    <Tarjeta titulo={p.nombre}>
-      {p.anioNacimiento && (
-        <p>
-          {t('cliente.anioNacimiento')}: {p.anioNacimiento}
-        </p>
-      )}
+    <Tarjeta className="app-paciente">
+      <div className="app-paciente__cabecera">
+        <span className="app-avatar" aria-hidden="true">
+          {iniciales(p.nombre)}
+        </span>
+        <div>
+          <h3 className="app-paciente__nombre">{p.nombre}</h3>
+          {p.anioNacimiento && (
+            <p className="app-paciente__dato">
+              {t('cliente.anioNacimiento')}: {p.anioNacimiento}
+            </p>
+          )}
+        </div>
+      </div>
       <Boton ancho grande onClick={pedir}>
         {t('pedir.botonPara', { nombre: p.nombre })}
       </Boton>
       <form onSubmit={invitar} noValidate className="app-familia">
-        <h3>{t('cliente.familia')}</h3>
+        <h4>{t('cliente.familia')}</h4>
         <p className="app-ayuda">{t('cliente.familiaAyuda')}</p>
         <Campo
           etiqueta={t('cliente.destinoFamiliar')}
@@ -478,6 +507,15 @@ function TarjetaPaciente({
     </Tarjeta>
   );
 }
+
+/** Dos iniciales para el avatar (sin foto: ahorro de datos). */
+export const iniciales = (nombre: string) =>
+  nombre
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((x) => x[0]?.toLocaleUpperCase() ?? '')
+    .join('');
 
 const MOVILIDAD = ['autonomo', 'con_ayuda', 'silla_de_ruedas', 'encamado'] as const;
 

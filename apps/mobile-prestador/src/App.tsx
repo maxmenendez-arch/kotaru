@@ -221,14 +221,25 @@ export default function App() {
 
   return (
     <ScrollView style={e.raiz} contentContainerStyle={e.pagina}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <View style={e.cabecera}>
-        <Text style={e.titulo} accessibilityRole="header">
-          {t('prestador.titulo')}
-        </Text>
-        <Boton variante="secundario" onPress={() => setIdioma(idioma === 'en' ? 'es-CU' : 'en')}>
-          {t('prestador.idioma')}
-        </Boton>
+        <View style={e.marca}>
+          <View style={e.marcaSimbolo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={e.marcaBarraV} />
+            <View style={e.marcaBarraH} />
+            <View style={e.marcaPunto} />
+          </View>
+          <Text style={e.titulo} accessibilityRole="header">
+            {t('prestador.titulo')}
+          </Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setIdioma(idioma === 'en' ? 'es-CU' : 'en')}
+          style={({ pressed }) => [e.idioma, pressed && e.pulsado]}
+        >
+          <Text style={e.idiomaTexto}>{t('prestador.idioma')}</Text>
+        </Pressable>
       </View>
       {estado === 'fuera' && despedida && (
         <Text style={[e.aviso, e.pie]} accessibilityLiveRegion="polite">
@@ -255,13 +266,24 @@ export default function App() {
             t={t}
             alEnviar={() => void sincronizar(true)}
           />
-          <View style={[e.pestanas, estrecho && e.pestanasEnColumna]} accessibilityRole="tablist">
+          <ScrollView
+            horizontal={!estrecho}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[e.pestanas, estrecho && e.pestanasEnColumna]}
+            accessibilityRole="tablist"
+          >
             {(['ofertas', 'agenda', 'disponibilidad', 'documentos', 'ganancias', 'cuenta'] as const).map((p) => (
-              <Boton key={p} variante={pestana === p ? 'primario' : 'secundario'} onPress={() => setPestana(p)}>
-                {t(`prestador.${p}`)}
-              </Boton>
+              <Pressable
+                key={p}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: pestana === p }}
+                onPress={() => setPestana(p)}
+                style={({ pressed }) => [e.pestana, pestana === p && e.pestanaActiva, pressed && e.pulsado]}
+              >
+                <Text style={[e.pestanaTexto, pestana === p && e.pestanaTextoActiva]}>{t(`prestador.${p}`)}</Text>
+              </Pressable>
             ))}
-          </View>
+          </ScrollView>
           {pestana === 'ofertas' && <Ofertas api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />}
           {pestana === 'agenda' && (
             <Agenda api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} ops={ops} registrar={registrar} />
@@ -1901,10 +1923,17 @@ function Boton({
   );
 }
 
-const { color, letra, espacio, tactil } = tema;
+const { color, letra, espacio, tactil, radio } = tema;
+const sombra = {
+  shadowColor: '#14242A',
+  shadowOpacity: 0.08,
+  shadowRadius: 14,
+  shadowOffset: { width: 0, height: 6 },
+  elevation: 2,
+} as const;
 const e = StyleSheet.create({
   raiz: { flex: 1, backgroundColor: color.fondo },
-  pagina: { paddingTop: espacio(5), paddingBottom: espacio(4) },
+  pagina: { paddingBottom: espacio(4) },
   pie: { paddingHorizontal: espacio(2) },
   cabecera: {
     flexDirection: 'row',
@@ -1912,40 +1941,94 @@ const e = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: espacio(2),
-    gap: espacio(1),
+    paddingTop: espacio(6),
+    paddingBottom: espacio(3),
+    gap: espacio(1.5),
+    backgroundColor: color.tinta,
+    borderBottomLeftRadius: radio.grande + 4,
+    borderBottomRightRadius: radio.grande + 4,
   },
-  titulo: { fontSize: letra.titulo, fontWeight: '700', color: color.texto, flexShrink: 1 },
-  subtitulo: { fontSize: letra.titulo, fontWeight: '700', color: color.texto, marginTop: espacio(2) },
-  pestanas: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio(1), padding: espacio(2), flexShrink: 0 },
+  marca: { flexDirection: 'row', alignItems: 'center', gap: espacio(1.5), flexShrink: 1 },
+  marcaSimbolo: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: color.sobreTinta,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  marcaBarraV: { position: 'absolute', width: 9, height: 22, borderRadius: 2, backgroundColor: color.tinta },
+  marcaBarraH: { position: 'absolute', width: 22, height: 9, borderRadius: 2, backgroundColor: color.tinta },
+  marcaPunto: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: color.acento,
+  },
+  titulo: { fontSize: letra.base + 2, fontWeight: '700', color: color.sobreTinta, flexShrink: 1, letterSpacing: -0.2 },
+  idioma: {
+    minHeight: tactil,
+    paddingHorizontal: espacio(2),
+    borderRadius: radio.pildora,
+    borderWidth: 1,
+    borderColor: color.sobreTintaSuave,
+    justifyContent: 'center',
+  },
+  idiomaTexto: { fontSize: letra.base - 2, fontWeight: '700', color: color.sobreTinta },
+  subtitulo: {
+    fontSize: letra.titulo,
+    fontWeight: '700',
+    color: color.texto,
+    marginTop: espacio(2),
+    letterSpacing: -0.3,
+  },
+  pestanas: { flexDirection: 'row', gap: espacio(1), paddingHorizontal: espacio(2), paddingVertical: espacio(2) },
   pestanasEnColumna: { flexDirection: 'column' },
+  pestana: {
+    minHeight: tactil,
+    paddingHorizontal: espacio(2),
+    borderRadius: radio.pildora,
+    borderWidth: 1,
+    borderColor: color.bordeSuave,
+    backgroundColor: color.tarjeta,
+    justifyContent: 'center',
+  },
+  pestanaActiva: { backgroundColor: color.primario, borderColor: color.primario },
+  pestanaTexto: { fontSize: letra.base - 1, fontWeight: '700', color: color.texto },
+  pestanaTextoActiva: { color: color.sobrePrimario },
   contenido: { padding: espacio(2), gap: espacio(2), flexShrink: 0 },
   tarjeta: {
     backgroundColor: color.tarjeta,
-    borderColor: color.borde,
+    borderColor: color.bordeSuave,
     borderWidth: 1,
-    borderRadius: 12,
-    padding: espacio(2),
-    gap: espacio(1),
+    borderRadius: radio.grande,
+    padding: espacio(2.5),
+    gap: espacio(1.25),
     marginTop: espacio(1),
+    ...sombra,
   },
   fila: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio(1), alignItems: 'center' },
   crece: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
-  texto: { fontSize: letra.base, color: color.texto },
-  suave: { fontSize: letra.base, color: color.suave },
-  etiqueta: { fontSize: letra.base, fontWeight: '600', color: color.texto },
-  cuenta: { fontSize: letra.grande, fontWeight: '700', color: color.texto },
+  texto: { fontSize: letra.base, color: color.texto, lineHeight: letra.base * 1.45 },
+  suave: { fontSize: letra.base, color: color.suave, lineHeight: letra.base * 1.45 },
+  etiqueta: { fontSize: letra.base, fontWeight: '700', color: color.texto },
+  cuenta: { fontSize: letra.grande, fontWeight: '800', color: color.texto, letterSpacing: -0.5 },
   apurada: { color: color.peligro },
   urgente: { fontSize: letra.base, fontWeight: '700', color: color.peligro },
   aviso: { fontSize: letra.base, color: color.aviso },
   error: { fontSize: letra.base, color: color.peligro, fontWeight: '600' },
   campo: {
-    minHeight: tactil,
-    borderWidth: 2,
+    minHeight: tactil + 4,
+    borderWidth: 1.5,
     borderColor: color.borde,
-    borderRadius: 8,
-    paddingHorizontal: espacio(1.5),
+    borderRadius: radio.medio,
+    paddingHorizontal: espacio(2),
     fontSize: letra.base,
     color: color.texto,
+    backgroundColor: color.tarjeta,
   },
   campoLargo: { minHeight: tactil * 2, paddingVertical: espacio(1), textAlignVertical: 'top' },
   casilla: { minHeight: tactil, justifyContent: 'center' },
@@ -1953,14 +2036,21 @@ const e = StyleSheet.create({
     minHeight: tactil,
     minWidth: tactil,
     maxWidth: '100%',
-    borderRadius: 8,
-    paddingHorizontal: espacio(2),
+    borderRadius: radio.pildora,
+    paddingHorizontal: espacio(2.5),
     justifyContent: 'center',
     alignItems: 'center',
     marginVertical: espacio(0.5),
   },
-  botonPrimario: { backgroundColor: color.primario },
-  botonSecundario: { backgroundColor: color.fondo, borderWidth: 2, borderColor: color.primario },
+  botonPrimario: {
+    backgroundColor: color.primario,
+    shadowColor: color.primarioOscuro,
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  botonSecundario: { backgroundColor: color.tarjeta, borderWidth: 1.5, borderColor: color.primario },
   botonPeligro: { backgroundColor: color.peligro },
   textoPrimario: {
     fontSize: letra.base,

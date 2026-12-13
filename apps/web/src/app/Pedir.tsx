@@ -557,6 +557,20 @@ export interface SolicitudBreve {
   inicio: string | null;
 }
 
+/** Si el servicio ya no está en el catálogo público, su código en palabras («acompanamiento_cuidado» → «Acompanamiento cuidado»). */
+export const nombreLegible = (codigo: string) => {
+  const texto = codigo.replace(/_/g, ' ').trim();
+  return texto.charAt(0).toLocaleUpperCase() + texto.slice(1);
+};
+
+/** Color de la etiqueta de estado (siempre con su texto): en marcha, hecho, atención o cerrado. */
+export function grupoEstado(estado: string): 'activo' | 'hecho' | 'atencion' | 'cerrado' {
+  if (['buscando', 'ofertada', 'asignada', 'confirmada', 'en_curso'].includes(estado)) return 'activo';
+  if (['completada', 'calificada'].includes(estado)) return 'hecho';
+  if (['pendiente_pago', 'sin_cobertura', 'en_disputa', 'no_presentado'].includes(estado)) return 'atencion';
+  return 'cerrado';
+}
+
 export function MisSolicitudes({
   api,
   t,
@@ -591,7 +605,7 @@ export function MisSolicitudes({
     }
   };
   const [siguiendo, setSiguiendo] = useState<string | null>(null);
-  const nombreServicio = (codigo: string) => catalogo.find((c) => c.codigo === codigo)?.nombre ?? codigo;
+  const nombreServicio = (codigo: string) => catalogo.find((c) => c.codigo === codigo)?.nombre ?? nombreLegible(codigo);
   if (solicitudes.length === 0) return <p>{t('pedir.sinSolicitudes')}</p>;
   const seguida = solicitudes.find((s) => s.id === siguiendo);
   if (seguida)
@@ -612,16 +626,18 @@ export function MisSolicitudes({
       {fallo && <Aviso tipo="peligro">{fallo}</Aviso>}
       <ul className="app-lista pedir-solicitudes">
         {solicitudes.map((s) => (
-          <li key={s.id}>
-            <span>
-              <strong>{nombreServicio(s.servicio)}</strong>
-              <br />
+          <li key={s.id} className="solicitud">
+            <div className="solicitud__cabecera">
+              <strong className="solicitud__servicio">{nombreServicio(s.servicio)}</strong>
+              <span className={`e24-chip pedir-estado pedir-estado--${s.estado} estado--${grupoEstado(s.estado)}`}>
+                {t(`estados.${s.estado}` as ClaveTexto)}
+              </span>
+            </div>
+            <p className="solicitud__detalle">
               {s.paciente}
               {s.inicio && ` · ${fechaHabana(s.inicio, idioma)}`}
-              <br />
-              {importe(s.precioCentavos, idioma)} USD ·{' '}
-              <span className={`pedir-estado pedir-estado--${s.estado}`}>{t(`estados.${s.estado}` as ClaveTexto)}</span>
-            </span>
+            </p>
+            <p className="solicitud__precio">{importe(s.precioCentavos, idioma)} USD</p>
             {s.estado === 'pendiente_pago' && s.formaPago === 'tarjeta' && (
               <Boton cargando={ocupado === s.id} onClick={() => void pagar(s.id)}>
                 {t('pedir.pagar')}

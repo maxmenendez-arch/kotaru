@@ -10,15 +10,17 @@ export const marca = {
   dominio: 'enfermera24.com',
   empresa: 'LEHA, S.U.R.L.',
   colores: {
-    primario: '#0B6E6E',
-    primarioOscuro: '#084F4F',
-    acento: '#F2A541',
-    fondo: '#FFFFFF',
-    texto: '#1A1A1A',
+    primario: '#0B5D5A',
+    primarioOscuro: '#073E3C',
+    acento: '#B07A22',
+    fondo: '#FAF8F4',
+    texto: '#14242A',
     peligro: '#B3261E',
   },
   tipografia: {
-    familia: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    /** Figtree (texto) y Fraunces (títulos), autoalojadas en @e24/ui (licencia SIL OFL); el sistema si no cargan. */
+    familia: '"Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    familiaTitulos: '"Fraunces", Georgia, "Times New Roman", serif',
     tamanoBase: '18px',
   },
 } as const;

@@ -15,7 +15,35 @@ export const en: Textos = {
     entrada:
       'Basic nursing care and personal care in Cuba, with verified caregivers, fair assignment and a care log for the whole family.',
     entrarApp: 'Open the web app',
-    pie: '{marca} is a platform by {empresa}. It does not give medical advice or replace emergency services.',
+    pie: '{marca} is a platform by {empresa}: it does not give medical advice or replace emergency services.',
+    titular: 'Care for your family in Cuba, in trusted hands.',
+    etiqueta: 'Basic nursing and personal care',
+    entrar: 'Sign in',
+    comoFunciona: 'How it works',
+    pilares: {
+      verificados: 'Verified caregivers',
+      verificadosTexto: 'We check degrees, certifications and background before approving anyone.',
+      justa: 'Fair assignment',
+      justaTexto:
+        'Each request is offered in turn with a time limit; whoever already cared for your relative goes first.',
+      bitacora: 'A care log for the family',
+      bitacoraTexto:
+        'What happens on every shift is written down and visible to the relatives you invite, wherever they are.',
+    },
+    pasos: {
+      uno: 'Tell us what your relative needs, where and when.',
+      dos: 'We assign a verified caregiver and let you know.',
+      tres: 'Follow the shift: arrival, care log and chat, without sharing phone numbers.',
+    },
+    muestra: {
+      titulo: 'Night shift',
+      horario: '8:00 pm – 8:00 am',
+      llegada: 'Arrived at 7:54 pm',
+      entrada1: 'Had a good dinner and took the prescribed medication.',
+      entrada2: 'Slept peacefully; repositioned at 3:00 am.',
+      estado: 'In progress',
+      familia: 'The family is in the loop',
+    },
   },
   app: {
     titulo: 'Client web app',
@@ -24,6 +52,8 @@ export const en: Textos = {
     aceptarPlan: 'Accept every shift in the plan',
   },
   cliente: {
+    entrarTitulo: 'Sign in to organize care for your loved ones',
+    entrarAyuda: 'We send you a one-time code by text or email. No passwords.',
     idioma: 'Language',
     ahorroDatos: 'Data saver',
     ahorroDatosAyuda: 'Loads only what is needed and does not refresh lists by itself. Useful on mobile data.',

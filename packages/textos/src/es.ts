@@ -18,7 +18,33 @@ export const es = {
     entrada:
       'Cuidados básicos de enfermería y cuidado de personas en Cuba, con prestadores verificados, asignación justa y una bitácora del cuidado para toda la familia.',
     entrarApp: 'Entrar a la web app',
-    pie: '{marca} es una plataforma de {empresa}. No da consejo médico ni sustituye a los servicios de emergencia.',
+    pie: '{marca} es una plataforma de {empresa}: no da consejo médico ni sustituye a los servicios de emergencia.',
+    titular: 'El cuidado de tu familia en Cuba, en manos de confianza.',
+    etiqueta: 'Enfermería básica y cuidado de personas',
+    entrar: 'Entrar',
+    comoFunciona: 'Cómo funciona',
+    pilares: {
+      verificados: 'Prestadores verificados',
+      verificadosTexto: 'Revisamos títulos, certificaciones y antecedentes antes de aprobar a cada persona.',
+      justa: 'Asignación justa',
+      justaTexto: 'Cada solicitud se ofrece por orden y con tiempo límite; quien ya cuidó a tu familiar va primero.',
+      bitacora: 'Bitácora para la familia',
+      bitacoraTexto: 'Lo que pasa en cada turno queda anotado y lo ve la familia que tú invites, estés donde estés.',
+    },
+    pasos: {
+      uno: 'Dinos qué necesita tu familiar, dónde y cuándo.',
+      dos: 'Te asignamos a una persona verificada y te avisamos.',
+      tres: 'Sigue el turno: llegada, bitácora y chat, sin compartir teléfonos.',
+    },
+    muestra: {
+      titulo: 'Turno de noche',
+      horario: '20:00 – 08:00',
+      llegada: 'Llegó a las 19:54',
+      entrada1: 'Cenó bien y tomó la medicación indicada.',
+      entrada2: 'Durmió tranquila; se movilizó a las 3:00.',
+      estado: 'En curso',
+      familia: 'La familia está al tanto',
+    },
   },
   app: {
     titulo: 'Web app de cliente',
@@ -27,6 +53,8 @@ export const es = {
     aceptarPlan: 'Aceptar todos los turnos del plan',
   },
   cliente: {
+    entrarTitulo: 'Entra para organizar el cuidado de los tuyos',
+    entrarAyuda: 'Te enviamos un código de un solo uso por SMS o email. Sin contraseñas.',
     idioma: 'Idioma',
     ahorroDatos: 'Ahorro de datos',
     ahorroDatosAyuda: 'Carga solo lo necesario y no actualiza las listas sola. Útil con datos móviles.',
