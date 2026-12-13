@@ -964,10 +964,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "pendiente",
-      "intentos": 0,
+      "estado": "en_curso",
+      "intentos": 1,
       "nota": "Se puede repartir en varias pasadas.",
-      "actualizado": null
+      "actualizado": "2026-12-13T04:38:12.476Z"
     }
   ]
 }
