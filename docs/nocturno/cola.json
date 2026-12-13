@@ -964,10 +964,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "en_curso",
+      "estado": "parcial",
       "intentos": 8,
-      "nota": "Partes 1 a 6 del panel desplegadas (D-101 a D-106); parte 7 (D-107): app del prestador, cabecera, Ofertas y Agenda (fecha en palabras, estado en etiqueta), sin desplegar (sale con el APK). Faltan: app del prestador Ganancias (cifra grande), Disponibilidad, Documentos y Mi cuenta, sexo del paciente en en; panel Verificación con candidatos y capturas en en de Configuración, Finanzas, Indicadores, Incidencias, Sistema y Auditoría.",
-      "actualizado": "2026-12-13T08:11:54.324Z"
+      "nota": "Partes 1 a 6 del panel desplegadas (D-101 a D-106); partes 7 y 8 (D-107, D-108) de la app del prestador sin desplegar (salen con el APK): cabecera, Ofertas (sexo del paciente traducido), Agenda, Ganancias (cifra grande, filas, mes entre flechas) y Documentos (situación en etiqueta). Faltan: app del prestador Disponibilidad y Mi cuenta; panel Verificación con candidatos y capturas en en de Configuración, Finanzas, Indicadores, Incidencias, Sistema y Auditoría.",
+      "actualizado": "2026-12-13T08:22:20.253Z"
     }
   ]
 }
