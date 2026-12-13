@@ -641,3 +641,92 @@ dd {
 .filas-compactas .e24-boton {
   overflow-wrap: break-word;
 }
+
+/* Diseño premium 3 (F1-49, D-102), parte 2: Indicadores e Incidencias.
+   Las tarjetas de indicadores son blancas con sombra suave; el estado frente a la meta va en una etiqueta
+   (`.e24-chip`, con su texto y su signo) y una barra fina a la izquierda, no en el fondo de la tarjeta. */
+.indicador,
+.indicador--cumple,
+.indicador--no_cumple {
+  border: 1px solid var(--e24-borde-suave);
+  border-radius: var(--e24-radio-grande);
+  background: var(--e24-superficie);
+  box-shadow: var(--e24-sombra1);
+}
+.indicador--cumple {
+  box-shadow:
+    inset 4px 0 0 var(--e24-exito-borde),
+    var(--e24-sombra1);
+}
+.indicador--no_cumple {
+  box-shadow:
+    inset 4px 0 0 var(--e24-peligro-borde),
+    var(--e24-sombra1);
+}
+.indicador__nombre {
+  color: var(--e24-texto-secundario);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.indicador__estado .e24-chip {
+  white-space: normal;
+}
+.indicador__estado .e24-chip::before {
+  display: none;
+}
+.estado-indicador--cumple {
+  color: var(--e24-exito-borde);
+  background: var(--e24-exito-fondo);
+}
+.estado-indicador--no_cumple {
+  color: var(--e24-peligro-borde);
+  background: var(--e24-peligro-fondo);
+}
+.estado-indicador--sin_datos {
+  color: var(--e24-texto-secundario);
+  background: var(--e24-fondo-suave);
+}
+/* Señales de fuga: una tarjeta por señal, con su texto y sus acciones debajo. */
+.senales {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--e24-espacio3);
+  list-style: none;
+  margin: 0 0 var(--e24-espacio4);
+  padding: 0;
+}
+.senal {
+  padding: var(--e24-espacio3) var(--e24-espacio4);
+  border: 1px solid var(--e24-borde-suave);
+  border-radius: var(--e24-radio);
+  background: var(--e24-superficie);
+  box-shadow:
+    inset 4px 0 0 var(--e24-atencion-borde),
+    var(--e24-sombra1);
+  overflow-wrap: anywhere;
+}
+.senal .acciones-senal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e24-espacio2);
+  margin-top: var(--e24-espacio2);
+}
+.senal .acciones-senal .e24-boton {
+  overflow-wrap: break-word;
+}
+/* Incidencias en filas compactas (como Finanzas): una crítica o vencida lleva la barra en rojo. */
+.filas-compactas > .incidencia.incidencia--critica,
+.filas-compactas > .incidencia.incidencia--vencida {
+  box-shadow: inset 4px 0 0 var(--e24-peligro-borde);
+}
+.indicador__nombre {
+  font-family: var(--e24-familia-titulos);
+}
+.indicador__estado .e24-chip {
+  padding: 0.2rem 0.75rem;
+  line-height: 1.35;
+}
+.filas-compactas .incidencia__plazo {
+  margin: var(--e24-espacio1) 0 0;
+}

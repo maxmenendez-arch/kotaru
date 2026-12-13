@@ -83,9 +83,9 @@ export function VistaRetencion({
               <h5>
                 {t(idioma, `panel.senal.${tipo}`)} ({lista.length})
               </h5>
-              <ul>
+              <ul className="senales">
                 {lista.map((s) => (
-                  <li key={`${s.tipo}-${s.clienteId ?? ''}-${s.prestadorId}`} className="detalle">
+                  <li key={`${s.tipo}-${s.clienteId ?? ''}-${s.prestadorId}`} className="senal">
                     {s.tipo === 'caida_disponibilidad'
                       ? t(idioma, 'panel.senalDetalleCaida', {
                           prestador: idCorto(s.prestadorId) ?? '',

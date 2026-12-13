@@ -166,4 +166,5 @@ export const paresDeContraste: ReadonlyArray<{ uso: string; frente: Color; fondo
   { uso: 'texto del bloque de familia', frente: 'texto', fondo: 'fondoSuave', minimo: AA_TEXTO },
   { uso: 'icono de familia sobre superficie', frente: 'primario', fondo: 'superficie', minimo: AA_NO_TEXTO },
   { uso: 'icono de descarga', frente: 'primarioOscuro', fondo: 'primarioSuave', minimo: AA_NO_TEXTO },
+  { uso: 'barra de indicador que cumple la meta', frente: 'exitoBorde', fondo: 'superficie', minimo: AA_NO_TEXTO },
 ];

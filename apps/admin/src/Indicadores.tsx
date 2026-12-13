@@ -29,8 +29,10 @@ export function TarjetaIndicador({ idioma, indicador: i }: { idioma: Idioma; ind
       <h3 className="indicador__nombre">{t(idioma, `panel.indicador.${i.clave}`)}</h3>
       <p className="indicador__cifra">{cifra}</p>
       <p className="indicador__estado">
-        <span aria-hidden="true">{i.estado === 'cumple' ? '✓ ' : i.estado === 'no_cumple' ? '✗ ' : '– '}</span>
-        {t(idioma, `panel.estadoIndicador.${i.estado}`)}
+        <span className={`e24-chip estado-indicador estado-indicador--${i.estado}`}>
+          <span aria-hidden="true">{i.estado === 'cumple' ? '✓ ' : i.estado === 'no_cumple' ? '✗ ' : '– '}</span>
+          {t(idioma, `panel.estadoIndicador.${i.estado}`)}
+        </span>
       </p>
       <p className="detalle">{textoMeta(idioma, i)}</p>
       {base && <p className="detalle">{base}</p>}

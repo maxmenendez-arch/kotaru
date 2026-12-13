@@ -352,7 +352,7 @@ export function Incidencias({ api, idioma }: { api: Api; idioma: Idioma }) {
           {!lista && !error && <p role="status">{t(idioma, 'comun.cargando')}</p>}
           {lista && lista.length === 0 && <p className="vacio">{t(idioma, 'panel.inc.vacia')}</p>}
           {lista && lista.length > 0 && (
-            <ul className="incidencias" aria-live="polite">
+            <ul className="incidencias filas-compactas" aria-live="polite">
               {lista.map((i) => (
                 <FilaIncidencia key={i.id} idioma={idioma} incidencia={i} alVer={ver} />
               ))}
