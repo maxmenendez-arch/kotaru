@@ -824,3 +824,7 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: no (solo documentación). La última versión buena sigue siendo 20261213-0921-6b5e646.
 - Decisiones nuevas: ninguna.
 - Pendiente para la siguiente pasada: no hay pasadas programadas. Para retomar: añadir trabajos a `docs/nocturno/cola.json` (versionado legal, huecos operativos y fase 2, ver el informe final) y reactivar las dos tareas; F1-18 y F1-37 en cuanto lleguen las credenciales de TropiPay y el `EXPO_TOKEN`.
+
+## 2026-12-13 05:38 (La Habana) · Fin de la construcción · tarea desactivada
+
+- Qué se hizo: `cola.mjs vigente` salió con 4 y `docs/nocturno/INFORME-FINAL.md` ya existía, así que, según `PROCEDIMIENTO.md`, esta pasada solo desactivó su propia tarea, «enfermera24 · Construcción nocturna (:37)». Las dos tareas de construcción quedan desactivadas. Sin cambios de código, sin despliegue y sin aviso nuevo a Max.
