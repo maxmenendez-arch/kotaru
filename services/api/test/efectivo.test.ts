@@ -41,7 +41,7 @@ describe.skipIf(!url)('comisiones y efectivo (con Postgres)', () => {
   };
   const cotizacion = (cambios: object = {}) => ({
     servicio: 'cuidados_basicos_enfermeria',
-    modalidad: 'turno_8',
+    modalidad: 'turno_12',
     inicio: dia(3, 9),
     ...cambios,
   });
@@ -104,6 +104,14 @@ describe.skipIf(!url)('comisiones y efectivo (con Postgres)', () => {
         `INSERT INTO prestador (usuario_id, nombre, sexo, tipo, estado) VALUES ($1, 'Yanet', 'mujer', 'enfermeria', 'aprobado')`,
         [id[n]],
       );
+    // Precios de prueba (D-112): lo que se prueba aquí son las reglas del efectivo, no la lista.
+    await cambiar('precios', (v) => ({
+      ...v,
+      tarifas: {
+        ...(v.tarifas as object),
+        cuidados_basicos_enfermeria: { turno_12: 28, turno_24: 70, plan_3: 150, plan_7: 330, plan_30: 1200 },
+      },
+    }));
     pacienteId = (
       await pedir('POST', '/pacientes', 'ana', {
         nombre: 'Caridad Pérez',
@@ -134,7 +142,7 @@ describe.skipIf(!url)('comisiones y efectivo (con Postgres)', () => {
       variables: { importeMaximoUsd: 60 },
     });
     const plan = (
-      await pedir('POST', '/solicitudes/cotizar', undefined, cotizacion({ modalidad: 'plan_7', turnoHoras: 8 }))
+      await pedir('POST', '/solicitudes/cotizar', undefined, cotizacion({ modalidad: 'plan_7', turnoHoras: 12 }))
     ).json();
     expect(plan.formasPago.efectivo).toMatchObject({ disponible: false, motivo: 'plan_exige_tarjeta' });
   });
@@ -227,7 +235,7 @@ describe.skipIf(!url)('comisiones y efectivo (con Postgres)', () => {
   it('en planes la comisión es del 12 % y se calcula sobre la parte del precio de cada turno', async () => {
     const r = await pedir('POST', '/solicitudes', 'ana', {
       pacienteId,
-      ...cotizacion({ modalidad: 'plan_7', turnoHoras: 8, inicio: dia(20, 9) }),
+      ...cotizacion({ modalidad: 'plan_7', turnoHoras: 12, inicio: dia(20, 9) }),
       lugar,
       preferenciaSexo: 'mujer',
       formaPago: 'tarjeta',
@@ -281,8 +289,6 @@ describe.skipIf(!url)('comisiones y efectivo (con Postgres)', () => {
       pacienteId,
       ...cotizacion({
         inicio: new Date(Date.now() + 2 * 3_600_000).toISOString(),
-        modalidad: 'visita',
-        duracionHoras: 2,
       }),
       lugar,
       preferenciaSexo: 'mujer',

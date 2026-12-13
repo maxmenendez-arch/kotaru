@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MODALIDADES,
   PASOS,
   cuerpoCotizacion,
   cuerpoSolicitud,
@@ -9,6 +10,8 @@ import {
   pagoDeRuta,
   pasoListo,
   pasoParaRepetir,
+  inicioContinuacion,
+  pedidoContinuacion,
   pedidoNuevo,
   pedidoRepetido,
   repetibles,
@@ -84,19 +87,18 @@ describe('pantallas de la solicitud', () => {
 });
 
 describe('cuerpos para la API', () => {
-  it('la cotización lleva la duración solo en visitas y las horas diarias solo en planes', () => {
+  it('la cotización lleva las horas diarias solo en planes (24 si no se cambian, D-112)', () => {
     const p = listo();
     expect(cuerpoCotizacion(p)).toEqual({
       servicio: 'cuidados_basicos_enfermeria',
       modalidad: 'turno_12',
       inicio: '2026-12-12T12:00:00.000Z',
     });
-    p.modalidad = 'visita';
-    expect(cuerpoCotizacion(p)).toMatchObject({ duracionHoras: 2 });
-    expect(cuerpoCotizacion(p)).not.toHaveProperty('turnoHoras');
     p.modalidad = 'plan_7';
+    expect(cuerpoCotizacion(p)).toMatchObject({ turnoHoras: 24 });
+    p.turnoHoras = 12;
     expect(cuerpoCotizacion(p)).toMatchObject({ turnoHoras: 12 });
-    expect(cuerpoCotizacion(p)).not.toHaveProperty('duracionHoras');
+    expect(MODALIDADES).toEqual(['turno_12', 'turno_24', 'plan_3', 'plan_7', 'plan_30']);
   });
 
   it('la solicitud tiene la forma que valida la API (dirección cubana, provincia del piloto)', () => {
@@ -227,6 +229,33 @@ describe('volver a pedir a la misma persona (D-55)', () => {
       ahora,
     );
     expect(fueraDelPiloto.lugar.municipio).toBe('');
+  });
+
+  it('otra semana a continuación: empieza justo al acabar la anterior, con sus horas y su persona (D-112)', () => {
+    // Semana de 12 h al día desde el 14/12 a las 8:00 de La Habana (UTC-4): 7 turnos.
+    const semana = {
+      ...anterior,
+      modalidad: 'plan_7',
+      turnos: Array.from({ length: 7 }, (_, d) => ({
+        inicio: new Date(Date.parse('2026-12-14T12:00:00.000Z') + d * 86_400_000).toISOString(),
+      })),
+    };
+    expect(inicioContinuacion(semana)).toBe(Date.parse('2026-12-21T12:00:00.000Z'));
+    const p = pedidoContinuacion(semana, ANA, [PAC], ahora)!;
+    expect(p).toMatchObject({
+      modalidad: 'plan_7',
+      turnoHoras: 12,
+      inicioLocal: '2026-12-21T08:00',
+      favoritoId: ANA.prestadorId,
+    });
+    expect(cuerpoSolicitud(p)).toMatchObject({ inicio: '2026-12-21T12:00:00.000Z', turnoHoras: 12 });
+    // 24 h al día: dos bloques por día; sin nadie asignado aún, sin favorito.
+    const doble = { ...semana, turnos: [...semana.turnos, ...semana.turnos] };
+    const q = pedidoContinuacion(doble, null, [PAC], ahora)!;
+    expect(q).toMatchObject({ turnoHoras: 24, favoritoId: '' });
+    // Solo semanas.
+    expect(pedidoContinuacion(anterior, ANA, [PAC], ahora)).toBeNull();
+    expect(inicioContinuacion({ modalidad: 'plan_7', turnos: [] })).toBeNull();
   });
 
   it('sin favorito no se manda favoritoId', () => {

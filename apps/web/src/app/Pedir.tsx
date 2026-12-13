@@ -5,7 +5,6 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { type Api, ErrorApi } from './api';
 import { Seguimiento } from './Seguimiento';
 import {
-  DURACIONES_VISITA,
   HORAS_TURNO_PLAN,
   type Lugar,
   MODALIDADES,
@@ -251,25 +250,15 @@ export function Pedir({
           onChange={(e) => cambiar({ inicioLocal: e.target.value })}
           error={p.inicioLocal && !instanteHabana(p.inicioLocal) ? t('errores.datos_invalidos') : undefined}
         />
-        {p.modalidad === 'visita' && (
-          <Selector
-            etiqueta={t('pedir.duracion')}
-            value={String(p.duracionHoras)}
-            onChange={(e) => cambiar({ duracionHoras: Number(e.target.value) })}
-            opciones={DURACIONES_VISITA.map((h) => ({
-              valor: String(h),
-              etiqueta: t('pedir.horas', { horas: h.toLocaleString(idioma) }),
-            }))}
-          />
-        )}
         {p.modalidad.startsWith('plan_') && (
           <Selector
             etiqueta={t('pedir.turnoDiario')}
             value={String(p.turnoHoras)}
-            onChange={(e) => cambiar({ turnoHoras: Number(e.target.value) as 8 | 12 | 24 })}
+            onChange={(e) => cambiar({ turnoHoras: Number(e.target.value) as 12 | 24 })}
             opciones={HORAS_TURNO_PLAN.map((h) => ({ valor: String(h), etiqueta: t('pedir.horas', { horas: h }) }))}
           />
         )}
+        {p.modalidad === 'plan_7' && <p className="pedir-nota">{t('pedir.dosSemanas')}</p>}
         {precio ?? (cuerpo && !fallo && <p role="status">{t('pedir.calculando')}</p>)}
         {avisoFallo}
         {seguir(pasoListo(p, 'cuando'))}
@@ -574,6 +563,7 @@ export function MisSolicitudes({
   error: aError,
   navegar = navegarDeVerdad,
   volverAPedir,
+  otraSemana,
 }: {
   api: Api;
   t: T;
@@ -584,6 +574,8 @@ export function MisSolicitudes({
   navegar?: Navegar;
   /** «Volver a pedir a [nombre]» desde el seguimiento (D-55). */
   volverAPedir?: (anterior: SolicitudAnterior, favorito: { prestadorId: string; nombre: string }) => void;
+  /** «Otra semana a continuación» (D-112). */
+  otraSemana?: (anterior: SolicitudAnterior, favorito: { prestadorId: string; nombre: string } | null) => void;
 }) {
   const [fallo, setFallo] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -613,6 +605,7 @@ export function MisSolicitudes({
         volver={() => setSiguiendo(null)}
         error={aError}
         volverAPedir={volverAPedir}
+        otraSemana={otraSemana}
       />
     );
   return (

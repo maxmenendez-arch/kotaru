@@ -44,7 +44,7 @@ export const reglasPorDefecto = {
   efectivo: {
     duracionMaximaHoras: 24,
     importeMaximoUsd: 60,
-    exigeTarjeta: ['plan_7', 'plan_15', 'plan_30', 'membresia'],
+    exigeTarjeta: ['plan_3', 'plan_7', 'plan_30', 'membresia'],
     clienteNuevoRequiereLlamada: true,
     limiteDeudaPrestadorUsd: 50,
     /** USD o CUP a la tasa del día fijada por el administrador (sin tasa, solo USD). */

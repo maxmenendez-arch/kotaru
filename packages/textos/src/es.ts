@@ -1065,17 +1065,21 @@ export const es = {
     cuando: '¿Cuándo lo necesita?',
     modalidad: 'Tipo de servicio',
     modalidades: {
+      turno_12: 'Medio día (12 horas, de día o de noche)',
+      turno_24: 'Día completo (24 horas)',
+      plan_3: 'Plan de 3 días',
+      plan_7: 'Plan de una semana (7 días)',
+      plan_30: 'Plan de un mes (30 días)',
+      // Ya no se ofrecen (D-112); se mantienen para nombrar solicitudes antiguas.
       visita: 'Visita de 1 a 3 horas',
       turno_8: 'Turno de 8 horas',
-      turno_12: 'Turno de 12 horas',
-      turno_24: 'Turno de 24 horas',
-      plan_7: 'Plan de 7 días',
       plan_15: 'Plan de 15 días',
-      plan_30: 'Plan de 30 días',
     },
     inicio: 'Día y hora de inicio (hora de Cuba)',
     duracion: 'Duración de la visita',
     turnoDiario: 'Horas de cuidado cada día',
+    dosSemanas:
+      '¿Necesitas dos semanas? Cuando contrates esta, podrás contratar otra a continuación desde su seguimiento.',
     horas: '{horas} h',
     precio: 'Precio cerrado: {usd} USD',
     precioCup: 'Unos {cup} CUP a la tasa de hoy (solo referencia).',
@@ -1170,6 +1174,7 @@ export const es = {
     salidaGracias: 'Gracias, quedó confirmado.',
     salidaRevision: 'Gracias. La coordinación revisará lo que pasó y te escribirá por el chat.',
     volverAPedir: 'Volver a pedir a {nombre}',
+    otraSemana: 'Contratar otra semana a continuación',
   },
   calificar: {
     abrir: 'Calificar a {nombre}',

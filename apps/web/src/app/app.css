@@ -1053,3 +1053,10 @@
   width: min(2.25rem, 10vw);
   height: min(2.25rem, 10vw);
 }
+
+/* Nota bajo el plan de una semana: cómo contratar dos seguidas (D-112) */
+.pedir-nota {
+  margin: 0;
+  color: var(--e24-texto-secundario);
+  font-size: var(--e24-letra-pequena);
+}

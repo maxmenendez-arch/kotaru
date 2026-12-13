@@ -13,7 +13,9 @@ import {
   type FichaPrestador,
   necesitaConfirmar,
   notaLegible,
+  quienAtiende,
   Seguimiento,
+  semanaContinuable,
   TarjetaTurno,
   turnoActivo,
 } from './Seguimiento';
@@ -200,7 +202,7 @@ describe('pedir y pagar (F1-30)', () => {
   const pedido = () => {
     const p = pedidoNuevo('p1', Date.parse('2026-12-11T12:00:00Z'));
     p.servicio = 'cuidados_basicos_enfermeria';
-    p.modalidad = 'visita';
+    p.modalidad = 'turno_12';
     p.lugar = { ...p.lugar, calle: 'Calle 23', municipio: 'Plaza de la Revolución' };
     return p;
   };
@@ -220,15 +222,17 @@ describe('pedir y pagar (F1-30)', () => {
     expect(html).toContain('Otra persona');
   });
 
-  it('cuándo: hora de Cuba y duración solo en visitas', () => {
+  it('cuándo: hora de Cuba; horas al día y la nota de dos semanas solo en planes (D-112)', () => {
     const html = renderToStaticMarkup(<Pedir {...comun} pasoInicial={2} pedidoInicial={pedido()} />);
     expect(html).toContain('hora de Cuba');
     expect(html).toContain('type="datetime-local"');
-    expect(html).toContain('Duración de la visita');
-    const turno = renderToStaticMarkup(
-      <Pedir {...comun} pasoInicial={2} pedidoInicial={{ ...pedido(), modalidad: 'turno_12' }} />,
+    expect(html).not.toContain('Horas de cuidado cada día');
+    expect(html).not.toContain('Duración de la visita');
+    const semana = renderToStaticMarkup(
+      <Pedir {...comun} pasoInicial={2} pedidoInicial={{ ...pedido(), modalidad: 'plan_7' }} />,
     );
-    expect(turno).not.toContain('Duración de la visita');
+    expect(semana).toContain('Horas de cuidado cada día');
+    expect(semana).toContain('¿Necesitas dos semanas?');
   });
 
   it('dónde: casa u hospital, municipio de La Habana obligatorio', () => {
@@ -335,6 +339,26 @@ describe('seguimiento (F1-31)', () => {
     serviciosCompletados: 12,
     antecedentesVerificados: true,
   };
+
+  it('otra semana a continuación: solo en una semana viva que aún puede seguir a tiempo (D-112)', () => {
+    const ahora = Date.parse('2026-12-15T12:00:00Z');
+    const dias = (n: number, prestadorId: string | null, estado = 'asignado') =>
+      Array.from({ length: n }, (_, d) => ({
+        id: `t${d}`,
+        inicio: new Date(Date.parse('2026-12-14T12:00:00Z') + d * 86_400_000).toISOString(),
+        fin: new Date(Date.parse('2026-12-15T00:00:00Z') + d * 86_400_000).toISOString(),
+        estado,
+        prestadorId,
+        prestador: prestadorId ? ficha : null,
+      }));
+    const semana = { id: 's1', estado: 'asignada', servicio: 'x', modalidad: 'plan_7', turnos: dias(7, 'p1') };
+    expect(semanaContinuable(semana, ahora)).toBe(true);
+    expect(quienAtiende(semana.turnos)).toEqual({ prestadorId: 'p1', nombre: 'Mayra' });
+    expect(quienAtiende(dias(7, null))).toBeNull();
+    expect(semanaContinuable({ ...semana, estado: 'cancelada_cliente' }, ahora)).toBe(false);
+    expect(semanaContinuable({ ...semana, modalidad: 'plan_30' }, ahora)).toBe(false);
+    expect(semanaContinuable(semana, Date.parse('2026-12-21T12:00:00Z'))).toBe(false);
+  });
   const turno = (
     estado: string,
     prestador: FichaPrestador | null = ficha,

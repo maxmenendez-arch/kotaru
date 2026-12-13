@@ -1,28 +1,30 @@
 import { reglasPorDefecto } from '@e24/config';
 import { festivosCuba } from './festivos';
-import type { ReglasPrecio } from './precio';
+import type { ReglasPrecio, Tarifa } from './precio';
 
 export * from './precio';
 export * from './efectivo';
 export { festivosCuba } from './festivos';
 
 /**
- * Tarifas y recargos INICIALES. Son marcadores razonables (D-21), PENDIENTES DE QUE MAX
- * FIJE LOS PRECIOS: viven en la configuración y se cambian desde el panel.
+ * Precios en USD de cada modalidad (D-112, fijados por Max el 13/12/2026). Acompañamiento y
+ * cuidado: los de su lista. Enfermería: un 20 % más (el día completo, redondeado a 22). Los
+ * planes son con 24 h al día; con 12 h, en proporción. Viven en la configuración («precios») y
+ * se cambian desde el panel.
  */
+export const TARIFAS_INICIALES: Record<string, Tarifa> = {
+  acompanamiento_cuidado: { turno_12: 10, turno_24: 18, plan_3: 50, plan_7: 110, plan_30: 400 },
+  cuidados_basicos_enfermeria: { turno_12: 12, turno_24: 22, plan_3: 60, plan_7: 132, plan_30: 480 },
+};
+
 export function reglasPrecioIniciales(anios: number[] = [2026, 2027, 2028]): ReglasPrecio {
   return {
-    tarifas: {
-      cuidados_basicos_enfermeria: { usdHoraDia: 3.5, usdHoraNoche: 4.5, horasMinimas: 2 },
-      acompanamiento_cuidado: { usdHoraDia: 2.5, usdHoraNoche: 3.5, horasMinimas: 2 },
-    },
-    nocheDesde: 20,
-    nocheHasta: 8,
+    tarifas: structuredClone(TARIFAS_INICIALES),
     recargoUrgente: 0.25,
     recargoFestivo: 0.5,
     festivos: anios.flatMap(festivosCuba),
-    descuentoPlan: { plan_7: 0.05, plan_15: 0.08, plan_30: 0.12 },
-    descuentoMembresia: 0.05,
+    // D-112: sin descuento por membresía.
+    descuentoMembresia: 0,
   };
 }
 

@@ -1,10 +1,14 @@
 import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { lugarServicio } from '@e24/esquemas';
 import {
+  DIAS_PLAN,
+  HORAS_TURNO,
   type Intervalo,
+  MODALIDADES,
   type OpcionEfectivo,
   calcularCancelacion,
   calcularPrecio,
+  esPlan,
   evaluarEfectivo,
 } from '@e24/precios';
 import type { Pool, PoolClient } from 'pg';
@@ -19,47 +23,37 @@ import { type Identidad, ROLES_PERSONAL } from '../identidad/tokens';
 import { type Actor, type EstadoSolicitud, ESTADOS, puedeTransitar } from './maquina';
 
 const HORA = 3_600_000;
-const DURACION_TURNO: Record<string, number> = { turno_8: 8, turno_12: 12, turno_24: 24 };
-const DIAS_PLAN: Record<string, number> = { plan_7: 7, plan_15: 15, plan_30: 30 };
 /** En un plan nadie cubre más de 12 h de un mismo día: lo que pase de ahí exige rotación. */
 export const MAX_HORAS_POR_PERSONA_Y_DIA = 12;
 
-export const nuevaSolicitud = z
-  .object({
-    pacienteId: z.uuid(),
-    servicio: z.string().regex(/^[a-z][a-z0-9_]{2,59}$/),
-    modalidad: z.enum(['visita', 'turno_8', 'turno_12', 'turno_24', 'plan_7', 'plan_15', 'plan_30']),
-    inicio: z.iso.datetime({ offset: true }),
-    /** Solo visitas: de 1 a 3 h, en cuartos de hora. */
-    duracionHoras: z.number().min(1).max(3).multipleOf(0.25).optional(),
-    /** Solo planes: horas de cada turno diario. */
-    turnoHoras: z.union([z.literal(8), z.literal(12), z.literal(24)]).optional(),
-    lugar: lugarServicio,
-    preferenciaSexo: z.enum(['mujer', 'hombre', 'indiferente']),
-    requisitos: z
-      .array(z.enum(['demencia', 'encamados', 'pediatria', 'movilizar_peso', 'no_fumador', 'idioma_en']))
-      .default([]),
-    favoritoId: z.uuid().optional(),
-    formaPago: z.enum(['tarjeta', 'efectivo']),
-  })
-  .refine((s) => s.modalidad !== 'visita' || s.duracionHoras !== undefined, {
-    message: 'Una visita necesita duracionHoras',
-  });
+export const nuevaSolicitud = z.object({
+  pacienteId: z.uuid(),
+  servicio: z.string().regex(/^[a-z][a-z0-9_]{2,59}$/),
+  /** Lo mínimo es medio día; ya no hay visitas cortas, turnos de 8 h ni plan de 15 días (D-112). */
+  modalidad: z.enum(MODALIDADES),
+  inicio: z.iso.datetime({ offset: true }),
+  /** Solo planes: horas de cuidado cada día (24 si no se dice). */
+  turnoHoras: z.union([z.literal(12), z.literal(24)]).optional(),
+  lugar: lugarServicio,
+  preferenciaSexo: z.enum(['mujer', 'hombre', 'indiferente']),
+  requisitos: z
+    .array(z.enum(['demencia', 'encamados', 'pediatria', 'movilizar_peso', 'no_fumador', 'idioma_en']))
+    .default([]),
+  favoritoId: z.uuid().optional(),
+  formaPago: z.enum(['tarjeta', 'efectivo']),
+});
 export type NuevaSolicitud = z.infer<typeof nuevaSolicitud>;
 
 /** Turnos de una solicitud según su modalidad. */
-export function turnosDe(
-  s: Pick<NuevaSolicitud, 'modalidad' | 'inicio' | 'duracionHoras' | 'turnoHoras'>,
-): Intervalo[] {
+export function turnosDe(s: Pick<NuevaSolicitud, 'modalidad' | 'inicio' | 'turnoHoras'>): Intervalo[] {
   const inicio = Date.parse(s.inicio);
-  if (s.modalidad === 'visita') return [{ inicio, fin: inicio + (s.duracionHoras ?? 1) * HORA }];
-  if (DURACION_TURNO[s.modalidad]) return [{ inicio, fin: inicio + DURACION_TURNO[s.modalidad]! * HORA }];
+  if (!esPlan(s.modalidad)) return [{ inicio, fin: inicio + HORAS_TURNO[s.modalidad] * HORA }];
   // Planes: un bloque diario. Más de 12 h al día se parte en bloques de 12 h como máximo, que el
   // motor nunca da seguidos a la misma persona (descanso tras turno largo): rotación de dos o más.
-  const horas = s.turnoHoras ?? 12;
+  const horas = s.turnoHoras ?? 24;
   const bloques = Math.ceil(horas / MAX_HORAS_POR_PERSONA_Y_DIA);
   const largo = (horas / bloques) * HORA;
-  return Array.from({ length: DIAS_PLAN[s.modalidad]! }, (_, d) =>
+  return Array.from({ length: DIAS_PLAN[s.modalidad] }, (_, d) =>
     Array.from({ length: bloques }, (_, b) => ({
       inicio: inicio + d * 24 * HORA + b * largo,
       fin: inicio + d * 24 * HORA + (b + 1) * largo,
@@ -144,9 +138,16 @@ export class SolicitudesServicio {
     if (urgente && !servicio.admiteUrgente) throw new UnprocessableEntityException({ error: 'urgente_no_disponible' });
 
     const tasa = await this.configuracion.obtener('moneda.tasa_cup');
-    const plan = d.modalidad.startsWith('plan_') ? (d.modalidad as 'plan_7' | 'plan_15' | 'plan_30') : null;
     const precio = calcularPrecio(
-      { servicio: d.servicio, turnos, urgente, plan, membresia: false, tasaCup: tasa.cupPorUsd },
+      {
+        servicio: d.servicio,
+        modalidad: d.modalidad,
+        turnos,
+        ...(esPlan(d.modalidad) ? { horasDia: d.turnoHoras ?? 24 } : {}),
+        urgente,
+        membresia: false,
+        tasaCup: tasa.cupPorUsd,
+      },
       precios,
     );
 
@@ -213,17 +214,26 @@ export class SolicitudesServicio {
 
   /** Precio al instante, sin crear nada (para la pantalla de solicitud). */
   async cotizar(d: z.infer<typeof cotizacion>, ahora = Date.now(), yo: Identidad | null = null) {
-    const turnos = turnosDe({ ...d, duracionHoras: d.duracionHoras ?? 1 });
+    const turnos = turnosDe(d);
     const precios = await this.configuracion.obtener('precios');
     const tasa = await this.configuracion.obtener('moneda.tasa_cup');
     const urgente = (turnos[0]!.inicio - ahora) / HORA < precios.horasParaUrgente;
-    const plan = d.modalidad.startsWith('plan_') ? (d.modalidad as 'plan_7' | 'plan_15' | 'plan_30') : null;
     if (!precios.tarifas[d.servicio]) throw new NotFoundException({ error: 'servicio_desconocido' });
+    const servicio = await this.catalogo.obtener(d.servicio).catch(() => null);
+    if (servicio && !servicio.modalidades.includes(d.modalidad))
+      throw new UnprocessableEntityException({ error: 'modalidad_no_disponible' });
     const precio = calcularPrecio(
-      { servicio: d.servicio, turnos, urgente, plan, membresia: false, tasaCup: tasa.cupPorUsd },
+      {
+        servicio: d.servicio,
+        modalidad: d.modalidad,
+        turnos,
+        ...(esPlan(d.modalidad) ? { horasDia: d.turnoHoras ?? 24 } : {}),
+        urgente,
+        membresia: false,
+        tasaCup: tasa.cupPorUsd,
+      },
       precios,
     );
-    const servicio = await this.catalogo.obtener(d.servicio).catch(() => null);
     const efectivo = await this.opcionEfectivo(
       yo,
       d.modalidad,
@@ -471,8 +481,7 @@ export const transicionManual = z.object({ a: z.enum(ESTADOS), motivo: z.string(
 
 export const cotizacion = z.object({
   servicio: z.string().regex(/^[a-z][a-z0-9_]{2,59}$/),
-  modalidad: z.enum(['visita', 'turno_8', 'turno_12', 'turno_24', 'plan_7', 'plan_15', 'plan_30']),
+  modalidad: z.enum(MODALIDADES),
   inicio: z.iso.datetime({ offset: true }),
-  duracionHoras: z.number().min(1).max(3).multipleOf(0.25).optional(),
-  turnoHoras: z.union([z.literal(8), z.literal(12), z.literal(24)]).optional(),
+  turnoHoras: z.union([z.literal(12), z.literal(24)]).optional(),
 });

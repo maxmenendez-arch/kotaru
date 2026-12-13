@@ -59,8 +59,8 @@ export interface FormularioAlta {
   pacienteId: string;
   motivo: string;
   servicio: string;
-  modalidad: 'visita' | 'turno_8' | 'turno_12' | 'turno_24';
-  duracionHoras: string;
+  /** Lo mínimo es medio día (D-112): ya no hay visitas cortas ni turnos de 8 h. */
+  modalidad: 'turno_12' | 'turno_24';
   /** «AAAA-MM-DDThh:mm» en hora de Cuba (input datetime-local). */
   inicioLocal: string;
   formaPago: 'tarjeta' | 'efectivo';
@@ -80,8 +80,7 @@ export const altaVacia = (clienteId = '', pacienteId = ''): FormularioAlta => ({
   pacienteId,
   motivo: '',
   servicio: 'cuidados_basicos_enfermeria',
-  modalidad: 'turno_8',
-  duracionHoras: '2',
+  modalidad: 'turno_12',
   inicioLocal: '',
   formaPago: 'tarjeta',
   preferenciaSexo: 'indiferente',
@@ -137,7 +136,6 @@ export function cuerpoAlta(f: FormularioAlta): { cuerpo: object } | { faltan: Er
         servicio: f.servicio,
         modalidad: f.modalidad,
         inicio,
-        ...(f.modalidad === 'visita' ? { duracionHoras: Number(f.duracionHoras) } : {}),
         lugar: { tipo: 'domicilio', direccion },
         preferenciaSexo: f.preferenciaSexo,
         requisitos: [],

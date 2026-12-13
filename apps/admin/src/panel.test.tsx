@@ -315,7 +315,7 @@ describe('alta por teléfono', () => {
       solicitud: {
         pacienteId: 'p1',
         servicio: 'cuidados_basicos_enfermeria',
-        modalidad: 'turno_8',
+        modalidad: 'turno_12',
         inicio: '2026-12-14T13:00:00.000Z',
         lugar: {
           tipo: 'domicilio',
@@ -334,10 +334,10 @@ describe('alta por teléfono', () => {
         formaPago: 'tarjeta',
       },
     });
-    const visita = cuerpoAlta({ ...completo, modalidad: 'visita', duracionHoras: '1.5' });
-    expect(
-      'cuerpo' in visita && (visita.cuerpo as { solicitud: { duracionHoras: number } }).solicitud.duracionHoras,
-    ).toBe(1.5);
+    const dia = cuerpoAlta({ ...completo, modalidad: 'turno_24' });
+    expect('cuerpo' in dia && (dia.cuerpo as { solicitud: { modalidad: string } }).solicitud.modalidad).toBe(
+      'turno_24',
+    );
   });
 
   it('dice qué falta antes de llamar a la API (el motivo es obligatorio)', () => {

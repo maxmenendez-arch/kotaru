@@ -3,7 +3,7 @@ import { type ClaveTexto, idiomaPreferido, t as traducir, textoError } from '@e2
 import { Aviso, Boton, Campo, Marca, Selector, Tarjeta } from '@e24/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { almacen, Api, ErrorApi, type Sesion } from './api';
-import { iniciales, type Pedido, pagoDeRuta, pasoParaRepetir, pedidoRepetido } from './pedido';
+import { iniciales, type Pedido, pagoDeRuta, pasoParaRepetir, pedidoContinuacion, pedidoRepetido } from './pedido';
 
 export { iniciales };
 import { MiCuenta } from './MiCuenta';
@@ -430,6 +430,14 @@ function Inicio({
             ),
           )
         }
+        otraSemana={(anterior, favorito) => {
+          const siguiente = pedidoContinuacion(
+            anterior,
+            favorito,
+            (pacientes ?? []).map((x) => x.id),
+          );
+          if (siguiente) setRepetir(siguiente);
+        }}
       />
       <MiCuenta api={api} t={t} idioma={idioma} error={aError} deBaja={deBaja} />
       <Boton variante="texto" ancho onClick={salir}>

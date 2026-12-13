@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { PG_POOL } from '../db/tokens';
 import type { Actor } from '../configuracion/configuracion.servicio';
 
-export const MODALIDADES = ['visita', 'turno_8', 'turno_12', 'turno_24', 'plan_7', 'plan_15', 'plan_30'] as const;
+/** Lo que se puede ofrecer (D-112). Las solicitudes antiguas pueden tener visita, turno_8 o plan_15. */
+export const MODALIDADES = ['turno_12', 'turno_24', 'plan_3', 'plan_7', 'plan_30'] as const;
 
 const textoIdiomas = z.object({
   'es-CU': z.string().trim().min(2).max(400),

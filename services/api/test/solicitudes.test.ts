@@ -53,15 +53,18 @@ describe('máquina de estados de la solicitud', () => {
     }
   });
 
-  it('turnos por modalidad: visita, turno y plan de 7 días', () => {
+  it('turnos por modalidad: medio día, día completo y planes (D-112)', () => {
     const inicio = '2027-03-01T20:00:00-04:00';
-    expect(turnosDe({ modalidad: 'visita', inicio, duracionHoras: 1.5 })[0]!.fin - Date.parse(inicio)).toBe(
-      1.5 * 3_600_000,
-    );
-    expect(turnosDe({ modalidad: 'turno_12', inicio })).toHaveLength(1);
+    const [medio] = turnosDe({ modalidad: 'turno_12', inicio });
+    expect(medio!.fin - medio!.inicio).toBe(12 * 3_600_000);
+    expect(turnosDe({ modalidad: 'turno_24', inicio })).toEqual([
+      { inicio: Date.parse(inicio), fin: Date.parse(inicio) + 24 * 3_600_000 },
+    ]);
     const plan = turnosDe({ modalidad: 'plan_7', inicio, turnoHoras: 12 });
     expect(plan).toHaveLength(7);
     expect(plan[6]!.inicio - plan[0]!.inicio).toBe(6 * 86_400_000);
+    // Sin decir las horas, un plan es de 24 h al día: dos bloques de 12 h por día.
+    expect(turnosDe({ modalidad: 'plan_3', inicio })).toHaveLength(6);
   });
 });
 
@@ -153,7 +156,14 @@ describe.skipIf(!url)('solicitudes con precio cerrado (con Postgres)', () => {
       modalidad: 'turno_12',
       inicio: manana(),
     });
-    expect(r.json()).toMatchObject({ urgente: false, precio: { totalUsd: 54, horasNoche: 12 } });
+    // Medio día de enfermería: 12 USD, de día o de noche (D-112).
+    expect(r.json()).toMatchObject({ urgente: false, precio: { totalUsd: 12, horas: 12 } });
+    const semana = await pedir('POST', '/solicitudes/cotizar', undefined, {
+      servicio: 'cuidados_basicos_enfermeria',
+      modalidad: 'plan_7',
+      inicio: manana(),
+    });
+    expect(semana.json().precio.totalUsd).toBe(132);
     // El resumen enseña la política de cancelación antes de crear la solicitud (F1-30).
     expect(r.json().politicaCancelacion).toHaveLength(3);
   });
@@ -162,7 +172,7 @@ describe.skipIf(!url)('solicitudes con precio cerrado (con Postgres)', () => {
     const r = await pedir('POST', '/solicitudes', 'ana', base());
     expect(r.statusCode).toBe(201);
     const s = r.json();
-    expect(s).toMatchObject({ estado: 'borrador', urgente: false, precio: { totalUsd: 54 } });
+    expect(s).toMatchObject({ estado: 'borrador', urgente: false, precio: { totalUsd: 12 } });
     expect(s.politicaCancelacion).toHaveLength(3);
     id.solicitud = s.id;
     const fila = await pool.query('SELECT lugar_cifrado FROM solicitud WHERE id = $1', [s.id]);
@@ -177,12 +187,7 @@ describe.skipIf(!url)('solicitudes con precio cerrado (con Postgres)', () => {
 
   it('es urgente (con recargo) si empieza en menos de 6 h', async () => {
     const pronto = new Date(Date.now() + 2 * 3_600_000).toISOString();
-    const r = await pedir(
-      'POST',
-      '/solicitudes',
-      'ana',
-      base({ inicio: pronto, modalidad: 'visita', duracionHoras: 2 }),
-    );
+    const r = await pedir('POST', '/solicitudes', 'ana', base({ inicio: pronto }));
     expect(r.json()).toMatchObject({ urgente: true });
     expect(r.json().precio.lineas.map((l: { concepto: string }) => l.concepto)).toContain('recargo_urgente');
   });
@@ -204,7 +209,14 @@ describe.skipIf(!url)('solicitudes con precio cerrado (con Postgres)', () => {
     expect((await pedir('POST', '/solicitudes', 'ana', base({ inicio: new Date().toISOString() }))).json()).toEqual({
       error: 'inicio_demasiado_pronto',
     });
-    expect((await pedir('POST', '/solicitudes', 'ana', base({ modalidad: 'visita' }))).statusCode).toBe(400);
+    // D-112: ya no hay visitas cortas, turnos de 8 h, plan de 15 días ni planes de 8 h al día.
+    for (const cambio of [
+      { modalidad: 'visita' },
+      { modalidad: 'turno_8' },
+      { modalidad: 'plan_15' },
+      { modalidad: 'plan_7', turnoHoras: 8 },
+    ])
+      expect((await pedir('POST', '/solicitudes', 'ana', base(cambio))).statusCode).toBe(400);
   });
 
   it('aplica las reglas de efectivo y explica por qué no', async () => {
@@ -215,7 +227,16 @@ describe.skipIf(!url)('solicitudes con precio cerrado (con Postgres)', () => {
       base({ modalidad: 'plan_7', turnoHoras: 12, formaPago: 'efectivo' }),
     );
     expect(plan.json()).toEqual({ error: 'efectivo_no_permitido', motivo: 'plan_exige_tarjeta' });
-    // Turno de 24 h: 12×3,50 + 12×4,50 = 96 USD > 60 USD.
+    // Día completo de enfermería: 22 USD, por encima de un máximo en efectivo de 20 USD.
+    const cfg = app.get(ConfiguracionServicio);
+    const efectivo = async (importeMaximoUsd: number) => {
+      const fila = (await pool.query(`SELECT valor, version FROM configuracion WHERE clave = 'efectivo'`)).rows[0];
+      await cfg.cambiar('efectivo', { ...fila.valor, importeMaximoUsd }, fila.version, {
+        usuarioId: id.coord!,
+        rol: 'administrador',
+      });
+    };
+    await efectivo(20);
     const caro = await pedir(
       'POST',
       '/solicitudes',
@@ -223,11 +244,12 @@ describe.skipIf(!url)('solicitudes con precio cerrado (con Postgres)', () => {
       base({ modalidad: 'turno_24', inicio: manana(8), formaPago: 'efectivo' }),
     );
     expect(caro.json()).toEqual({ error: 'efectivo_no_permitido', motivo: 'importe_excede_efectivo' });
+    await efectivo(60);
     const ok = await pedir(
       'POST',
       '/solicitudes',
       'ana',
-      base({ modalidad: 'turno_8', inicio: manana(9), formaPago: 'efectivo' }),
+      base({ modalidad: 'turno_12', inicio: manana(9), formaPago: 'efectivo' }),
     );
     expect(ok.statusCode).toBe(201);
     // Cliente nuevo en efectivo: espera la llamada de la coordinación.
@@ -286,7 +308,7 @@ describe.skipIf(!url)('solicitudes con precio cerrado (con Postgres)', () => {
     const r = await pedir('POST', `/solicitudes/${id.solicitud}/cancelar`, 'ana', {
       motivo: 'Le dieron el alta antes',
     });
-    expect(r.json()).toMatchObject({ estado: 'cancelada_cliente', cargoCentavos: 0, reembolsoCentavos: 5400 });
+    expect(r.json()).toMatchObject({ estado: 'cancelada_cliente', cargoCentavos: 0, reembolsoCentavos: 1200 });
     const det = (await pedir('GET', `/solicitudes/${id.solicitud}`, 'ana')).json();
     expect(det.historial.map((h: { a: string }) => h.a)).toEqual([
       'borrador',
@@ -299,9 +321,7 @@ describe.skipIf(!url)('solicitudes con precio cerrado (con Postgres)', () => {
 
   it('cancelar con menos de 3 h retiene el 100 % y compensa al prestador con la mitad', async () => {
     const pronto = new Date(Date.now() + 2 * 3_600_000).toISOString();
-    const s = (
-      await pedir('POST', '/solicitudes', 'ana', base({ inicio: pronto, modalidad: 'visita', duracionHoras: 2 }))
-    ).json();
+    const s = (await pedir('POST', '/solicitudes', 'ana', base({ inicio: pronto }))).json();
     await pedir('POST', `/solicitudes/${s.id}/confirmar`, 'ana');
     await pedir('POST', `/solicitudes/${s.id}/transicion`, 'coord', { a: 'buscando', motivo: 'Pago verificado' });
     const c = (await pedir('POST', `/solicitudes/${s.id}/cancelar`, 'ana', { motivo: 'Cambio de planes' })).json();

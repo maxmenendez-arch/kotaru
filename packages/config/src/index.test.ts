@@ -28,7 +28,7 @@ describe('configuración por defecto', () => {
 
   it('exige tarjeta en planes y membresías', () => {
     expect(reglasPorDefecto.efectivo.exigeTarjeta).toEqual(
-      expect.arrayContaining(['plan_7', 'plan_15', 'plan_30', 'membresia']),
+      expect.arrayContaining(['plan_3', 'plan_7', 'plan_30', 'membresia']),
     );
   });
 

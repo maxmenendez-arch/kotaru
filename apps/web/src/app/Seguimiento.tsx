@@ -5,7 +5,15 @@ import { useEffect, useState } from 'react';
 import type { Api } from './api';
 import { BitacoraSolicitud, bitacoraDisponible } from './BitacoraSolicitud';
 import { ChatTurno, chatDisponible } from './ChatTurno';
-import { type SolicitudAnterior, fechaHabana, grupoEstado, grupoEstadoTurno, iniciales, repetibles } from './pedido';
+import {
+  type SolicitudAnterior,
+  fechaHabana,
+  grupoEstado,
+  grupoEstadoTurno,
+  iniciales,
+  inicioContinuacion,
+  repetibles,
+} from './pedido';
 import { Calificar, Propina, ReportarIncidencia, puedeReportar } from './TrasElTurno';
 
 type T = (clave: ClaveTexto, vars?: Record<string, string | number>) => string;
@@ -63,6 +71,20 @@ export const necesitaConfirmar = (t: Pick<TurnoSeguimiento, 'estado' | 'checkout
 export const notaLegible = (nota: number, idioma: Idioma) =>
   new Intl.NumberFormat(idioma === 'en' ? 'en-US' : 'es-ES', { maximumFractionDigits: 1 }).format(nota);
 
+/** Una semana viva (no cancelada) cuya continuación aún puede empezar a tiempo (D-112). */
+export function semanaContinuable(d: DetalleSolicitud, ahora = Date.now()) {
+  const inicio = inicioContinuacion(d);
+  return inicio !== null && !d.estado.startsWith('cancelada') && inicio > ahora + 3_600_000;
+}
+
+/** Quien atiende el último turno con persona asignada, para ofrecerle primero la semana siguiente. */
+export function quienAtiende(turnos: readonly TurnoSeguimiento[]): Favorito | null {
+  const t = [...turnos]
+    .reverse()
+    .find((x) => x.prestadorId && x.prestador && (turnoActivo(x.estado) || x.estado === 'completado'));
+  return t ? { prestadorId: t.prestadorId!, nombre: t.prestador!.nombre.split(' ')[0]! } : null;
+}
+
 export function Seguimiento({
   api,
   t,
@@ -72,6 +94,7 @@ export function Seguimiento({
   volver,
   error: aError,
   volverAPedir,
+  otraSemana,
 }: {
   api: Api;
   t: T;
@@ -81,6 +104,8 @@ export function Seguimiento({
   volver: () => void;
   error: (e: unknown) => string;
   volverAPedir?: (anterior: SolicitudAnterior, favorito: Favorito) => void;
+  /** «Otra semana a continuación» (D-112), solo en un plan de una semana que no se canceló. */
+  otraSemana?: (anterior: SolicitudAnterior, favorito: Favorito | null) => void;
 }) {
   const [detalle, setDetalle] = useState<DetalleSolicitud | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
@@ -149,6 +174,11 @@ export function Seguimiento({
             {t('seguimiento.volverAPedir', { nombre: f.nombre })}
           </Boton>
         ))}
+      {detalle && otraSemana && semanaContinuable(detalle) && (
+        <Boton ancho grande onClick={() => otraSemana(detalle, quienAtiende(detalle.turnos))}>
+          {t('seguimiento.otraSemana')}
+        </Boton>
+      )}
       <Boton variante="texto" ancho onClick={volver}>
         {t('seguimiento.volver')}
       </Boton>

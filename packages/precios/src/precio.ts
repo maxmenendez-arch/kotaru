@@ -2,28 +2,34 @@ import { localHabana as localHabanaCompleta } from '@e24/config';
 
 /**
  * Precio cerrado de un servicio, calculado igual en la API (que manda) y en la web (precio
- * al instante). Todo se calcula en centavos enteros para no arrastrar errores de coma flotante.
- * Las horas de día y de noche se cuentan en hora de La Habana (con su horario de verano).
+ * al instante). Precios por modalidad (D-112, fijados por Max el 13/12/2026): medio día (12 h,
+ * de día o de noche), día completo (24 h) y planes de 3, 7 y 30 días con 24 h de cuidado al día.
+ * Un plan con 12 h al día cuesta en proporción, como el medio día frente al día completo.
+ * Todo se calcula en centavos enteros. Los festivos se cuentan en hora de La Habana.
  */
 
-export type Plan = 'plan_7' | 'plan_15' | 'plan_30';
+export const PLANES = ['plan_3', 'plan_7', 'plan_30'] as const;
+export type Plan = (typeof PLANES)[number];
+/** Lo que se puede contratar. Lo mínimo es medio día (D-112). */
+export const MODALIDADES = ['turno_12', 'turno_24', ...PLANES] as const;
+export type Modalidad = (typeof MODALIDADES)[number];
+export const DIAS_PLAN: Record<Plan, number> = { plan_3: 3, plan_7: 7, plan_30: 30 };
+export const HORAS_TURNO: Record<'turno_12' | 'turno_24', number> = { turno_12: 12, turno_24: 24 };
+/** Horas de cuidado cada día en un plan. */
+export const HORAS_DIA_PLAN = [12, 24] as const;
+export type HorasDiaPlan = (typeof HORAS_DIA_PLAN)[number];
 
-export interface Tarifa {
-  usdHoraDia: number;
-  usdHoraNoche: number;
-  /** Horas mínimas que se cobran por turno (una visita de 1 h puede cobrarse como 2). */
-  horasMinimas: number;
-}
+export const esPlan = (m: string): m is Plan => (PLANES as readonly string[]).includes(m);
+export const esModalidad = (m: string): m is Modalidad => (MODALIDADES as readonly string[]).includes(m);
+
+/** Precio en USD de cada modalidad de un servicio; los planes, con 24 h al día. */
+export type Tarifa = Record<Modalidad, number>;
 
 export interface ReglasPrecio {
   tarifas: Record<string, Tarifa>;
-  /** Franja de noche en hora local: desde las 20:00 hasta las 08:00 por defecto. */
-  nocheDesde: number;
-  nocheHasta: number;
   recargoUrgente: number;
   recargoFestivo: number;
   festivos: string[];
-  descuentoPlan: Record<Plan, number>;
   descuentoMembresia: number;
 }
 
@@ -34,24 +40,22 @@ export interface Intervalo {
 
 export interface PeticionPrecio {
   servicio: string;
-  /** Un turno para un servicio suelto; varios para un plan. */
+  modalidad: Modalidad;
+  /** Un turno para medio día o día completo; varios para un plan. */
   turnos: Intervalo[];
+  /** Solo planes: horas de cuidado cada día (24 si no se dice). */
+  horasDia?: HorasDiaPlan;
   urgente: boolean;
-  plan?: Plan | null;
   membresia: boolean;
   /** CUP por USD fijado por el administrador; null = no se muestra referencia en CUP. */
   tasaCup: number | null;
 }
 
 export interface LineaPrecio {
-  concepto:
-    | 'horas_dia'
-    | 'horas_noche'
-    | 'minimo'
-    | 'recargo_festivo'
-    | 'recargo_urgente'
-    | 'descuento_plan'
-    | 'descuento_membresia';
+  concepto: 'tarifa' | 'recargo_festivo' | 'recargo_urgente' | 'descuento_membresia';
+  /** Solo en la línea «tarifa»: qué se contrató. */
+  modalidad?: Modalidad;
+  horasDia?: HorasDiaPlan;
   horas?: number;
   centavos: number;
 }
@@ -62,7 +66,6 @@ export interface Precio {
   totalUsd: number;
   referenciaCup: number | null;
   horas: number;
-  horasNoche: number;
   horasFestivo: number;
   lineas: LineaPrecio[];
 }
@@ -70,6 +73,7 @@ export interface Precio {
 export class ErrorPrecio extends Error {}
 
 const PASO_MS = 15 * 60_000;
+const HORA_MS = 3_600_000;
 
 export { instanteHabana } from '@e24/config';
 
@@ -79,74 +83,70 @@ export function localHabana(ms: number): { fecha: string; hora: number } {
   return { fecha: l.fecha, hora: l.hora };
 }
 
-const esNoche = (hora: number, r: ReglasPrecio) =>
-  r.nocheDesde > r.nocheHasta
-    ? hora >= r.nocheDesde || hora < r.nocheHasta
-    : hora >= r.nocheDesde && hora < r.nocheHasta;
-
 const redondear = (x: number) => Math.round(x);
+
+/** Horas que suman los turnos de cada modalidad. */
+export function horasDeModalidad(modalidad: Modalidad, horasDia: HorasDiaPlan = 24): number {
+  return esPlan(modalidad) ? DIAS_PLAN[modalidad] * horasDia : HORAS_TURNO[modalidad];
+}
+
+/** Precio sin recargos, en centavos: el de la lista o, en un plan de 12 h al día, su proporción. */
+export function precioBaseCentavos(tarifa: Tarifa, modalidad: Modalidad, horasDia: HorasDiaPlan = 24): number {
+  const base = Math.round(tarifa[modalidad] * 100);
+  if (!esPlan(modalidad) || horasDia === 24) return base;
+  return redondear((base * tarifa.turno_12) / tarifa.turno_24);
+}
 
 export function calcularPrecio(p: PeticionPrecio, r: ReglasPrecio): Precio {
   const tarifa = r.tarifas[p.servicio];
   if (!tarifa) throw new ErrorPrecio(`Sin tarifa para el servicio ${p.servicio}`);
+  if (!esModalidad(p.modalidad)) throw new ErrorPrecio(`Modalidad no disponible: ${p.modalidad}`);
   if (!p.turnos.length) throw new ErrorPrecio('Sin turnos');
-  if (p.plan && p.turnos.length < 2) throw new ErrorPrecio('Un plan tiene varios turnos');
+  const horasDia = esPlan(p.modalidad) ? (p.horasDia ?? 24) : undefined;
   const festivos = new Set(r.festivos);
-  const centDia = Math.round(tarifa.usdHoraDia * 100);
-  const centNoche = Math.round(tarifa.usdHoraNoche * 100);
 
-  let cuartosDia = 0;
-  let cuartosNoche = 0;
+  let cuartos = 0;
   let cuartosFestivo = 0;
-  let centavosFestivo = 0;
-  let centavosMinimo = 0;
   const cache = new Map<number, { fecha: string; hora: number }>();
   for (const t of p.turnos) {
     if (!(t.fin > t.inicio) || (t.fin - t.inicio) % PASO_MS !== 0) {
       throw new ErrorPrecio('Cada turno debe durar un múltiplo de 15 minutos');
     }
-    let cuartosTurno = 0;
     for (let ms = t.inicio; ms < t.fin; ms += PASO_MS) {
-      const claveHora = Math.floor(ms / 3_600_000);
+      const claveHora = Math.floor(ms / HORA_MS);
       let local = cache.get(claveHora);
       if (!local) cache.set(claveHora, (local = localHabana(ms)));
-      const noche = esNoche(local.hora, r);
-      if (noche) cuartosNoche++;
-      else cuartosDia++;
-      if (festivos.has(local.fecha)) {
-        cuartosFestivo++;
-        centavosFestivo += ((noche ? centNoche : centDia) / 4) * r.recargoFestivo;
-      }
-      cuartosTurno++;
+      if (festivos.has(local.fecha)) cuartosFestivo++;
+      cuartos++;
     }
-    // Mínimo por turno: se cobra la diferencia a tarifa de día.
-    const faltan = tarifa.horasMinimas * 4 - cuartosTurno;
-    if (faltan > 0) centavosMinimo += (faltan * centDia) / 4;
+  }
+  if (cuartos !== horasDeModalidad(p.modalidad, horasDia) * 4) {
+    throw new ErrorPrecio('Los turnos no suman las horas de la modalidad');
   }
 
-  const lineas: LineaPrecio[] = [];
-  const base = (cuartosDia * centDia) / 4 + (cuartosNoche * centNoche) / 4;
-  if (cuartosDia)
-    lineas.push({ concepto: 'horas_dia', horas: cuartosDia / 4, centavos: redondear((cuartosDia * centDia) / 4) });
-  if (cuartosNoche)
-    lineas.push({
-      concepto: 'horas_noche',
-      horas: cuartosNoche / 4,
-      centavos: redondear((cuartosNoche * centNoche) / 4),
-    });
-  if (centavosMinimo) lineas.push({ concepto: 'minimo', centavos: redondear(centavosMinimo) });
-  if (centavosFestivo)
-    lineas.push({ concepto: 'recargo_festivo', horas: cuartosFestivo / 4, centavos: redondear(centavosFestivo) });
-  let subtotal = base + centavosMinimo + centavosFestivo;
-  if (p.urgente) {
+  const base = precioBaseCentavos(tarifa, p.modalidad, horasDia);
+  const lineas: LineaPrecio[] = [
+    {
+      concepto: 'tarifa',
+      modalidad: p.modalidad,
+      ...(horasDia ? { horasDia } : {}),
+      horas: cuartos / 4,
+      centavos: base,
+    },
+  ];
+  let subtotal = base;
+  if (cuartosFestivo) {
+    // Recargo solo sobre la parte del servicio que cae en festivo.
+    const recargo = (base * r.recargoFestivo * cuartosFestivo) / cuartos;
+    if (redondear(recargo)) {
+      lineas.push({ concepto: 'recargo_festivo', horas: cuartosFestivo / 4, centavos: redondear(recargo) });
+      subtotal += recargo;
+    }
+  }
+  if (p.urgente && r.recargoUrgente > 0) {
     const recargo = subtotal * r.recargoUrgente;
     lineas.push({ concepto: 'recargo_urgente', centavos: redondear(recargo) });
     subtotal += recargo;
-  }
-  if (p.plan) {
-    const descuento = subtotal * r.descuentoPlan[p.plan];
-    lineas.push({ concepto: 'descuento_plan', centavos: -redondear(descuento) });
-    subtotal -= descuento;
   }
   if (p.membresia && r.descuentoMembresia > 0) {
     const descuento = subtotal * r.descuentoMembresia;
@@ -159,8 +159,7 @@ export function calcularPrecio(p: PeticionPrecio, r: ReglasPrecio): Precio {
     totalCentavos,
     totalUsd: totalCentavos / 100,
     referenciaCup: p.tasaCup ? Math.round((totalCentavos / 100) * p.tasaCup) : null,
-    horas: (cuartosDia + cuartosNoche) / 4,
-    horasNoche: cuartosNoche / 4,
+    horas: cuartos / 4,
     horasFestivo: cuartosFestivo / 4,
     lineas,
   };

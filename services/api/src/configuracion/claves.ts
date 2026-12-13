@@ -60,18 +60,15 @@ export const ESQUEMAS = {
     .refine((t) => t.every((x, i) => i === 0 || (x.masDeHoras < t[i - 1]!.masDeHoras && x.cargo >= t[i - 1]!.cargo)), {
       message: 'Los tramos van de más a menos antelación con cargo creciente',
     }),
-  /** Tarifas y recargos (D-21: marcadores hasta que Max fije los precios). */
+  /** Precios por modalidad, recargos y festivos (D-112: los fijó Max el 13/12/2026). */
   precios: z.object({
     tarifas: z.record(
       z.string().regex(/^[a-z][a-z0-9_]{2,59}$/),
-      z.object({ usdHoraDia: positivo, usdHoraNoche: positivo, horasMinimas: z.number().min(0).max(24) }),
+      z.object({ turno_12: positivo, turno_24: positivo, plan_3: positivo, plan_7: positivo, plan_30: positivo }),
     ),
-    nocheDesde: z.number().int().min(0).max(23),
-    nocheHasta: z.number().int().min(0).max(23),
     recargoUrgente: fraccion,
     recargoFestivo: fraccion,
     festivos: z.array(z.iso.date()),
-    descuentoPlan: z.object({ plan_7: fraccion, plan_15: fraccion, plan_30: fraccion }),
     descuentoMembresia: fraccion,
     fraccionCompensacionPrestador: fraccion,
     /** Con menos de estas horas de antelación el servicio es urgente (lleva recargo). */

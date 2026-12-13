@@ -9,11 +9,14 @@ import { ZONA_HABANA, instanteHabana as instanteDeCuba, localHabana as localDeCu
 export const PASOS = ['servicio', 'paciente', 'cuando', 'lugar', 'resumen'] as const;
 export type Paso = (typeof PASOS)[number];
 
-export const MODALIDADES = ['visita', 'turno_8', 'turno_12', 'turno_24', 'plan_7', 'plan_15', 'plan_30'] as const;
+/** Lo que se puede contratar (D-112): lo mínimo es medio día. Copia de `MODALIDADES` de @e24/precios. */
+export const MODALIDADES = ['turno_12', 'turno_24', 'plan_3', 'plan_7', 'plan_30'] as const;
 export type Modalidad = (typeof MODALIDADES)[number];
 
-export const DURACIONES_VISITA = [1, 1.5, 2, 3] as const;
-export const HORAS_TURNO_PLAN = [8, 12, 24] as const;
+/** Horas de cuidado cada día en un plan: 24 (precio de la lista) o 12 (en proporción). */
+export const HORAS_TURNO_PLAN = [24, 12] as const;
+/** Días de cada plan: «otra semana a continuación» empieza justo al acabar la anterior. */
+export const DIAS_PLAN = { plan_3: 3, plan_7: 7, plan_30: 30 } as const;
 
 /** Piloto en La Habana (D-11): la API rechaza con `zona_sin_servicio` lo que no esté activo. */
 export const PROVINCIA_PILOTO = 'La Habana';
@@ -55,8 +58,7 @@ export interface Pedido {
   modalidad: Modalidad | '';
   /** «AAAA-MM-DDTHH:mm» en hora de La Habana, tal como lo da `<input type="datetime-local">`. */
   inicioLocal: string;
-  duracionHoras: number;
-  turnoHoras: 8 | 12 | 24;
+  turnoHoras: 12 | 24;
   lugar: Lugar;
   preferenciaSexo: 'indiferente' | 'mujer' | 'hombre';
   formaPago: 'tarjeta' | 'efectivo';
@@ -100,8 +102,7 @@ export function pedidoNuevo(pacienteId = '', ahora = Date.now()): Pedido {
     pacienteId,
     modalidad: '',
     inicioLocal: inicioPropuesto(ahora),
-    duracionHoras: 2,
-    turnoHoras: 12,
+    turnoHoras: 24,
     lugar: {
       tipo: 'domicilio',
       calle: '',
@@ -152,7 +153,6 @@ export function cuerpoCotizacion(p: Pedido) {
     servicio: p.servicio,
     modalidad: p.modalidad,
     inicio,
-    ...(p.modalidad === 'visita' ? { duracionHoras: p.duracionHoras } : {}),
     ...(p.modalidad.startsWith('plan_') ? { turnoHoras: p.turnoHoras } : {}),
   };
 }
@@ -214,7 +214,7 @@ export interface SolicitudAnterior {
  */
 export function pedidoRepetido(
   anterior: SolicitudAnterior,
-  favorito: { prestadorId: string; nombre: string },
+  favorito: { prestadorId: string; nombre: string } | null,
   pacientesVigentes: readonly string[],
   ahora = Date.now(),
 ): Pedido {
@@ -243,8 +243,38 @@ export function pedidoRepetido(
       cama: l.cama ?? '',
     };
   }
-  p.favoritoId = favorito.prestadorId;
-  p.favoritoNombre = favorito.nombre;
+  if (favorito) {
+    p.favoritoId = favorito.prestadorId;
+    p.favoritoNombre = favorito.nombre;
+  }
+  return p;
+}
+
+const HORA = 3_600_000;
+
+/** Inicio del plan que seguiría a este sin hueco (null si no es una semana o no tiene turnos). */
+export function inicioContinuacion(anterior: Pick<SolicitudAnterior, 'modalidad' | 'turnos'>): number | null {
+  if (anterior.modalidad !== 'plan_7') return null;
+  const primero = Math.min(...anterior.turnos.map((x) => Date.parse(x.inicio)));
+  return Number.isFinite(primero) ? primero + DIAS_PLAN.plan_7 * 24 * HORA : null;
+}
+
+/**
+ * «Otra semana a continuación» (D-112): la misma semana, persona cuidada y lugar, empezando justo
+ * cuando acaba la anterior (dos semanas seguidas = 14 días), con las mismas horas al día. Si
+ * alguien ya la atiende, se le ofrece primero (favorito). Null si no es una semana.
+ */
+export function pedidoContinuacion(
+  anterior: SolicitudAnterior,
+  favorito: { prestadorId: string; nombre: string } | null,
+  pacientesVigentes: readonly string[],
+  ahora = Date.now(),
+): Pedido | null {
+  const inicio = inicioContinuacion(anterior);
+  if (inicio === null) return null;
+  const p = pedidoRepetido(anterior, favorito, pacientesVigentes, ahora);
+  p.inicioLocal = localHabana(inicio);
+  p.turnoHoras = anterior.turnos.length > DIAS_PLAN.plan_7 ? 24 : 12;
   return p;
 }
 

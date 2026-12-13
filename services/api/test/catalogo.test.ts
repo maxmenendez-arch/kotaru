@@ -30,7 +30,7 @@ describe.skipIf(!url)('catálogo con base legal (con Postgres)', () => {
     nombre: { 'es-CU': 'Cuidados básicos de enfermería', en: 'Basic nursing care' },
     descripcion: { 'es-CU': 'Signos vitales y curas sencillas.', en: 'Vital signs and simple wound care.' },
     certificacionesAceptadas: ['titulo_enfermeria'],
-    modalidades: ['visita', 'turno_12'],
+    modalidades: ['turno_12', 'turno_24'],
     admiteUrgente: true,
     admiteEfectivo: true,
     baseLegal: null,
@@ -120,7 +120,7 @@ describe.skipIf(!url)('catálogo con base legal (con Postgres)', () => {
         categoria: 'enfermeria_basica',
         nombre: 'Basic nursing care',
         descripcion: 'Vital signs and simple wound care.',
-        modalidades: ['visita', 'turno_12'],
+        modalidades: ['turno_12', 'turno_24'],
         admiteUrgente: true,
       },
     ]);

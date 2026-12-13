@@ -808,13 +808,11 @@ export function AltaTelefono({ api, idioma }: { api: Api; idioma: Idioma }) {
             etiqueta={t(idioma, 'panel.modalidad')}
             value={f.modalidad}
             onChange={(e) => cambiar('modalidad', e.target.value as FormularioAlta['modalidad'])}
-            opciones={['visita', 'turno_8', 'turno_12', 'turno_24'].map((v) => ({
+            opciones={['turno_12', 'turno_24'].map((v) => ({
               valor: v,
               etiqueta: estadoLegible(v),
             }))}
           />
-          {f.modalidad === 'visita' &&
-            campo('duracionHoras', 'panel.duracion', { type: 'number', min: 1, max: 3, step: 0.25 })}
           {campo('inicioLocal', 'panel.inicioCuba', { type: 'datetime-local', required: true })}
           <Selector
             etiqueta={t(idioma, 'panel.formaPago')}

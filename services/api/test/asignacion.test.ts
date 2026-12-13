@@ -302,7 +302,7 @@ describe.skipIf(!url)('oferta secuencial, explicación y concurrencia (con Postg
     const r = await pedir('POST', '/solicitudes', 'ana', {
       pacienteId,
       servicio: 'cuidados_basicos_enfermeria',
-      modalidad: 'turno_8',
+      modalidad: 'turno_12',
       inicio: new Date(instanteHabana(fecha(20), 9)).toISOString(),
       lugar: {
         tipo: 'domicilio',

@@ -22,8 +22,8 @@ describe('turnosDe: planes', () => {
     expect(t).toHaveLength(14);
     expect(t.every((x) => x.fin - x.inicio === 12 * HORA)).toBe(true);
     expect(t[1]!.inicio).toBe(t[0]!.fin);
-    expect(turnosDe({ modalidad: 'plan_15', inicio, turnoHoras: 12 })).toHaveLength(15);
-    expect(turnosDe({ modalidad: 'plan_30', inicio, turnoHoras: 8 })).toHaveLength(30);
+    expect(turnosDe({ modalidad: 'plan_3', inicio, turnoHoras: 12 })).toHaveLength(3);
+    expect(turnosDe({ modalidad: 'plan_30', inicio, turnoHoras: 12 })).toHaveLength(30);
   });
 });
 
@@ -158,8 +158,8 @@ describe.skipIf(!url)('planes y continuidad (con Postgres)', () => {
     await pool.end();
   });
 
-  it('un plan de 15 días se asigna completo, con continuidad para quien aceptó el primer turno', async () => {
-    const sid = await plan('plan_15', 12, 3);
+  it('dos semanas seguidas (D-112): la segunda empieza al acabar la primera y va primero a la misma persona', async () => {
+    const sid = await plan('plan_7', 12, 3);
     // Mientras nadie tenga el primer turno, solo se ofrece ese.
     const primera = await pendientes(sid);
     expect(primera).toHaveLength(1);
@@ -171,21 +171,27 @@ describe.skipIf(!url)('planes y continuidad (con Postgres)', () => {
 
     // Aceptado el primero, el resto del plan se le ofrece primero a ella (continuidad).
     const resto = await pendientes(sid);
-    expect(resto).toHaveLength(14);
+    expect(resto).toHaveLength(6);
     expect(resto.every((o) => o.prestador_id === titular)).toBe(true);
     // pertenencia: POST /ofertas/plan/:solicitudId/aceptar
     const ajena = PRESTADORAS.find((n) => n !== nombreDe(titular))!;
     expect((await pedir('POST', `/ofertas/plan/${sid}/aceptar`, ajena)).statusCode).toBe(404);
     const r = (await pedir('POST', `/ofertas/plan/${sid}/aceptar`, nombreDe(titular))).json();
-    expect(r.aceptados + r.noCaben).toBe(14);
-    expect(r.noCaben).toBeGreaterThan(0); // 15 días de 12 h superan su máximo semanal: rotación
-
+    expect(r.aceptados + r.noCaben).toBe(6);
     await todosAceptan(sid);
-    const turnos = await turnosDelPlan(sid);
-    expect(turnos).toHaveLength(15);
-    expect(turnos.every((x) => x.prestador_id)).toBe(true);
-    expect(turnos.filter((x) => x.prestador_id === titular).length).toBeGreaterThanOrEqual(10);
+    const semana1 = await turnosDelPlan(sid);
+    expect(semana1).toHaveLength(7);
+    expect(semana1.every((x) => x.prestador_id)).toBe(true);
     expect((await pedir('GET', `/solicitudes/${sid}`, 'ana')).json().estado).toBe('asignada');
+
+    // La segunda semana empieza justo 7 días después y se le ofrece primero a quien hizo la primera.
+    const sid2 = await plan('plan_7', 12, 10, { favoritoId: titular });
+    const semana2 = await turnosDelPlan(sid2);
+    expect(semana2).toHaveLength(7);
+    expect(semana2[0]!.inicio.getTime() - semana1[0]!.inicio.getTime()).toBe(7 * 24 * HORA);
+    expect((await pendientes(sid2))[0]!.prestador_id).toBe(titular);
+    await todosAceptan(sid2);
+    expect((await turnosDelPlan(sid2)).every((x) => x.prestador_id)).toBe(true);
     await sinConflictos();
   }, 120_000);
 

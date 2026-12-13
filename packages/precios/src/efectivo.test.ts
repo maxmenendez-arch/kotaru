@@ -12,7 +12,7 @@ const comision = { general: 0.2, desdeCuartoServicioMismoCliente: 0.15, planes: 
 const reglas: ReglasEfectivo = {
   duracionMaximaHoras: 24,
   importeMaximoUsd: 60,
-  exigeTarjeta: ['plan_7', 'plan_15', 'plan_30', 'membresia'],
+  exigeTarjeta: ['plan_3', 'plan_7', 'plan_30', 'membresia'],
   clienteNuevoRequiereLlamada: true,
   limiteDeudaPrestadorUsd: 50,
   monedas: ['USD', 'CUP'],
@@ -21,8 +21,8 @@ const reglas: ReglasEfectivo = {
 const peticion = (cambios: Partial<PeticionEfectivo> = {}): PeticionEfectivo => ({
   flagEfectivo: true,
   servicioAdmiteEfectivo: true,
-  modalidad: 'turno_8',
-  horas: 8,
+  modalidad: 'turno_12',
+  horas: 12,
   totalCentavos: 2800,
   tasaCup: 400,
   clienteNuevo: false,

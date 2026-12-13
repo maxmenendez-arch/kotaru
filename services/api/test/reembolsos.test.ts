@@ -50,7 +50,7 @@ describe.skipIf(!url)('cancelaciones y reembolsos (con Postgres)', () => {
   };
 
   /** Solicitud con tarjeta ya cobrada y asignada a la enfermera; `horasAntes` mueve el inicio del turno. */
-  async function pagada(horasAntes: number | null, modalidad = 'turno_8') {
+  async function pagada(horasAntes: number | null, modalidad = 'turno_12') {
     const r = await pedir('POST', '/solicitudes', 'ana', {
       pacienteId,
       servicio: 'cuidados_basicos_enfermeria',
@@ -224,7 +224,7 @@ describe.skipIf(!url)('cancelaciones y reembolsos (con Postgres)', () => {
   });
 
   it('reembolso manual: hasta el umbral en el acto; por encima, doble aprobación de otra persona', async () => {
-    const { sid, pagoId, precio } = await pagada(null, 'turno_24');
+    const { sid, pagoId, precio } = await pagada(null, 'plan_7');
     expect(precio).toBeGreaterThan(8000);
     const asientoDe = async (rid: string) =>
       (

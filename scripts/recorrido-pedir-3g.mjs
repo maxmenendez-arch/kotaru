@@ -21,20 +21,20 @@ const catalogo = [
     codigo: 'cuidados_basicos_enfermeria',
     nombre: 'Cuidados básicos de enfermería',
     descripcion: 'Signos vitales, medicación indicada, curas sencillas',
-    modalidades: ['visita', 'turno_8', 'turno_12', 'turno_24', 'plan_7'],
+    modalidades: ['turno_12', 'turno_24', 'plan_3', 'plan_7', 'plan_30'],
     admiteUrgente: true,
   },
   {
     codigo: 'cuidado_adulto_mayor',
     nombre: 'Cuidado de adulto mayor',
     descripcion: 'Compañía, aseo, comidas, movilización',
-    modalidades: ['turno_8', 'turno_12', 'turno_24', 'plan_7', 'plan_15', 'plan_30'],
+    modalidades: ['turno_12', 'turno_24', 'plan_3', 'plan_7', 'plan_30'],
     admiteUrgente: true,
   },
 ];
 const cotizacion = {
   urgente: false,
-  precio: { totalCentavos: 5400, referenciaCup: null },
+  precio: { totalCentavos: 1200, referenciaCup: null },
   formasPago: {
     tarjeta: { disponible: true },
     efectivo: { disponible: false, motivo: 'duracion_excede_efectivo', variables: { horas: 8 } },

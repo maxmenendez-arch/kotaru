@@ -40,7 +40,7 @@ describe.skipIf(!url)('panel: monitor, cola y alta por teléfono (con Postgres)'
   const solicitud = (cambios: object = {}) => ({
     pacienteId,
     servicio: 'cuidados_basicos_enfermeria',
-    modalidad: 'turno_8',
+    modalidad: 'turno_12',
     inicio: dia(3, 9),
     lugar,
     preferenciaSexo: 'indiferente',
