@@ -946,10 +946,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "parcial",
-      "intentos": 3,
+      "estado": "en_curso",
+      "intentos": 4,
       "nota": "Parte 2b: Tras el turno (estrellas, chips, Reportar un problema aparte; D-99), desplegada 20261213-0351-d619c6b; Seguimiento y Tras el turno capturados en es y en a 390, 1280 y 360 px al 200 % sin desbordes. Faltan: Mi cuenta, invitación de familiares y captura de la Bitácora con entradas.",
-      "actualizado": "2026-12-13T03:58:29.238Z"
+      "actualizado": "2026-12-13T04:12:01.100Z"
     },
     {
       "id": "F1-49",
