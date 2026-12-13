@@ -388,6 +388,27 @@ dd {
 .formulario > p.detalle {
   margin: 0;
 }
+/* Formularios en rejilla en escritorio (D-105): desde 64 rem los campos cortos van en dos columnas y el
+   formulario se ensancha hasta 56 rem; el título, el texto largo, los avisos y el botón ocupan la fila
+   entera. Por debajo de 64 rem siguen en una columna de 36 rem, como antes. */
+@media (min-width: 64rem) {
+  .formulario--rejilla {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--e24-espacio4);
+    align-items: start;
+    max-width: 56rem;
+  }
+  .formulario--rejilla > * {
+    grid-column: 1 / -1;
+  }
+  .formulario--rejilla > .e24-campo {
+    grid-column: auto;
+    margin-bottom: 0;
+  }
+  .formulario--rejilla > button {
+    justify-self: start;
+  }
+}
 /* Panel 2 (F1-33): explicación de la asignación y configuración. */
 .lista-explicacion {
   padding-left: 1.5rem;

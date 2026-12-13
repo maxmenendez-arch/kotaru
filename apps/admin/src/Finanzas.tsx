@@ -190,7 +190,12 @@ export function PedirReembolso({ api, idioma, alPedir }: { api: Api; idioma: Idi
   };
 
   return (
-    <form className="formulario" onSubmit={(e) => void pedir(e)} noValidate aria-labelledby="titulo-pedir-reembolso">
+    <form
+      className="formulario formulario--rejilla"
+      onSubmit={(e) => void pedir(e)}
+      noValidate
+      aria-labelledby="titulo-pedir-reembolso"
+    >
       <h3 id="titulo-pedir-reembolso">{t(idioma, 'panel.fin.pedir')}</h3>
       <Campo
         etiqueta={t(idioma, 'panel.fin.solicitudId')}
@@ -507,7 +512,12 @@ export function Conciliaciones({ api, idioma, ahora }: { api: Api; idioma: Idiom
           ))}
         </ul>
       )}
-      <form className="formulario" onSubmit={(e) => void repetir(e)} noValidate aria-labelledby="titulo-repetir">
+      <form
+        className="formulario formulario--rejilla"
+        onSubmit={(e) => void repetir(e)}
+        noValidate
+        aria-labelledby="titulo-repetir"
+      >
         <h4 id="titulo-repetir">{t(idioma, 'panel.fin.repetir')}</h4>
         <Campo
           etiqueta={t(idioma, 'panel.fin.fecha')}

@@ -12,6 +12,7 @@ import {
   grupoRespuesta,
   horaCuba,
   tasaDesdeTexto,
+  textoRespuesta,
 } from './logica';
 
 /* Panel 2 (F1-33): explicación de cada asignación, asignación manual con motivo y configuración. */
@@ -115,7 +116,7 @@ export function VistaTurnoExplicado({ turno, idioma }: { turno: TurnoExplicado; 
               <span className="explicacion__marcas">
                 <span className={`e24-chip estado-panel estado-panel--${grupoRespuesta(o.respuesta)}`}>
                   {o.respuesta
-                    ? `${o.respuesta}${o.motivo ? ` (${o.motivo})` : ''}`
+                    ? textoRespuesta(idioma, o.respuesta, o.motivo)
                     : t(idioma, 'panel.respuestaPendiente', { hora: horaCuba(o.venceEn) })}
                 </span>
               </span>

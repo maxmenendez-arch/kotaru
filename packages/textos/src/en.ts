@@ -693,6 +693,22 @@ export const en: Textos = {
       calificacion_baja: 'low rating',
       deuda_efectivo: 'cash debt above the limit',
     },
+    respuesta: {
+      aceptada: 'accepted',
+      rechazada: 'declined',
+      vencida: 'expired without an answer',
+      anulada: 'withdrawn',
+    },
+    motivoOferta: {
+      enfermedad: 'illness',
+      emergencia: 'emergency',
+      otro_trabajo: 'another job at that time',
+      distancia: 'too far away',
+      horario: 'the hours do not suit',
+      personal: 'personal reason',
+      conflicto_de_horario: 'schedule conflict',
+      asignacion_manual: 'manual assignment',
+    },
   },
   prestador: {
     sync: {

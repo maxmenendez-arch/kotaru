@@ -12,6 +12,7 @@ import {
   puedeEditarConfiguracion,
   puedeVerAsignacion,
   tasaDesdeTexto,
+  textoRespuesta,
 } from './logica';
 import { Asignacion, FormularioManual, VistaTurnoExplicado } from './Panel2';
 
@@ -129,11 +130,26 @@ describe('panel 2: asignación manual (F1-33)', () => {
     expect(grupoRespuesta('anulada')).toBe('cerrado');
     const en = renderToStaticMarkup(<VistaTurnoExplicado turno={turno()} idioma="en" />);
     expect(en).toContain('outside their area');
+    // F1-49: la respuesta y el motivo salen en el idioma del panel, no con el valor de la API.
+    expect(en).toContain('estado-panel--atencion">declined (illness)');
+    expect(en).not.toContain('rechazada');
     const asignado = renderToStaticMarkup(
       <VistaTurnoExplicado turno={turno({ prestadorId: 'b', manual: true, escaladoEn: null })} idioma="es-CU" />,
     );
     expect(asignado).toContain('Asignado a Berta Sintética');
     expect(asignado).toContain('asignación manual');
+  });
+
+  it('textoRespuesta: traduce respuesta y motivo, deja el detalle del prestador y lo desconocido tal cual', () => {
+    expect(textoRespuesta('es-CU', 'aceptada', null)).toBe('aceptada');
+    expect(textoRespuesta('en', 'vencida', null)).toBe('expired without an answer');
+    expect(textoRespuesta('es-CU', 'rechazada', 'otro_trabajo')).toBe('rechazada (otro trabajo a esa hora)');
+    expect(textoRespuesta('en', 'rechazada', 'personal: mi hija está enferma')).toBe(
+      'declined (personal reason: mi hija está enferma)',
+    );
+    expect(textoRespuesta('en', 'anulada', 'conflicto_de_horario')).toBe('withdrawn (schedule conflict)');
+    expect(textoRespuesta('es-CU', 'anulada', 'asignacion_manual')).toBe('anulada (asignación manual)');
+    expect(textoRespuesta('en', 'nueva_respuesta', 'motivo_nuevo')).toBe('nueva_respuesta (motivo_nuevo)');
   });
 
   it('el formulario pide el motivo como obligatorio y ofrece a los elegibles', () => {

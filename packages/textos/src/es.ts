@@ -698,6 +698,22 @@ export const es = {
       calificacion_baja: 'calificación baja',
       deuda_efectivo: 'deuda de efectivo por encima del límite',
     },
+    respuesta: {
+      aceptada: 'aceptada',
+      rechazada: 'rechazada',
+      vencida: 'venció sin respuesta',
+      anulada: 'anulada',
+    },
+    motivoOferta: {
+      enfermedad: 'enfermedad',
+      emergencia: 'emergencia',
+      otro_trabajo: 'otro trabajo a esa hora',
+      distancia: 'le queda lejos',
+      horario: 'no le viene el horario',
+      personal: 'motivo personal',
+      conflicto_de_horario: 'conflicto de horario',
+      asignacion_manual: 'asignación manual',
+    },
   },
   prestador: {
     sync: {

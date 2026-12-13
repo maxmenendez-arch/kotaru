@@ -168,6 +168,26 @@ export function grupoRespuesta(respuesta: string | null): GrupoEstado {
   return 'atencion';
 }
 
+/** Texto traducido de una clave del panel; si no existe, el valor tal cual (la API puede traer uno nuevo). */
+const traducido = (idioma: Idioma, clave: string, valor: string) => {
+  const texto = t(idioma, clave as ClaveTexto);
+  return texto === clave ? valor : texto;
+};
+
+/**
+ * Respuesta de una oferta en palabras del idioma del panel. La API guarda el motivo del rechazo como
+ * «motivo» o «motivo: detalle»: se traduce la clave del motivo y el detalle (lo escribió el prestador)
+ * se deja tal cual. Una oferta sin responder no pasa por aquí: la vista pone su texto con la hora.
+ */
+export function textoRespuesta(idioma: Idioma, respuesta: string, motivo: string | null): string {
+  const r = traducido(idioma, `panel.respuesta.${respuesta}`, respuesta);
+  if (!motivo) return r;
+  const corte = motivo.indexOf(': ');
+  const clave = corte === -1 ? motivo : motivo.slice(0, corte);
+  const detalle = corte === -1 ? '' : motivo.slice(corte);
+  return `${r} (${traducido(idioma, `panel.motivoOferta.${clave}`, clave)}${detalle})`;
+}
+
 /* ── Panel 2 (F1-33): asignación y configuración ─────────────────────────────────────────── */
 
 /** Quién ve la explicación de la asignación (la API exige lo mismo). */
