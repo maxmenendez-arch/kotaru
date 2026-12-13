@@ -946,10 +946,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "en_curso",
+      "estado": "parcial",
       "intentos": 2,
-      "nota": "Parte 1: Pedir (5 pasos) y Seguimiento con el estilo de D-94, capturas a 390 y 1280 en es-CU y en, 360 px al 200 % sin desbordes (D-97). Faltan: Bitácora como línea de tiempo, chat con burbujas, Tras el turno, Mi cuenta e invitación de familiares.",
-      "actualizado": "2026-12-13T03:12:02.403Z"
+      "nota": "Parte 2a: Bitácora como línea de tiempo (D-98), desplegada 20261213-0322-10eceaa. Faltan: capturas de la Bitácora con el stack local, Tras el turno, Mi cuenta, invitación de familiares y Seguimiento en en.",
+      "actualizado": "2026-12-13T03:30:45.154Z"
     },
     {
       "id": "F1-49",
