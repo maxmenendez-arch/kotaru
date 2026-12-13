@@ -825,6 +825,14 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Decisiones nuevas: ninguna.
 - Pendiente para la siguiente pasada: no hay pasadas programadas. Para retomar: añadir trabajos a `docs/nocturno/cola.json` (versionado legal, huecos operativos y fase 2, ver el informe final) y reactivar las dos tareas; F1-18 y F1-37 en cuanto lleguen las credenciales de TropiPay y el `EXPO_TOKEN`.
 
-## 2026-12-13 05:38 (La Habana) · Fin de la construcción · tarea desactivada
+## 2026-12-13 06:38 (La Habana) · Fin de la construcción · tarea desactivada
 
 - Qué se hizo: `cola.mjs vigente` salió con 4 y `docs/nocturno/INFORME-FINAL.md` ya existía, así que, según `PROCEDIMIENTO.md`, esta pasada solo desactivó su propia tarea, «enfermera24 · Construcción nocturna (:37)». Las dos tareas de construcción quedan desactivadas. Sin cambios de código, sin despliegue y sin aviso nuevo a Max.
+
+## 2026-12-13 12:08 (La Habana) · Precios por modalidad (sesión con Max) · hecho
+
+- Qué se hizo: a pedido de Max, precios por modalidad (D-112). Acompañamiento y cuidado: medio día (12 h, de día o de noche) 10 USD, día completo 18, 3 días 50, semana 110, mes 400; enfermería un 20 % más (12, 22, 60, 132, 480). Planes de 12 h al día en proporción. Se quitan la visita corta, el turno de 8 h, los planes de 8 h al día y el plan de 15 días; nuevo plan de 3 días y botón «Contratar otra semana a continuación» en el seguimiento de una semana (dos semanas seguidas). Se mantienen la urgencia (+25 %) y el festivo (+50 %, ahora sobre la parte que cae en festivo); sin descuento de membresía. Migración 0034 (restricciones, catálogo y configuración «precios» y `efectivo.exigeTarjeta`, con auditoría). Panel: el alta por teléfono ofrece medio día o día completo.
+- Pruebas: 842 en verde (antes 840). `pnpm verificar` en verde.
+- Desplegado: 20261213-1600-bd6b24d (16:08 UTC: `api`, `db` y `redis` healthy; «migraciones: 1 nuevas, 33 previas»; «API 20261213-1600-bd6b24d (piloto) escuchando»; «worker 20261213-1600-bd6b24d en marcha»). Sigue sin haber cuenta de administrador: el reinicio generó un código de alta nuevo (en el registro de `api`).
+- Decisiones nuevas: D-112.
+- Pendiente: F1-18 (TropiPay) sigue esperando las claves de API de la sandbox (client_id y client_secret).
