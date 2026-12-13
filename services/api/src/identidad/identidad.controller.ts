@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiBody, type ApiBodyOptions, ApiTags } from '@nestjs/sw
 import { z } from 'zod';
 import { validar } from '../comun/validar';
 import { Autenticado, Publico, Yo } from './acceso';
+import { AdministradorInicialServicio, codigoAltaAdmin } from './administrador-inicial.servicio';
 import { BajaServicio, pedirBaja } from './baja.servicio';
 import { ContrasenaServicio, entrarConContrasena, fijarContrasena } from './contrasena.servicio';
 import { DobleFactorServicio } from './doble-factor.servicio';
@@ -37,6 +38,7 @@ export class IdentidadController {
     private readonly sesiones: SesionesServicio,
     private readonly dobleFactor: DobleFactorServicio,
     private readonly contrasena: ContrasenaServicio,
+    private readonly administradorInicial: AdministradorInicialServicio,
   ) {}
 
   /** Envía un código de un solo uso por SMS (teléfono) o email. Misma respuesta exista o no la cuenta. */
@@ -121,6 +123,21 @@ export class IdentidadController {
   @ApiBody({ schema: { type: 'object', required: ['codigo'], properties: { codigo: { type: 'string' } } } })
   async segundoFactor(@Yo() yo: Identidad, @Body() cuerpo: unknown) {
     return this.dobleFactor.verificar(yo, validar(conCodigo2fa, cuerpo).codigo);
+  }
+
+  /**
+   * Alta de la primera cuenta de administración (D-96): con el código de un solo uso que la API escribe en
+   * su registro mientras no hay ningún administrador. La cuenta de la sesión recibe el rol y una sesión
+   * nueva sin doble factor, que solo sirve para configurarlo.
+   */
+  @Post('administrador-inicial')
+  @LimiteFrecuencia('acceso')
+  @HttpCode(200)
+  @Autenticado()
+  @ApiBearerAuth()
+  @ApiBody({ schema: { type: 'object', required: ['codigo'], properties: { codigo: { type: 'string' } } } })
+  async administrador(@Yo() yo: Identidad, @Body() cuerpo: unknown, @Ip() ip: string) {
+    return this.administradorInicial.canjear(yo, validar(codigoAltaAdmin, cuerpo), ip);
   }
 
   /** Cambia el token de renovación por uno nuevo y un acceso nuevo. Reutilizar uno gastado revoca la sesión. */

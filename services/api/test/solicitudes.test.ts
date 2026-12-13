@@ -188,6 +188,8 @@ describe.skipIf(!url)('solicitudes con precio cerrado (con Postgres)', () => {
   });
 
   it('rechaza servicios inactivos, zonas sin servicio, pacientes ajenos e inicios imposibles', async () => {
+    // Desde la migración 0033 los dos servicios vienen activos (D-96): se desactiva uno para la prueba.
+    await pool.query(`UPDATE servicio_catalogo SET activo = false WHERE codigo = 'acompanamiento_cuidado'`);
     expect((await pedir('POST', '/solicitudes', 'ana', base({ servicio: 'acompanamiento_cuidado' }))).json()).toEqual({
       error: 'servicio_no_disponible',
     });

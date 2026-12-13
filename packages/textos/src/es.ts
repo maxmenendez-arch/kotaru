@@ -108,6 +108,13 @@ export const es = {
     entrarTitulo: 'Entrar al panel',
     entrarAyuda: 'Solo para el personal. Necesitas tu código de un solo uso y tu aplicación de doble factor.',
     sinPermiso: 'Esta cuenta no es del personal. El panel solo admite personal con doble factor.',
+    altaAdmin: {
+      tengoCodigo: 'Tengo un código de alta de administrador',
+      codigo: 'Código de alta de administrador',
+      ayuda:
+        'Solo existe mientras no hay ninguna cuenta de administración: sale en el registro del contenedor «api» del servidor (16 letras y cifras en grupos de 4, vale 24 horas). Esta cuenta pasará a administradora y después configurarás el doble factor.',
+      activar: 'Hacer administradora esta cuenta',
+    },
     codigo2fa: 'Código de tu aplicación de doble factor (o uno de recuperación)',
     verificar2fa: 'Verificar',
     configurar2fa: 'Configura el doble factor',

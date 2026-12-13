@@ -30,6 +30,7 @@ import { BajaServicio } from './identidad/baja.servicio';
 import { CopiasServicio } from './copias/copias.servicio';
 import { ExportacionServicio } from './identidad/exportacion.servicio';
 import { DobleFactorServicio } from './identidad/doble-factor.servicio';
+import { AdministradorInicialServicio } from './identidad/administrador-inicial.servicio';
 import { IdentidadServicio } from './identidad/identidad.servicio';
 import { SesionesServicio } from './identidad/sesiones.servicio';
 import { FirmaTokens } from './identidad/tokens';
@@ -182,6 +183,7 @@ export class AppModule {
       IdentidadServicio,
       SesionesServicio,
       DobleFactorServicio,
+      AdministradorInicialServicio,
       ContrasenaServicio,
       ExportacionServicio,
       BajaServicio,

@@ -21,6 +21,17 @@ La contraseña de la vista previa (usuario `vista`) la genera el contenedor `web
 
 Pendiente de que Max lo consiga: proveedor de SMS.
 
+## Primera cuenta de administrador (D-96)
+
+Mientras no hay ninguna cuenta con el rol `administrador`, la API escribe al arrancar un código de un solo uso en su registro. Para canjearlo:
+
+1. hPanel → VPS → Docker Manager → `enfermera24` → contenedor `api` → registros: busca la línea «ALTA DE ADMINISTRADOR» y copia el código (16 letras y cifras en grupos de 4). Vale 24 horas y admite 5 intentos fallidos; si caducó o se bloqueó, reinicia el proyecto y sale uno nuevo (cada arranque anula el anterior).
+2. Entra en `panel.enfermera24.com` con tu cuenta. En la vista previa no salen SMS: usa un email de `demo.enfermera24.com` (el código de entrada sale en pantalla, D-32), mejor uno difícil de adivinar, porque cualquiera con la contraseña de la vista previa puede pedir el código de esa dirección.
+3. Saldrá «Esta cuenta no es del personal». Pulsa «Tengo un código de alta de administrador», escribe el código y «Hacer administradora esta cuenta».
+4. Configura el doble factor en el acto (clave o enlace en tu aplicación de códigos y el primer código) y guarda los códigos de recuperación. Hasta entonces la cuenta no puede usar el panel; una vez configurado, nadie más puede cambiarlo.
+
+Queda auditado como `alta_administrador_inicial`. En cuanto hay un administrador no se genera ningún código más.
+
 ## Credenciales de TropiPay (F1-18, D-31)
 
 El adaptador está hecho y probado con respuestas grabadas; mientras no haya claves, la API sigue con la pasarela simulada.

@@ -18,6 +18,8 @@ const url = process.env.DATABASE_URL_PRUEBAS;
 
 describe.skipIf(!url)('catálogo con base legal (con Postgres)', () => {
   let pool: Pool;
+  let trasMigrar: unknown[] = [];
+  let auditoriaMigracion: unknown[] = [];
   let app: NestFastifyApplication;
   let admin: string;
   let cliente: string;
@@ -41,6 +43,19 @@ describe.skipIf(!url)('catálogo con base legal (con Postgres)', () => {
     pool = new Pool({ connectionString: url });
     await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
     await migrar(pool, join(__dirname, '..', 'migraciones'));
+    // Lo que dejó la migración 0033 (base legal dada por Max, D-96); después se vuelve al estado sembrado
+    // para probar las reglas desde cero.
+    trasMigrar = (
+      await pool.query(`SELECT codigo, activo, base_legal, autorizacion_numero FROM servicio_catalogo ORDER BY codigo`)
+    ).rows;
+    auditoriaMigracion = (
+      await pool.query(
+        `SELECT actor, actor_rol, accion, entidad_id FROM auditoria WHERE entidad = 'servicio_catalogo' ORDER BY id`,
+      )
+    ).rows;
+    await pool.query(
+      `UPDATE servicio_catalogo SET activo = false, base_legal = NULL, autorizacion_numero = NULL, autorizacion_vence = NULL`,
+    );
     const entorno = leerEntorno({ NODE_ENV: 'test', DATABASE_URL: url!, E24_SECRETO_JWT: 'c'.repeat(48) });
     app = await crearAplicacion(entorno, pool);
     await app.init();
@@ -56,6 +71,15 @@ describe.skipIf(!url)('catálogo con base legal (con Postgres)', () => {
   afterAll(async () => {
     await app.close();
     await pool.end();
+  });
+
+  it('la migración 0033 activa los dos servicios con la base legal de Max (sin línea de auditoría: la traza es la migración)', () => {
+    const base = 'Nuevas medidas anunciadas a puerta cerrada a empresas de la industria';
+    expect(trasMigrar).toEqual([
+      { codigo: 'acompanamiento_cuidado', activo: true, base_legal: base, autorizacion_numero: '500-03' },
+      { codigo: 'cuidados_basicos_enfermeria', activo: true, base_legal: base, autorizacion_numero: '500-02' },
+    ]);
+    expect(auditoriaMigracion).toEqual([]);
   });
 
   it('siembra los dos servicios autorizados, inactivos hasta registrar su autorización', async () => {

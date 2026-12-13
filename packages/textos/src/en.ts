@@ -107,6 +107,13 @@ export const en: Textos = {
     entrarTitulo: 'Sign in to the panel',
     entrarAyuda: 'Staff only. You need your one-time code and your two-factor app.',
     sinPermiso: 'This account is not staff. The panel only admits staff with two-factor authentication.',
+    altaAdmin: {
+      tengoCodigo: 'I have a first-administrator code',
+      codigo: 'First-administrator code',
+      ayuda:
+        'It only exists while there is no administrator account: it is in the log of the server’s “api” container (16 letters and digits in groups of 4, valid for 24 hours). This account will become an administrator and then you will set up two-factor authentication.',
+      activar: 'Make this account an administrator',
+    },
     codigo2fa: 'Code from your two-factor app (or a recovery code)',
     verificar2fa: 'Verify',
     configurar2fa: 'Set up two-factor authentication',

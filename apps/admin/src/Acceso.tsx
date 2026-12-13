@@ -20,6 +20,9 @@ export function Acceso({ api, idioma, alEntrar }: { api: Api; idioma: Idioma; al
   const [recuperacion, setRecuperacion] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [codigoDemo, setCodigoDemo] = useState<string | null>(null);
+  const [altaAbierta, setAltaAbierta] = useState(false);
+  const [codigoAlta, setCodigoAlta] = useState('');
 
   const intentar = async (fn: () => Promise<void>) => {
     setOcupado(true);
@@ -36,14 +39,19 @@ export function Acceso({ api, idioma, alEntrar }: { api: Api; idioma: Idioma; al
   const enviar = (e: FormEvent) => {
     e.preventDefault();
     void intentar(async () => {
-      if (paso === 'destino') {
-        await api.publica('POST', '/auth/codigo', { destino, idioma });
+      if (paso === 'destino' || paso === 'sin_permiso') {
+        if (paso === 'sin_permiso') await api.salir();
+        // En la vista previa, las direcciones de demo.enfermera24.com reciben el código en pantalla (D-32).
+        const r = await api.publica<{ codigoDemo?: string }>('POST', '/auth/codigo', { destino, idioma });
+        setCodigoDemo(r.codigoDemo ?? null);
         setPaso('codigo');
       } else if (paso === 'codigo') {
         const r = await api.publica<Sesion & RespuestaEntrada>('POST', '/auth/verificar', { destino, codigo });
         api.abrir(r);
         const siguiente = pasoTrasEntrar(r);
-        if (siguiente === 'sin_permiso') await api.salir();
+        setCodigoDemo(null);
+        // Sin rol del personal la sesión sigue abierta solo para canjear un código de alta de administrador
+        // (D-96); se cierra al cambiar de cuenta.
         if (siguiente === 'configurar_2fa') setConfig(await api.pedir('POST', '/yo/2fa/iniciar'));
         setPaso(siguiente);
       } else if (paso === 'codigo_2fa') {
@@ -60,11 +68,53 @@ export function Acceso({ api, idioma, alEntrar }: { api: Api; idioma: Idioma; al
     });
   };
 
+  const canjearAlta = (e: FormEvent) => {
+    e.preventDefault();
+    void intentar(async () => {
+      const r = await api.pedir<Sesion & RespuestaEntrada>('POST', '/auth/administrador-inicial', {
+        codigo: codigoAlta,
+      });
+      api.abrir(r);
+      setAltaAbierta(false);
+      setCodigoAlta('');
+      if (r.tiene2fa) setPaso('codigo_2fa');
+      else {
+        setConfig(await api.pedir('POST', '/yo/2fa/iniciar'));
+        setPaso('configurar_2fa');
+      }
+    });
+  };
+
   return (
     <Tarjeta titulo={t(idioma, 'panel.entrarTitulo')}>
       <p>{t(idioma, 'panel.entrarAyuda')}</p>
       {error && <Aviso tipo="peligro">{t(idioma, 'panel.errorApi', { codigo: error })}</Aviso>}
       {paso === 'sin_permiso' && <Aviso tipo="atencion">{t(idioma, 'panel.sinPermiso')}</Aviso>}
+      {paso === 'codigo' && codigoDemo && (
+        <Aviso tipo="info">{t(idioma, 'cliente.codigoDemo', { codigo: codigoDemo })}</Aviso>
+      )}
+      {paso === 'sin_permiso' &&
+        (altaAbierta ? (
+          <form onSubmit={canjearAlta} className="formulario">
+            <Campo
+              etiqueta={t(idioma, 'panel.altaAdmin.codigo')}
+              ayuda={t(idioma, 'panel.altaAdmin.ayuda')}
+              value={codigoAlta}
+              onChange={(e) => setCodigoAlta(e.target.value)}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              required
+            />
+            <Boton type="submit" cargando={ocupado}>
+              {t(idioma, 'panel.altaAdmin.activar')}
+            </Boton>
+          </form>
+        ) : (
+          <Boton variante="texto" onClick={() => setAltaAbierta(true)}>
+            {t(idioma, 'panel.altaAdmin.tengoCodigo')}
+          </Boton>
+        ))}
       {paso === 'recuperacion' ? (
         <>
           <Aviso tipo="atencion">{t(idioma, 'panel.codigosRecuperacion')}</Aviso>
@@ -85,7 +135,11 @@ export function Acceso({ api, idioma, alEntrar }: { api: Api; idioma: Idioma; al
               value={destino}
               onChange={(e) => {
                 setDestino(e.target.value);
-                if (paso === 'sin_permiso') setPaso('destino');
+                if (paso === 'sin_permiso') {
+                  void api.salir();
+                  setAltaAbierta(false);
+                  setPaso('destino');
+                }
               }}
               autoComplete="username"
               required
