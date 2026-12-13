@@ -123,6 +123,7 @@ import {
   type Operacion,
   type TipoOperacion,
 } from './sincronizacion';
+import { conMayuscula, esEstadoTurno, fechaEnPalabras, type GrupoEstado, grupoEstadoTurno } from './presentacion';
 import { tema } from './tema';
 
 const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'https://enfermera24.com/api/v1';
@@ -229,9 +230,15 @@ export default function App() {
             <View style={e.marcaBarraH} />
             <View style={e.marcaPunto} />
           </View>
-          <Text style={e.titulo} accessibilityRole="header">
-            {t('prestador.titulo')}
-          </Text>
+          <View style={e.marcaTextos} accessibilityRole="header" accessibilityLabel={t('prestador.titulo')}>
+            {t('prestador.titulo')
+              .split(' · ')
+              .map((parte, i) => (
+                <Text key={parte} style={i === 0 ? e.titulo : e.tituloZona} numberOfLines={1}>
+                  {parte}
+                </Text>
+              ))}
+          </View>
         </View>
         <Pressable
           accessibilityRole="button"
@@ -452,18 +459,27 @@ function Ofertas({ api, idioma, t, alPerderSesion }: Props & { alPerderSesion: (
       {lista.map((o) => {
         const c = cuentaAtras(o.venceEn, ahora);
         return (
-          <View key={o.id} style={e.tarjeta}>
-            {o.urgente && <Text style={e.urgente}>{t('prestador.urgente')}</Text>}
-            <Text style={[e.cuenta, c.apurada && e.apurada]} accessibilityLiveRegion="polite">
-              {c.vencida ? t('prestador.vencida') : t('prestador.venceEn', { tiempo: c.texto })}
-            </Text>
-            <Text style={e.texto}>{franja(o.inicio, o.fin, idioma)}</Text>
-            <Text style={e.texto}>{t('prestador.municipio', { municipio: o.municipio })}</Text>
-            {o.edadPaciente !== null && (
-              <Text style={e.texto}>
-                {t('prestador.paciente', { sexo: o.sexoPaciente ?? '—', edad: o.edadPaciente })}
-              </Text>
-            )}
+          <View key={o.id} style={[e.tarjeta, o.urgente && e.tarjetaUrgente]}>
+            <View style={e.fila}>
+              {o.urgente && <Etiqueta grupo="peligro">{t('prestador.urgente')}</Etiqueta>}
+              <View style={[e.cuentaAtras, (c.apurada || c.vencida) && e.cuentaAtrasApurada]}>
+                <Text
+                  style={[e.cuentaAtrasTexto, (c.apurada || c.vencida) && e.cuentaAtrasTextoApurada]}
+                  accessibilityLiveRegion="polite"
+                >
+                  {c.vencida ? t('prestador.vencida') : t('prestador.venceEn', { tiempo: c.texto })}
+                </Text>
+              </View>
+            </View>
+            <Text style={e.franja}>{conMayuscula(franja(o.inicio, o.fin, idioma))}</Text>
+            <View style={e.datos}>
+              <Text style={e.texto}>{t('prestador.municipio', { municipio: o.municipio })}</Text>
+              {o.edadPaciente !== null && (
+                <Text style={e.texto}>
+                  {t('prestador.paciente', { sexo: o.sexoPaciente ?? '—', edad: o.edadPaciente })}
+                </Text>
+              )}
+            </View>
             <Text style={e.suave}>{t('prestador.sinDireccion')}</Text>
             {rechazando === o.id ? (
               <View>
@@ -517,16 +533,30 @@ function Agenda({
       {datos && dias.length === 0 && <Text style={e.texto}>{t('prestador.sinAgenda')}</Text>}
       {dias.map((d) => (
         <View key={d.fecha}>
-          <Text style={e.subtitulo} accessibilityRole="header">
-            {d.etiqueta === 'hoy' ? t('prestador.hoy') : d.etiqueta === 'manana' ? t('prestador.manana') : d.fecha}
-          </Text>
+          <View style={e.dia}>
+            <Text style={e.subtitulo} accessibilityRole="header">
+              {d.etiqueta === 'hoy'
+                ? t('prestador.hoy')
+                : d.etiqueta === 'manana'
+                  ? t('prestador.manana')
+                  : conMayuscula(fechaEnPalabras(d.fecha, idioma))}
+            </Text>
+            {(d.etiqueta === 'hoy' || d.etiqueta === 'manana') && (
+              <Text style={e.suave}>{fechaEnPalabras(d.fecha, idioma)}</Text>
+            )}
+          </View>
           {d.turnos.map((x) => (
             <View key={x.id} style={e.tarjeta}>
-              <Text style={e.cuenta}>
-                {x.desde}–{x.hasta}
-              </Text>
-              <Text style={e.texto}>{nombreServicio(x, idioma)}</Text>
-              {x.direccion && <Text style={e.texto}>{x.direccion}</Text>}
+              <View style={e.fila}>
+                <Text style={e.horaTurno}>
+                  {x.desde}–{x.hasta}
+                </Text>
+                {esEstadoTurno(x.estado) && (
+                  <Etiqueta grupo={grupoEstadoTurno(x.estado)}>{t(`prestador.estadoTurno.${x.estado}`)}</Etiqueta>
+                )}
+              </View>
+              <Text style={e.etiqueta}>{nombreServicio(x, idioma)}</Text>
+              {x.direccion && <Text style={e.suave}>{x.direccion}</Text>}
               <GestionTurno api={api} idioma={idioma} t={t} turno={x} ahora={ahora} alCambiar={recargar} />
               <SeguridadTurno api={api} idioma={idioma} t={t} turno={x} ahora={ahora} />
               <AccionesTurno turnoId={x.id} accion={accionTurno(x, ops, ahora)} t={t} registrar={registrar} />
@@ -638,9 +668,8 @@ function GestionTurno({
   return (
     <View>
       {avisos}
-      {turno.estado === 'confirmado' && <Text style={e.suave}>{t('prestador.turno.confirmado')}</Text>}
       {confirmable && (
-        <Text style={e.urgente}>
+        <Text style={e.avisoFuerte}>
           {limite && Date.parse(limite) > ahora
             ? t('prestador.turno.porConfirmar', { hora: hora(limite) })
             : t('prestador.turno.porConfirmarYa')}
@@ -1887,6 +1916,25 @@ function Cuenta({
   );
 }
 
+/** Etiqueta de estado (D-107): fondo suave, punto y texto del mismo color; nunca solo color. */
+function Etiqueta({ grupo, children }: { grupo: GrupoEstado | 'peligro'; children: string }) {
+  const [fondo, texto] = coloresEtiqueta[grupo];
+  return (
+    <View style={[e.etiquetaEstado, { backgroundColor: fondo }]}>
+      <View style={[e.etiquetaPunto, { backgroundColor: texto }]} />
+      <Text style={[e.etiquetaEstadoTexto, { color: texto }]}>{children}</Text>
+    </View>
+  );
+}
+
+const coloresEtiqueta: Record<GrupoEstado | 'peligro', readonly [string, string]> = {
+  exito: [tema.color.exitoFondo, tema.color.exitoTexto],
+  atencion: [tema.color.atencionFondo, tema.color.atencionTexto],
+  activo: [tema.color.infoFondo, tema.color.primarioOscuro],
+  neutro: [tema.color.fondoSuave, tema.color.suave],
+  peligro: [tema.color.peligroFondo, tema.color.peligroTexto],
+};
+
 function Boton({
   children,
   onPress,
@@ -1968,7 +2016,9 @@ const e = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: color.acento,
   },
+  marcaTextos: { flexShrink: 1 },
   titulo: { fontSize: letra.base + 2, fontWeight: '700', color: color.sobreTinta, flexShrink: 1, letterSpacing: -0.2 },
+  tituloZona: { fontSize: letra.base - 3, fontWeight: '600', color: color.sobreTintaSuave, letterSpacing: 0.3 },
   idioma: {
     minHeight: tactil,
     paddingHorizontal: espacio(2),
@@ -2017,6 +2067,51 @@ const e = StyleSheet.create({
   etiqueta: { fontSize: letra.base, fontWeight: '700', color: color.texto },
   cuenta: { fontSize: letra.grande, fontWeight: '800', color: color.texto, letterSpacing: -0.5 },
   apurada: { color: color.peligro },
+  tarjetaUrgente: { borderLeftWidth: 4, borderLeftColor: color.peligroTexto },
+  cuentaAtras: {
+    flexShrink: 1,
+    paddingHorizontal: espacio(1.5),
+    paddingVertical: espacio(0.5),
+    borderRadius: radio.pildora,
+    backgroundColor: color.primarioSuave,
+  },
+  cuentaAtrasApurada: { backgroundColor: color.peligroFondo },
+  cuentaAtrasTexto: {
+    fontSize: letra.base,
+    fontWeight: '800',
+    color: color.primarioOscuro,
+    fontVariant: ['tabular-nums'],
+  },
+  cuentaAtrasTextoApurada: { color: color.peligroTexto },
+  franja: { fontSize: letra.titulo - 2, fontWeight: '700', color: color.texto, lineHeight: (letra.titulo - 2) * 1.3 },
+  datos: {
+    backgroundColor: color.fondoSuave,
+    borderRadius: radio.medio,
+    paddingHorizontal: espacio(2),
+    paddingVertical: espacio(1.5),
+    gap: espacio(0.5),
+  },
+  dia: { gap: espacio(0.25) },
+  horaTurno: {
+    fontSize: letra.titulo,
+    fontWeight: '800',
+    color: color.texto,
+    letterSpacing: -0.3,
+    fontVariant: ['tabular-nums'],
+    flexShrink: 1,
+  },
+  avisoFuerte: { fontSize: letra.base, fontWeight: '700', color: color.aviso },
+  etiquetaEstado: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espacio(0.75),
+    paddingHorizontal: espacio(1.25),
+    paddingVertical: espacio(0.5),
+    borderRadius: radio.pildora,
+    maxWidth: '100%',
+  },
+  etiquetaPunto: { width: 8, height: 8, borderRadius: 4 },
+  etiquetaEstadoTexto: { fontSize: letra.base - 2, fontWeight: '700', flexShrink: 1 },
   urgente: { fontSize: letra.base, fontWeight: '700', color: color.peligro },
   aviso: { fontSize: letra.base, color: color.aviso },
   error: { fontSize: letra.base, color: color.peligro, fontWeight: '600' },

@@ -946,6 +946,15 @@ export const en: Textos = {
     },
     hoy: 'Today',
     manana: 'Tomorrow',
+    estadoTurno: {
+      pendiente: 'Pending',
+      asignado: 'To confirm',
+      confirmado: 'Confirmed',
+      en_curso: 'In progress',
+      completado: 'Finished',
+      no_presentado: 'No-show',
+      cancelado: 'Cancelled',
+    },
     salir: 'Sign out',
     motivos: {
       enfermedad: 'I am ill',

@@ -950,6 +950,15 @@ export const es = {
     },
     hoy: 'Hoy',
     manana: 'Mañana',
+    estadoTurno: {
+      pendiente: 'Pendiente',
+      asignado: 'Por confirmar',
+      confirmado: 'Confirmado',
+      en_curso: 'En curso',
+      completado: 'Terminado',
+      no_presentado: 'No presentado',
+      cancelado: 'Cancelado',
+    },
     salir: 'Salir',
     motivos: {
       enfermedad: 'Estoy enfermo o enferma',

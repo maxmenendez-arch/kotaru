@@ -20,6 +20,16 @@ export const tema = {
     borde: '#7E8885',
     bordeSuave: '#E5DFD4',
     tarjeta: '#FFFFFF',
+    fondoSuave: '#F2EEE6',
+    // Etiquetas de estado (D-107): los mismos pares que `paresDeContraste` de @e24/ui, comprobados
+    // también en `presentacion.test.ts`.
+    exitoFondo: '#E7F3EA',
+    exitoTexto: '#23683A',
+    atencionFondo: '#FBF1DD',
+    atencionTexto: '#9C5C00',
+    peligroFondo: '#FBEAE7',
+    peligroTexto: '#B3261E',
+    infoFondo: '#E6F0EE',
   },
   letra: { base: 18, titulo: 24, grande: 28 },
   espacio: (n: number) => n * 8,
