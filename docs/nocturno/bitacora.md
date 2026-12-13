@@ -816,3 +816,11 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: no (solo documentación y un guion de pruebas; nada que se ejecute en el VPS). La última versión buena sigue siendo 20261213-0921-6b5e646.
 - Decisiones nuevas: D-111.
 - Pendiente para la siguiente pasada: la cola de la fase 1 queda sin trabajos listos (F1-18 y F1-37 siguen bloqueados por Max). Si `cola.mjs vigente` sale con 4, toca «Fin de la construcción»: `docs/nocturno/INFORME-FINAL.md` puede partir de `docs/ACEPTACION-FASE1.md` (criterios, lo bloqueado y lo que necesita de Max) y añadir los siguientes pasos de la fase 2.
+
+## 2026-12-13 06:11 (La Habana) · Fin de la construcción · hecho
+
+- Qué se hizo: `node scripts/cola.mjs vigente` salió con 4 (54 hechos y 2 bloqueados: F1-18 y F1-37, los dos esperan a Max). Se tomó el bloqueo y se hizo «Fin de la construcción» del procedimiento: informe `docs/nocturno/INFORME-FINAL.md` (qué se construyó, estado de los seis criterios de la fase 1, lo bloqueado y qué necesita de Max, siguientes pasos hacia el piloto y la fase 2). Producción comprobada a las 10:20 UTC: `api`, `db` y `redis` healthy con la versión 20261213-0921-6b5e646; `web` y `worker` en marcha. Se desactivan las dos tareas programadas de construcción y se avisa a Max.
+- Pruebas: sin cambios de código (840 en verde en la última batería, F1-45).
+- Desplegado: no (solo documentación). La última versión buena sigue siendo 20261213-0921-6b5e646.
+- Decisiones nuevas: ninguna.
+- Pendiente para la siguiente pasada: no hay pasadas programadas. Para retomar: añadir trabajos a `docs/nocturno/cola.json` (versionado legal, huecos operativos y fase 2, ver el informe final) y reactivar las dos tareas; F1-18 y F1-37 en cuanto lleguen las credenciales de TropiPay y el `EXPO_TOKEN`.
