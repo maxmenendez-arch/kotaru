@@ -615,3 +615,29 @@ dd {
   display: inline-flex;
   vertical-align: top;
 }
+/* A 390 px con letra al 200 %: el filtro («Mostrar» + selector) se parte en dos líneas y el selector
+   se estrecha; el nombre de la marca en la barra no ensancha la página. */
+.fila-acciones > label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e24-espacio2);
+  min-width: 0;
+  max-width: 100%;
+}
+.fila-acciones > label > select:not(.e24-campo__control) {
+  margin-inline: 0;
+}
+.panel-lateral__marca,
+.panel-lateral .e24-marca {
+  min-width: 0;
+  max-width: 100%;
+}
+.panel-lateral .e24-marca__nombre {
+  min-width: 0;
+  font-size: min(1.35rem, 8.5vw);
+}
+/* Los botones de las filas compactas parten por palabras, no a mitad de palabra. */
+.filas-compactas .e24-boton {
+  overflow-wrap: break-word;
+}
