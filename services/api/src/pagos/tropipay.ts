@@ -91,6 +91,21 @@ function estadoMovimiento(state: string | number): EstadoMovimiento {
   return 'desconocido';
 }
 
+/** Campos que dicen cuánto, en qué moneda y en qué estado; nada que identifique a una persona. */
+const CAMPO_DE_IMPORTE =
+  /amount|fee|commission|currency|state|status|charged|net|gross|rate|total|bankordercode|createdat|completedat/i;
+const CAMPO_PROHIBIDO = /signature|card|pan|email|name|phone|address|document|holder|user/i;
+
+export function camposDeImporte(datos: Record<string, unknown>): Record<string, string | number | boolean> {
+  const fuera: Record<string, string | number | boolean> = {};
+  for (const [k, v] of Object.entries(datos)) {
+    if (!CAMPO_DE_IMPORTE.test(k) || CAMPO_PROHIBIDO.test(k)) continue;
+    if (typeof v === 'number' || typeof v === 'boolean') fuera[k] = v;
+    else if (typeof v === 'string' && v.length <= 60) fuera[k] = v;
+  }
+  return fuera;
+}
+
 /** Firma de la notificación de un enlace de pago (signaturev2). */
 export function firmaTropiPay(
   bankOrderCode: string,
@@ -248,6 +263,17 @@ export class ProveedorPagoTropiPay implements ProveedorPago {
       estado: externo.estado,
       importeCentavos: externo.importeCentavos,
     };
+  }
+
+  /**
+   * Para comprobar la conexión con dinero real (D-113): los movimientos con nuestra referencia,
+   * solo con sus campos de importe, moneda y estado (nunca nombres, correos ni datos de tarjeta).
+   */
+  async resumenMovimientos(referencia: string): Promise<Record<string, string | number | boolean>[]> {
+    const filtro = encodeURIComponent(JSON.stringify([{ key: 'reference', op: 'eq', value: referencia }]));
+    const lista = listaMovimientos.safeParse(await this.pedir('GET', `/movements/?query=${filtro}&limit=50`));
+    if (!lista.success) throw new PasarelaNoDisponible('TropiPay movements: respuesta inesperada');
+    return lista.data.filter((m) => m.reference === referencia).map((m) => camposDeImporte(m));
   }
 
   /**

@@ -1124,3 +1124,14 @@ section[aria-labelledby] > h3:not([class]) {
     padding-inline: var(--e24-espacio2);
   }
 }
+
+/* Prueba de cobro real con TropiPay (D-113) */
+.prueba-real {
+  margin-top: 2rem;
+}
+.pruebas-reales {
+  padding-left: 1.2rem;
+}
+.pruebas-reales li {
+  margin-bottom: 0.75rem;
+}

@@ -8,6 +8,7 @@ import { Catalogo } from './Catalogo';
 import { Finanzas } from './Finanzas';
 import { Incidencias } from './Incidencias';
 import { Indicadores } from './Indicadores';
+import { PruebaPagoReal } from './PruebaPagoReal';
 import { Sistema } from './Sistema';
 import { Api } from './api';
 import {
@@ -219,6 +220,7 @@ export function Panel({ api: apiInicial, idioma = idiomaNavegador }: { api?: Api
           <Indicadores api={api} idioma={idioma} roles={yo.roles} />
         )}
         {vista === 'sistema' && puedeVerSistema(yo.roles) && <Sistema api={api} idioma={idioma} />}
+        {vista === 'sistema' && yo.roles.includes('administrador') && <PruebaPagoReal api={api} idioma={idioma} />}
         {vista === 'auditoria' && puedeVerAuditoria(yo.roles) && <Auditoria api={api} idioma={idioma} />}
       </main>
     </div>

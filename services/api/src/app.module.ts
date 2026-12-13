@@ -60,6 +60,8 @@ import { PrestadoresServicio } from './prestadores/prestadores.servicio';
 import { SaludController } from './salud/salud.controller';
 import { ContabilidadServicio } from './contabilidad/contabilidad.servicio';
 import { PagosController } from './pagos/pagos.controller';
+import { PruebaPagoRealController } from './pagos/prueba-real.controller';
+import { PROVEEDOR_PRUEBA_REAL, PruebaPagoRealServicio } from './pagos/prueba-real.servicio';
 import { PagosServicio } from './pagos/pagos.servicio';
 import { PROVEEDOR_PAGO } from './pagos/proveedor';
 import { ProveedorPagoSimulado } from './pagos/simulado';
@@ -102,6 +104,7 @@ export const CONTROLADORES: Type[] = [
   EfectivoController,
   DiagnosticoController,
   PagosController,
+  PruebaPagoRealController,
   OfertasController,
   AsignacionController,
   SustitucionController,
@@ -121,6 +124,8 @@ export interface OpcionesModulo {
    * (todas las peticiones de prueba salen de la misma IP); la prueba de límites los pasa a mano.
    */
   limites?: ConfigLimites;
+  /** Solo para pruebas: la pasarela de la prueba de cobro real (D-113) con un fetch falso. */
+  proveedorPruebaReal?: ProveedorPagoTropiPay | null;
 }
 
 const efimera = (entorno: Entorno, que: string) => {
@@ -176,6 +181,20 @@ export class AppModule {
                 entorno.E24_URL_PUBLICA,
               ),
       },
+      {
+        // Prueba de cobro real (D-113): una pasarela aparte, solo para la administración.
+        provide: PROVEEDOR_PRUEBA_REAL,
+        useValue:
+          opciones.proveedorPruebaReal !== undefined
+            ? opciones.proveedorPruebaReal
+            : entorno.E24_TROPIPAY_PRUEBA_REAL === 'si'
+              ? new ProveedorPagoTropiPay({
+                  entorno: entorno.E24_TROPIPAY_ENTORNO,
+                  clientId: entorno.E24_TROPIPAY_CLIENT_ID!,
+                  clientSecret: entorno.E24_TROPIPAY_CLIENT_SECRET!,
+                })
+              : null,
+      },
       { provide: NOTIFICADOR, useValue: opciones.notificador ?? new NotificadorSimulado(entorno.NODE_ENV === 'test') },
       ...(redis ? [{ provide: REDIS, useValue: redis }] : []),
     ];
@@ -197,6 +216,7 @@ export class AppModule {
       AsignacionServicio,
       DiagnosticoServicio,
       PagosServicio,
+      PruebaPagoRealServicio,
       ContabilidadServicio,
       EfectivoServicio,
       PanelServicio,

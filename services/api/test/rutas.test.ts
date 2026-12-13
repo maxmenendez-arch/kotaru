@@ -29,6 +29,8 @@ const PUBLICAS: Record<string, string> = {
   'POST /diagnostico': 'informe técnico de la página /diagnostico, validado con zod y limitado por hora',
   'GET /documentos/:id/archivo': 'enlace firmado de 5 minutos (la firma es la credencial)',
   'POST /pagos/notificacion/:proveedor': 'aviso de la pasarela con firma comprobada',
+  'POST /pagos/prueba-real/notificacion':
+    'aviso de TropiPay para la prueba de cobro real (D-113): firma comprobada y confirmación por su API; 403 si la prueba está apagada',
   'GET /pagos/simulado/:idExterno': 'pasarela simulada: 403 con TropiPay o en producción',
   'POST /pagos/simulado/:idExterno/:resultado': 'pasarela simulada: 403 con TropiPay o en producción',
   'GET /salud': 'estado y versión, sin datos',

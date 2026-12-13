@@ -223,6 +223,21 @@ export const en: Textos = {
     faltaDireccion: 'Street, cross streets or neighbourhood missing.',
     errorApi: 'The API answered: {codigo}.',
     sistema: 'System',
+    pruebaReal: {
+      titulo: 'Real payment test with TropiPay',
+      ayuda:
+        'Charges your card a real 1 to 5 USD to check the connection with TropiPay. It is not a service and is not booked in the accounts; at most 3 a day.',
+      entorno: 'TropiPay account: {entorno}.',
+      importe: 'Test amount',
+      crear: 'Create the {usd} payment link',
+      abrir: 'Open the TropiPay payment page',
+      comprobar: 'Check now',
+      ninguna: 'No tests yet.',
+      linea: '{hora} · {usd}',
+      estado: { pendiente: 'Awaiting payment', pagado: 'Paid' },
+      confirmado: 'TropiPay confirms {usd}.',
+      error: 'TropiPay did not answer properly: {motivo}',
+    },
     sis: {
       ayuda:
         'Technical status of the service right now: version, requests in the last hour, worker, backups and undelivered notices. No personal data. Refreshes itself every minute.',

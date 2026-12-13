@@ -43,6 +43,11 @@ const esquema = z.object({
   /** Credenciales de TropiPay: solo por entorno (hPanel), nunca en el repo. */
   E24_TROPIPAY_CLIENT_ID: vacioEsNada(z.string().min(8).max(200).optional()),
   E24_TROPIPAY_CLIENT_SECRET: vacioEsNada(z.string().min(8).max(500).optional()),
+  /**
+   * Prueba de cobro real (D-113): fuera de producción, la administración puede pagar de 1 a 5 USD
+   * con estas credenciales para comprobar la conexión con TropiPay. Los pagos del sitio siguen simulados.
+   */
+  E24_TROPIPAY_PRUEBA_REAL: vacioEsNada(z.enum(['si', 'no']).default('no')),
 });
 
 export type Entorno = z.infer<typeof esquema> & { version: string };
@@ -64,7 +69,16 @@ export function leerEntorno(fuente: NodeJS.ProcessEnv = process.env): Entorno {
     const faltan = (['E24_TROPIPAY_CLIENT_ID', 'E24_TROPIPAY_CLIENT_SECRET'] as const).filter((k) => !datos[k]);
     if (faltan.length) throw new Error(`Entorno inválido: faltan ${faltan.join(', ')} para TropiPay`);
   }
-  if (datos.E24_TROPIPAY_ENTORNO === 'produccion' && datos.E24_ENTORNO !== 'produccion')
+  const pruebaReal = datos.E24_TROPIPAY_PRUEBA_REAL === 'si';
+  if (pruebaReal) {
+    if (datos.E24_ENTORNO === 'produccion')
+      throw new Error('Entorno inválido: la prueba de cobro real es solo para la vista previa');
+    if (datos.E24_PAGOS_PROVEEDOR !== 'simulado')
+      throw new Error('Entorno inválido: con la prueba de cobro real, los pagos del sitio siguen simulados');
+    const faltan = (['E24_TROPIPAY_CLIENT_ID', 'E24_TROPIPAY_CLIENT_SECRET'] as const).filter((k) => !datos[k]);
+    if (faltan.length) throw new Error(`Entorno inválido: faltan ${faltan.join(', ')} para la prueba de cobro real`);
+  }
+  if (datos.E24_TROPIPAY_ENTORNO === 'produccion' && datos.E24_ENTORNO !== 'produccion' && !pruebaReal)
     throw new Error('Entorno inválido: TropiPay de producción (dinero real) solo con E24_ENTORNO=produccion');
   return { ...datos, version: leerVersion() };
 }

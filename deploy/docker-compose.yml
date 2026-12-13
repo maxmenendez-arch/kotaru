@@ -1,9 +1,12 @@
-# enfermera24 en Hostinger. Sin secretos ni root: ver docs/DESPLIEGUE.md.
+# enfermera24: ver docs/DESPLIEGUE.md
 x-app: &app
   NODE_ENV: production
   E24_ENTORNO: piloto
   E24_CANAL_URL: ${E24_CANAL_URL:-https://raw.githubusercontent.com/maxmenendez-arch/kotaru/enfermera24-paquetes}
-  NPM_CONFIG_UPDATE_NOTIFIER: "false"
+  E24_TROPIPAY_ENTORNO: ${E24_TROPIPAY_ENTORNO:-}
+  E24_TROPIPAY_CLIENT_ID: ${E24_TROPIPAY_CLIENT_ID:-}
+  E24_TROPIPAY_CLIENT_SECRET: ${E24_TROPIPAY_CLIENT_SECRET:-}
+  E24_TROPIPAY_PRUEBA_REAL: ${E24_TROPIPAY_PRUEBA_REAL:-}
 x-sin: &sin
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
@@ -111,13 +114,12 @@ configs:
       set -a; . /secretos/app.env; set +a
       mkdir -p /opt/e24/versiones
       if [ "$$1" = "api" ]; then node /descargar.mjs; fi
-      while [ ! -f /opt/e24/actual/VERSION ]; do echo "esperando el codigo"; sleep 5; done
+      while [ ! -f /opt/e24/actual/VERSION ]; do echo esperando; sleep 5; done
       exec sh /opt/e24/actual/deploy/arranque.sh "$$1"
   web:
     content: |
       #!/bin/sh
       set -eu
-      # La de Max llega por el entorno del proyecto en hPanel, nunca por el repo.
       if [ -n "$${E24_VISTA_CONTRASENA:-}" ]; then (umask 077; printf '%s' "$$E24_VISTA_CONTRASENA" > /data/vista.txt); fi
       if [ ! -s /data/vista.txt ]; then
         (umask 077; head -c 24 /dev/urandom | base64 | tr -d '/+=' | cut -c1-20 > /data/vista.txt)
@@ -149,12 +151,12 @@ configs:
         if (!/^[A-Za-z0-9._-]{1,64}$$/.test(v) || !/^[0-9a-f]{64}$$/.test(huella || '')) throw new Error('version.txt invalido');
         if (v === actual()) { console.log('version al dia', v); process.exit(0); }
         const tgz = await bajar(canal + '/paquete.tgz');
-        if (createHash('sha256').update(tgz).digest('hex') !== huella) throw new Error('el paquete no coincide con version.txt (cache de GitHub?)');
+        if (createHash('sha256').update(tgz).digest('hex') !== huella) throw new Error('sha256 distinto (cache de GitHub?)');
         const dir = R + '/versiones/' + v;
         fs.rmSync(dir, { recursive: true, force: true });
         fs.mkdirSync(dir, { recursive: true });
         execFileSync('tar', ['--no-same-owner', '-xzf', '-', '-C', dir], { input: tgz, maxBuffer: 1 << 30 });
-        if (fs.readFileSync(dir + '/VERSION', 'utf8').trim() !== v) throw new Error('el paquete no es la version anunciada');
+        if (fs.readFileSync(dir + '/VERSION', 'utf8').trim() !== v) throw new Error('VERSION distinta');
         execFileSync('npm', ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: dir + '/api', stdio: 'inherit' });
         fs.rmSync(R + '/nuevo', { force: true });
         fs.symlinkSync(dir, R + '/nuevo');

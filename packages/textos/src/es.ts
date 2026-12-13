@@ -225,6 +225,21 @@ export const es = {
     faltaDireccion: 'Faltan calle, entre calles o reparto.',
     errorApi: 'La API respondió: {codigo}.',
     sistema: 'Sistema',
+    pruebaReal: {
+      titulo: 'Prueba de cobro real con TropiPay',
+      ayuda:
+        'Cobra de verdad entre 1 y 5 USD a tu tarjeta para comprobar la conexión con TropiPay. No es un servicio ni entra en la contabilidad; como mucho 3 al día.',
+      entorno: 'Cuenta de TropiPay: {entorno}.',
+      importe: 'Importe de la prueba',
+      crear: 'Crear el enlace de pago de {usd}',
+      abrir: 'Abrir la página de pago de TropiPay',
+      comprobar: 'Comprobar ahora',
+      ninguna: 'Aún no hay pruebas.',
+      linea: '{hora} · {usd}',
+      estado: { pendiente: 'Pendiente de pago', pagado: 'Pagado' },
+      confirmado: 'TropiPay confirma {usd}.',
+      error: 'TropiPay no respondió bien: {motivo}',
+    },
     sis: {
       ayuda:
         'Estado técnico del servicio ahora mismo: versión, peticiones de la última hora, worker, copias de seguridad y avisos sin entregar. Sin datos personales. Se actualiza solo cada minuto.',

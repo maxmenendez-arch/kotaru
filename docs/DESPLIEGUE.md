@@ -58,6 +58,19 @@ Después basta con decir «ya están las claves de TropiPay» (sin pegarlas). La
 
 TropiPay de producción (dinero real) solo arranca con `E24_ENTORNO=produccion`; la API se niega a usarlo en el piloto.
 
+### Prueba de cobro real (D-113)
+
+Para comprobar la conexión con dinero de verdad antes de abrir el servicio, la vista previa admite una **prueba de cobro real** solo para la administración: en el panel, pestaña «Sistema», «Prueba de cobro real con TropiPay» crea un enlace de pago de 1 a 5 USD (como mucho 3 al día), al margen de las solicitudes y del libro contable. Los pagos del sitio siguen simulados. Se enciende con estas variables del proyecto en hPanel (el compose ya las pasa a `api` y `worker`):
+
+| Variable                     | Valor                          |
+| ---------------------------- | ------------------------------ |
+| `E24_TROPIPAY_PRUEBA_REAL`   | `si`                           |
+| `E24_TROPIPAY_ENTORNO`       | `produccion` (o `sandbox`)     |
+| `E24_TROPIPAY_CLIENT_ID`     | el client_id de esa cuenta     |
+| `E24_TROPIPAY_CLIENT_SECRET` | el client_secret de esa cuenta |
+
+Cambiar variables exige volver a crear el proyecto (`vps_docker_create` con el compose fijado al commit y el entorno completo, incluida `E24_VISTA_CONTRASENA`). Para apagarla: `E24_TROPIPAY_PRUEBA_REAL` vacía o `no`. La API rechaza la prueba en producción y si `E24_PAGOS_PROVEEDOR` no es `simulado`. TropiPay avisa en `/api/v1/pagos/prueba-real/notificacion` (fuera de la contraseña de la vista previa, como toda `/api/`); el resultado y lo que confirma TropiPay (importe, comisión, neto, si los da) se ven en el panel y en la tabla `prueba_pago_real`. `E24_PAGOS_PROVEEDOR` no está en el compose: se añadirá cuando se abra el servicio.
+
 ## Desplegar una versión (lo hace cada pasada nocturna)
 
 1. Commit y push de la rama `enfermera24` con todo en verde.
