@@ -928,10 +928,10 @@
         "F1-48",
         "F1-49"
       ],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 1,
-      "nota": "",
-      "actualizado": "2026-12-13T09:38:12.416Z"
+      "nota": "Informe docs/ACEPTACION-FASE1.md (D-111): los 6 criterios cumplen en pruebas (cliente nuevo 94,8 s con 3G, equidad 11,5-13,3 %, 1 asignación con 100 ofertas, cobro solo con confirmación, 72 h sin red, 0 críticos/altos); falta lo real (TropiPay, Expo, SMS, legal) para el piloto",
+      "actualizado": "2026-12-13T09:48:59.649Z"
     },
     {
       "id": "F1-48",

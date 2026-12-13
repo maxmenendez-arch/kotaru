@@ -1,5 +1,7 @@
 // Uso: (cd apps/web && pnpm build && npx vite preview --port 4173) y luego
-//   node scripts/recorrido-pedir-3g.mjs [carpeta para capturas]
+//   node scripts/recorrido-pedir-3g.mjs [carpeta para capturas] [--nuevo]
+// Con --nuevo (F1-45) mide a un cliente nuevo: entra con el código de un solo uso (esperando el
+// SMS), añade a la persona que recibe el cuidado y después pide y paga igual que sin la opción.
 // Criterio de F1-30: pedir y pagar en menos de 3 minutos con 3G simulada. Teléfono de 360 px,
 // red «3G lenta» de Chrome (400 kbit/s, 2 s de ida y vuelta, también para la API simulada) y
 // una persona que lee unos segundos cada pantalla y escribe despacio. Termina al llegar a la
@@ -8,7 +10,9 @@
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const SAL = process.argv[2];
+const SAL = process.argv.slice(2).find((a) => !a.startsWith('--'));
+const NUEVO = process.argv.includes('--nuevo');
+const ESPERA_SMS_MS = 20000; // lo que tarda en llegar el SMS con el código (supuesto de F1-45)
 const LEER_MS = 4000; // lo que tarda alguien en leer y decidir cada pantalla
 const TECLA_MS = 120; // escribir despacio en el teléfono
 
@@ -56,8 +60,9 @@ const cotizacion = {
     downloadThroughput: (400 * 1024) / 8,
     uploadThroughput: (400 * 1024) / 8,
   });
-  // Ya entró antes (renovación guardada): se mide pedir y pagar, no el código de acceso.
-  await ctx.addInitScript(() => globalThis.localStorage.setItem('e24.renovacion', 'r'));
+  // Sin --nuevo ya entró antes (renovación guardada): se mide pedir y pagar, no el código de acceso.
+  if (!NUEVO) await ctx.addInitScript(() => globalThis.localStorage.setItem('e24.renovacion', 'r'));
+  let hayPaciente = !NUEVO;
   const pedidas = [];
   await page.route('**/api/v1/**', async (route) => {
     const u = new URL(route.request().url());
@@ -67,9 +72,15 @@ const cotizacion = {
     // Las respuestas simuladas no pasan por la red emulada: se les da la latencia de la 3G lenta.
     await new Promise((r) => setTimeout(r, 2000));
     if (u.pathname.endsWith('/auth/renovar')) return j(200, { acceso: 'a', renovacion: 'r' });
+    if (u.pathname.endsWith('/auth/codigo')) return j(200, {});
+    if (u.pathname.endsWith('/auth/verificar')) return j(200, { acceso: 'a', renovacion: 'r' });
+    if (u.pathname.endsWith('/pacientes') && m === 'POST') {
+      hayPaciente = true;
+      return j(201, { id: 'p1' });
+    }
     if (u.pathname.endsWith('/invitaciones')) return j(200, []);
     if (u.pathname.endsWith('/pacientes'))
-      return j(200, [{ id: 'p1', nombre: 'Caridad', anioNacimiento: 1944, sexo: 'mujer' }]);
+      return j(200, hayPaciente ? [{ id: 'p1', nombre: 'Caridad', anioNacimiento: 1944, sexo: 'mujer' }] : []);
     if (u.pathname.endsWith('/catalogo')) return j(200, catalogo);
     if (u.pathname.endsWith('/solicitudes') && m === 'GET') return j(200, []);
     if (u.pathname.endsWith('/solicitudes/cotizar') || u.pathname.endsWith('/solicitudes/formas-pago'))
@@ -93,7 +104,32 @@ const cotizacion = {
 
   const t0 = Date.now();
   await page.goto('http://127.0.0.1:4173/app', { timeout: 120_000 });
+  if (NUEVO) {
+    await page.getByLabel(/^Tu teléfono o email/).waitFor({ timeout: 120_000 });
+    await pantalla('entrar');
+    await escribir(/^Tu teléfono o email/, '52345678');
+    await page.getByRole('button', { name: 'Enviar código' }).click();
+    await page.getByLabel(/^Escribe el código/).waitFor({ timeout: 60_000 });
+    await page.waitForTimeout(ESPERA_SMS_MS);
+    await pantalla('codigo');
+    await escribir(/^Escribe el código/, '482913');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await page.getByRole('button', { name: /Añadir una persona/ }).waitFor({ timeout: 60_000 });
+    await pantalla('inicio-vacio');
+    await page.getByRole('button', { name: /Añadir una persona/ }).click();
+    await escribir(/^Nombre y apellidos/, 'Caridad Pérez');
+    await escribir(/^Año de nacimiento/, '1944');
+    await page.getByLabel(/^Sexo/).selectOption('mujer');
+    await page.getByLabel(/^Movilidad/).selectOption('con_ayuda');
+    await pantalla('persona');
+    await page.getByRole('button', { name: 'Guardar' }).click();
+  }
   await page.getByRole('button', { name: 'Pedir un cuidado', exact: true }).waitFor({ timeout: 120_000 });
+  if (NUEVO)
+    await page
+      .getByText(/Caridad/)
+      .first()
+      .waitFor({ timeout: 60_000 });
   await pantalla('inicio');
   await page.getByRole('button', { name: 'Pedir un cuidado', exact: true }).click();
   await page.getByText('Cuidados básicos de enfermería').waitFor({ timeout: 60_000 });
@@ -125,8 +161,13 @@ const cotizacion = {
     'POST /api/v1/solicitudes | POST /api/v1/solicitudes/s1/confirmar | POST /api/v1/solicitudes/s1/pago'
   )
     fallos.push(`orden de llamadas inesperado: ${orden.join(' | ')}`);
+  if (NUEVO && !pedidas.includes('POST /api/v1/pacientes')) fallos.push('no se guardó la persona');
   if (segundos >= 180) fallos.push(`tardó ${segundos.toFixed(0)} s (límite 180 s)`);
-  console.log(`pedir y pagar con 3G lenta: ${segundos.toFixed(1)} s (con ${LEER_MS / 1000} s de lectura por pantalla)`);
+  const que = NUEVO ? 'cliente nuevo (código, persona, pedir y pagar)' : 'pedir y pagar';
+  const extra = NUEVO ? ` y ${ESPERA_SMS_MS / 1000} s de espera del SMS` : '';
+  console.log(
+    `${que} con 3G lenta: ${segundos.toFixed(1)} s (con ${LEER_MS / 1000} s de lectura por pantalla${extra})`,
+  );
   if (fallos.length) {
     console.error(fallos.join('\n'));
     process.exit(1);
