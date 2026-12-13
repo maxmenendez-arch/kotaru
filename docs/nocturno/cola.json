@@ -905,10 +905,10 @@
       "depende": [
         "F1-44"
       ],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 1,
-      "nota": "",
-      "actualizado": "2026-12-13T01:11:45.073Z"
+      "nota": "Alertas de operaciones para coordinación con «Marcar vista», incidencias abiertas, escalados y sustituciones en el Monitor, no presentado, código de llegada y respuesta del efectivo en el panel (D-95)",
+      "actualizado": "2026-12-13T01:24:15.941Z"
     },
     {
       "id": "F1-45",
