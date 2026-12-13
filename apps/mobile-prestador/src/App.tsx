@@ -6,7 +6,17 @@ import { getLocales } from 'expo-localization';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import {
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import {
   accionTurno,
   codigoCheckinValido,
@@ -27,6 +37,21 @@ import {
   puedeDejar,
 } from './confirmacion';
 import { Api, CuerpoBinario, ErrorApi, type Sesion } from './api';
+import {
+  descripcionValida,
+  DESCRIPCION_MAX,
+  EMERGENCIAS_SIN_RED,
+  enviarSos,
+  idLocalNuevo,
+  plazoRespuestaHoras,
+  puedeReportar,
+  puedeSos,
+  reportarIncidencia,
+  suspendeOtraParte,
+  TIPOS_INCIDENCIA,
+  type Emergencias,
+  type TipoIncidencia,
+} from './incidencias';
 import {
   claveDia,
   cuerpoSemana,
@@ -481,6 +506,7 @@ function Agenda({
               <Text style={e.texto}>{nombreServicio(x, idioma)}</Text>
               {x.direccion && <Text style={e.texto}>{x.direccion}</Text>}
               <GestionTurno api={api} idioma={idioma} t={t} turno={x} ahora={ahora} alCambiar={recargar} />
+              <SeguridadTurno api={api} idioma={idioma} t={t} turno={x} ahora={ahora} />
               <AccionesTurno turnoId={x.id} accion={accionTurno(x, ops, ahora)} t={t} registrar={registrar} />
             </View>
           ))}
@@ -611,6 +637,196 @@ function GestionTurno({
           {dejable && (
             <Boton variante="secundario" onPress={() => setDejando(true)} desactivado={ocupado}>
               {t('prestador.turno.noPuedoIr')}
+            </Boton>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/**
+ * SOS y «Reportar un problema» en la tarjeta del turno (F1-46, D-93). Directos a la API con una clave
+ * local que se reutiliza al reintentar; sin red, el SOS muestra los números de emergencia (pendientes
+ * de verificar) y pide llamar a la coordinación.
+ */
+function SeguridadTurno({ api, idioma, t, turno, ahora }: Props & { turno: TurnoAgenda; ahora: number }) {
+  const [vista, setVista] = useState<'nada' | 'sos' | 'incidencia'>('nada');
+  const [emergencias, setEmergencias] = useState<{ datos: Emergencias; enviado: boolean } | null>(null);
+  const [claveSos, setClaveSos] = useState<string | null>(null);
+  const [tipo, setTipo] = useState<TipoIncidencia | null>(null);
+  const [descripcion, setDescripcion] = useState('');
+  const [grave, setGrave] = useState(false);
+  const [claveIncidencia, setClaveIncidencia] = useState(() => idLocalNuevo('inc'));
+  const [enviada, setEnviada] = useState<number | null>(null);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const sosPosible = puedeSos(turno, ahora);
+  const reportable = puedeReportar(turno);
+  if (!sosPosible && !reportable && !emergencias) return null;
+
+  const sos = async () => {
+    const clave = claveSos ?? idLocalNuevo('sos');
+    setClaveSos(clave);
+    setOcupado(true);
+    setFallo(null);
+    try {
+      setEmergencias({ datos: await enviarSos(api, turno.id, clave), enviado: true });
+      setVista('nada');
+    } catch (x) {
+      if (x instanceof ErrorApi && x.estado === 0) {
+        setEmergencias({ datos: EMERGENCIAS_SIN_RED, enviado: false });
+        setVista('nada');
+      } else setFallo(textoError(idioma, x instanceof ErrorApi ? x.codigo : undefined));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const reportar = async () => {
+    if (!tipo || !descripcionValida(descripcion)) {
+      setFallo(t('prestador.seguridad.falta'));
+      return;
+    }
+    setOcupado(true);
+    setFallo(null);
+    try {
+      await reportarIncidencia(api, turno.id, { tipo, descripcion, grave, idLocal: claveIncidencia });
+      setEnviada(plazoRespuestaHoras(tipo, grave));
+      setVista('nada');
+      setTipo(null);
+      setDescripcion('');
+      setGrave(false);
+      setClaveIncidencia(idLocalNuevo('inc'));
+    } catch (x) {
+      setFallo(textoError(idioma, x instanceof ErrorApi ? x.codigo : undefined));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const numeros = emergencias && (
+    <View accessibilityRole="alert">
+      <Text style={emergencias.enviado ? e.texto : e.urgente}>
+        {emergencias.enviado ? t('prestador.seguridad.sosEnviado') : t('prestador.seguridad.sinRed')}
+      </Text>
+      <Text style={e.texto}>{emergencias.datos.protocolo[idioma === 'en' ? 'en' : 'es']}</Text>
+      <View style={e.fila}>
+        {emergencias.datos.numeros.map((n) => (
+          <Boton
+            key={n.numero}
+            variante="peligro"
+            onPress={() => void Linking.openURL(`tel:${n.numero}`).catch(() => undefined)}
+          >
+            {t('prestador.seguridad.llamar', {
+              numero: n.numero,
+              servicio: t(`prestador.seguridad.servicios.${n.servicio}`),
+            })}
+          </Boton>
+        ))}
+      </View>
+      {!emergencias.datos.verificados && <Text style={e.suave}>{t('prestador.seguridad.numerosSinVerificar')}</Text>}
+      <View style={e.fila}>
+        {!emergencias.enviado && (
+          <Boton onPress={() => void sos()} desactivado={ocupado}>
+            {t('prestador.seguridad.reintentar')}
+          </Boton>
+        )}
+        <Boton variante="secundario" onPress={() => setEmergencias(null)}>
+          {t('prestador.seguridad.cerrar')}
+        </Boton>
+      </View>
+    </View>
+  );
+
+  if (vista === 'sos')
+    return (
+      <View accessibilityRole="alert">
+        <Text style={e.urgente}>{t('prestador.seguridad.sosConfirmar')}</Text>
+        {fallo && <Text style={e.error}>{fallo}</Text>}
+        <View style={e.fila}>
+          <Boton variante="peligro" onPress={() => void sos()} desactivado={ocupado}>
+            {t('prestador.seguridad.sosSi')}
+          </Boton>
+          <Boton variante="secundario" onPress={() => setVista('nada')}>
+            {t('prestador.turno.volver')}
+          </Boton>
+        </View>
+      </View>
+    );
+
+  if (vista === 'incidencia')
+    return (
+      <View>
+        <Text style={e.subtitulo} accessibilityRole="header">
+          {t('prestador.seguridad.reportar')}
+        </Text>
+        <Text style={e.suave}>{t('prestador.seguridad.ayuda')}</Text>
+        <Text style={e.etiqueta}>{t('prestador.seguridad.tipo')}</Text>
+        {TIPOS_INCIDENCIA.map((x) => (
+          <Pressable
+            key={x}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: tipo === x }}
+            onPress={() => setTipo(x)}
+            style={e.casilla}
+          >
+            <Text style={e.texto}>
+              {tipo === x ? '◉' : '○'} {t(`prestador.seguridad.tipos.${x}`)}
+            </Text>
+          </Pressable>
+        ))}
+        {tipo && suspendeOtraParte(tipo) && <Text style={e.suave}>{t('prestador.seguridad.avisoSuspension')}</Text>}
+        <Text style={e.etiqueta}>{t('prestador.seguridad.descripcion')}</Text>
+        <TextInput
+          style={e.campo}
+          value={descripcion}
+          onChangeText={setDescripcion}
+          maxLength={DESCRIPCION_MAX}
+          multiline
+          accessibilityLabel={t('prestador.seguridad.descripcion')}
+        />
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: grave }}
+          onPress={() => setGrave(!grave)}
+          style={e.casilla}
+        >
+          <Text style={e.texto}>
+            {grave ? '☑' : '☐'} {t('prestador.seguridad.grave')}
+          </Text>
+        </Pressable>
+        {fallo && <Text style={e.error}>{fallo}</Text>}
+        <View style={e.fila}>
+          <Boton onPress={() => void reportar()} desactivado={ocupado}>
+            {t('prestador.seguridad.enviar')}
+          </Boton>
+          <Boton variante="secundario" onPress={() => setVista('nada')}>
+            {t('prestador.turno.volver')}
+          </Boton>
+        </View>
+      </View>
+    );
+
+  return (
+    <View>
+      {numeros}
+      {enviada !== null && (
+        <Text style={e.texto} accessibilityLiveRegion="polite">
+          {t('prestador.seguridad.enviada', { horas: enviada })}
+        </Text>
+      )}
+      {fallo && <Text style={e.error}>{fallo}</Text>}
+      {(sosPosible || reportable) && (
+        <View style={e.fila}>
+          {sosPosible && (
+            <Boton variante="peligro" onPress={() => setVista('sos')}>
+              {t('prestador.seguridad.sos')}
+            </Boton>
+          )}
+          {reportable && (
+            <Boton variante="secundario" onPress={() => setVista('incidencia')}>
+              {t('prestador.seguridad.reportar')}
             </Boton>
           )}
         </View>
@@ -1660,7 +1876,7 @@ function Boton({
 }: {
   children: ReactNode;
   onPress: () => void;
-  variante?: 'primario' | 'secundario';
+  variante?: 'primario' | 'secundario' | 'peligro';
   desactivado?: boolean;
   rol?: 'button' | 'radio';
   marcado?: boolean;
@@ -1675,12 +1891,12 @@ function Boton({
       onPress={onPress}
       style={({ pressed }) => [
         e.boton,
-        variante === 'primario' ? e.botonPrimario : e.botonSecundario,
+        variante === 'primario' ? e.botonPrimario : variante === 'peligro' ? e.botonPeligro : e.botonSecundario,
         desactivado && e.desactivado,
         pressed && e.pulsado,
       ]}
     >
-      <Text style={variante === 'primario' ? e.textoPrimario : e.textoSecundario}>{children}</Text>
+      <Text style={variante === 'secundario' ? e.textoSecundario : e.textoPrimario}>{children}</Text>
     </Pressable>
   );
 }
@@ -1745,6 +1961,7 @@ const e = StyleSheet.create({
   },
   botonPrimario: { backgroundColor: color.primario },
   botonSecundario: { backgroundColor: color.fondo, borderWidth: 2, borderColor: color.primario },
+  botonPeligro: { backgroundColor: color.peligro },
   textoPrimario: {
     fontSize: letra.base,
     fontWeight: '700',

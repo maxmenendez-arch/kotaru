@@ -887,10 +887,10 @@
       "depende": [
         "F1-44"
       ],
-      "estado": "parcial",
-      "intentos": 1,
-      "nota": "Parte 1: confirmar y dejar turno en la agenda y cobro en efectivo al sincronizar el check-out (D-92). Falta: SOS e incidencia del turno.",
-      "actualizado": "2026-12-12T23:21:16.166Z"
+      "estado": "hecho",
+      "intentos": 2,
+      "nota": "Parte 2: SOS (desde 2 h antes y en curso; sin red, números de emergencia y llamar a la coordinación) e «Reportar un problema» en la tarjeta del turno (D-93). Los tres criterios cumplidos.",
+      "actualizado": "2026-12-13T00:17:50.632Z"
     },
     {
       "id": "F1-47",

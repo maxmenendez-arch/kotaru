@@ -64,7 +64,7 @@ Recordatorios: 24 h antes (pide confirmar; evento crítico, push y SMS) y 3 h an
 
 ### Cómo entra una incidencia
 
-- `POST /turnos/:id/incidencias` (cliente, prestador o personal) con tipo `no_presentado`, `retraso`, `trato_inadecuado`, `dano_perdida`, `cobro`, `seguridad` o `acoso`, descripción y `grave` opcional. La web del cliente lo permite con el turno asignado, confirmado, en curso o completado; la app del prestador todavía no tiene el botón.
+- `POST /turnos/:id/incidencias` (cliente, prestador o personal) con tipo `no_presentado`, `retraso`, `trato_inadecuado`, `dano_perdida`, `cobro`, `seguridad` o `acoso`, descripción y `grave` opcional. La web del cliente y la app del prestador («Reportar un problema» en la tarjeta del turno, desde F1-46, D-93) lo permiten con el turno asignado, confirmado, en curso o completado; en la app solo salen los turnos de la agenda (los terminados, mientras quede algo por cerrar).
 - **Crítica** si es `seguridad`, `acoso` o `sos`, o si se marcó grave: primera respuesta en 2 h; el resto, 24 h.
 - `seguridad` y `acoso`: **suspensión preventiva inmediata** de la otra parte (prestador `suspendido`, fuera del motor; o la cuenta del cliente). La suspensión no quita los turnos que ya tenía asignados.
 - Crítica: alerta de operaciones y aviso `emergencia` (push y SMS) a cada coordinador activo.
@@ -97,9 +97,10 @@ Recordatorios: 24 h antes (pide confirmar; evento crítico, push y SMS) y 3 h an
 
 ### Qué pasa al pulsarlo
 
-- Solo el cliente lo puede pulsar hoy (web: «SOS: emergencia» → «Sí, avisar»), con el turno asignado, confirmado o en curso. La API también lo acepta del prestador (`POST /turnos/:id/sos`), pero la app aún no tiene el botón. El personal y el familiar observador no pueden.
+- Lo pueden pulsar el cliente (web: «SOS: emergencia» → «Sí, avisar», con el turno asignado, confirmado o en curso) y el prestador (app, tarjeta del turno en la agenda: «SOS: emergencia» → «Sí, avisar», con el turno en curso o asignado o confirmado desde 2 h antes del inicio hasta su fin; F1-46, D-93). El personal y el familiar observador no pueden.
+- Si la app del prestador no tiene red, la alerta **no llega**: la app muestra los números de emergencia y le pide llamar a emergencias y después a la coordinación, y ofrece reenviarla. La coordinación debe tener un teléfono atendido durante los turnos (la app aún no lo muestra: falta el número).
 - El sistema crea una incidencia `sos` crítica (2 h), una alerta de operaciones, un aviso `emergencia` (push y SMS) a cada coordinador activo (no a soporte ni administración) y la auditoría `sos_activado`. No suspende a nadie ni cambia el turno.
-- Al cliente le muestra los números de emergencia: 104 ambulancia, 105 bomberos, 106 policía, con «Números pendientes de verificar antes del lanzamiento.» y el protocolo «Llame primero a emergencias…».
+- A quien lo pulsó le muestra los números de emergencia: 104 ambulancia, 105 bomberos, 106 policía, con «Números pendientes de verificar antes del lanzamiento.» y el protocolo «Llame primero a emergencias…».
 
 ### Qué hace la coordinación
 
@@ -171,6 +172,7 @@ Por orden de impacto en el piloto. Ninguno se arregla en F1-44 (es un trabajo de
 ## Pendiente de validación legal o de decisión de Max
 
 - Números de emergencia (104, 105, 106) y protocolo: verificar antes del lanzamiento.
+- Teléfono de la coordinación atendido durante los turnos, para que la app del prestador lo muestre cuando el SOS no llega por falta de red (D-93; hoy solo dice «llama a la coordinación»).
 - Compensación al cliente y puntos de penalización por sustitución (D-45), umbral de doble aprobación de reembolsos (D-42), comisión, regla definitiva de efectivo y método de liquidación (especificación, «Decisiones pendientes del cliente»).
 - Comprobante de liquidación como justificante fiscal: pendiente de validación legal.
 - Qué datos se pueden pedir y guardar en una incidencia o un SOS: pendiente de validación legal.
