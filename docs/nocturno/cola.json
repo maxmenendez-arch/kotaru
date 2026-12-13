@@ -964,10 +964,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "parcial",
-      "intentos": 6,
+      "estado": "en_curso",
+      "intentos": 7,
       "nota": "Partes 1 (Finanzas, D-101), 2 (Indicadores, señales de fuga, Incidencias, D-102), 3 (Sistema y Auditoría, cabeceras de sección, D-103), 4 (Cola, explicación de la asignación, D-104), 5 (respuestas de las ofertas traducidas, formularios de Finanzas en rejilla, D-105) y 6 (Catálogo en tarjetas con etiquetas y formulario en rejilla, Configuración con flags en filas compactas, D-106) desplegadas. Faltan: Verificación con candidatos; Finanzas, Indicadores, Incidencias, Sistema, Auditoría y Configuración capturados en en; app del prestador.",
-      "actualizado": "2026-12-13T07:21:57.650Z"
+      "actualizado": "2026-12-13T07:38:10.652Z"
     }
   ]
 }
