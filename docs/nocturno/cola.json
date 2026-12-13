@@ -946,10 +946,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "parcial",
-      "intentos": 2,
+      "estado": "en_curso",
+      "intentos": 3,
       "nota": "Parte 2a: Bitácora como línea de tiempo (D-98), desplegada 20261213-0322-10eceaa. Faltan: capturas de la Bitácora con el stack local, Tras el turno, Mi cuenta, invitación de familiares y Seguimiento en en.",
-      "actualizado": "2026-12-13T03:30:45.154Z"
+      "actualizado": "2026-12-13T03:37:56.265Z"
     },
     {
       "id": "F1-49",
