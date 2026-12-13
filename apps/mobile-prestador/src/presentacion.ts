@@ -48,3 +48,28 @@ export type EstadoTurno = (typeof ESTADOS_TURNO)[number];
 
 /** Si la API trae un estado que la app no conoce, la tarjeta sale sin etiqueta. */
 export const esEstadoTurno = (s: string): s is EstadoTurno => (ESTADOS_TURNO as readonly string[]).includes(s);
+
+/** Etiqueta con el color de peligro además de los cuatro grupos de estado (D-108). */
+export type GrupoEtiqueta = GrupoEstado | 'peligro';
+
+/**
+ * Color de la etiqueta de un documento (D-108): aprobado en verde, en revisión en petróleo, vence
+ * pronto en ámbar, y vencido o rechazado en rojo. Lo que no se conoce, en gris.
+ */
+export function grupoDocumento(situacion: string): GrupoEtiqueta {
+  if (situacion === 'aprobado') return 'exito';
+  if (situacion === 'pendiente') return 'activo';
+  if (situacion === 'vencePronto') return 'atencion';
+  if (situacion === 'vencido' || situacion === 'rechazado') return 'peligro';
+  return 'neutro';
+}
+
+const SEXOS = ['mujer', 'hombre', 'otro'] as const;
+export type SexoPaciente = (typeof SEXOS)[number];
+
+/**
+ * Clave de `prestador.sexo.*` para el sexo del paciente que manda la API en español (D-108): así en
+ * inglés sale «female» y no «mujer». Si la API trae otra cosa, `null` (se muestra tal cual).
+ */
+export const claveSexo = (s: string | null | undefined): SexoPaciente | null =>
+  s && (SEXOS as readonly string[]).includes(s) ? (s as SexoPaciente) : null;

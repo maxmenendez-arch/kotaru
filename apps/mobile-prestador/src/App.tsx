@@ -123,7 +123,15 @@ import {
   type Operacion,
   type TipoOperacion,
 } from './sincronizacion';
-import { conMayuscula, esEstadoTurno, fechaEnPalabras, type GrupoEstado, grupoEstadoTurno } from './presentacion';
+import {
+  claveSexo,
+  conMayuscula,
+  esEstadoTurno,
+  fechaEnPalabras,
+  grupoDocumento,
+  type GrupoEtiqueta,
+  grupoEstadoTurno,
+} from './presentacion';
 import { tema } from './tema';
 
 const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'https://enfermera24.com/api/v1';
@@ -476,7 +484,7 @@ function Ofertas({ api, idioma, t, alPerderSesion }: Props & { alPerderSesion: (
               <Text style={e.texto}>{t('prestador.municipio', { municipio: o.municipio })}</Text>
               {o.edadPaciente !== null && (
                 <Text style={e.texto}>
-                  {t('prestador.paciente', { sexo: o.sexoPaciente ?? '—', edad: o.edadPaciente })}
+                  {t('prestador.paciente', { sexo: textoSexo(o.sexoPaciente, t), edad: o.edadPaciente })}
                 </Text>
               )}
             </View>
@@ -1250,6 +1258,12 @@ function Disponibilidad({ api, idioma, t, alPerderSesion }: Props & { alPerderSe
   );
 }
 
+/** Sexo del paciente en el idioma de la app (la API lo manda en español, D-108). */
+function textoSexo(sexo: string | null, t: T): string {
+  const clave = claveSexo(sexo);
+  return clave ? t(`prestador.sexo.${clave}`) : (sexo ?? '—');
+}
+
 function textoAviso(a: Aviso, t: T): string {
   if ('n' in a) return t(`prestador.docs.avisos.${a.clave}`, { n: a.n });
   if ('fecha' in a) return t(`prestador.docs.avisos.${a.clave}`, { fecha: a.fecha });
@@ -1282,27 +1296,36 @@ function Documentos({ api, idioma, t, alPerderSesion }: Props & { alPerderSesion
         {t('prestador.docs.titulo')}
       </Text>
       {textoDeError && <Text style={e.error}>{textoDeError}</Text>}
-      {avisos.map((a) => (
-        <Text
-          key={a.clave}
-          style={a.clave === 'vencidos' || a.clave === 'reverificarVencida' ? e.error : e.aviso}
-          accessibilityLiveRegion="polite"
-        >
-          {textoAviso(a, t)}
-        </Text>
-      ))}
+      {avisos.map((a) => {
+        const grave = a.clave === 'vencidos' || a.clave === 'reverificarVencida';
+        return (
+          <View key={a.clave} style={[e.avisoBloque, grave ? e.barraPeligro : e.barraAtencion]}>
+            <Text style={grave ? e.error : e.avisoFuerte} accessibilityLiveRegion="polite">
+              {textoAviso(a, t)}
+            </Text>
+          </View>
+        );
+      })}
       {datos && docs.length === 0 && <Text style={e.texto}>{t('prestador.docs.sinDocumentos')}</Text>}
       {docs.map((d) => {
         const vence = textoVencimiento(d, t);
         const mal = d.situacion === 'vencido' || d.situacion === 'rechazado';
+        const grupo = grupoDocumento(d.situacion);
         return (
-          <View key={d.id} style={e.tarjeta}>
-            <Text style={e.etiqueta}>{t(`prestador.docs.tipos.${d.tipo}`)}</Text>
-            <Text style={mal ? e.error : d.situacion === 'vencePronto' ? e.aviso : e.texto}>
-              {t(`prestador.docs.situacion.${d.situacion}`)}
-            </Text>
-            {vence && <Text style={mal ? e.error : e.texto}>{vence}</Text>}
-            {d.nota && <Text style={e.suave}>{t('prestador.docs.nota', { nota: d.nota })}</Text>}
+          <View
+            key={d.id}
+            style={[e.tarjeta, mal ? e.barraPeligro : d.situacion === 'vencePronto' ? e.barraAtencion : null]}
+          >
+            <Text style={e.tituloTarjeta}>{t(`prestador.docs.tipos.${d.tipo}`)}</Text>
+            <View style={e.fila}>
+              <Etiqueta grupo={grupo}>{t(`prestador.docs.situacion.${d.situacion}`)}</Etiqueta>
+            </View>
+            {vence && <Text style={mal ? e.error : e.suave}>{vence}</Text>}
+            {d.nota && (
+              <View style={e.datos}>
+                <Text style={e.texto}>{t('prestador.docs.nota', { nota: d.nota })}</Text>
+              </View>
+            )}
             {d.tamano !== null && <Text style={e.suave}>{textoTamano(d.tamano, idioma)}</Text>}
           </View>
         );
@@ -1612,64 +1635,123 @@ function Ganancias({ api, idioma, t, alPerderSesion }: Props & { alPerderSesion:
   const nombre = nombreMes(mes, idioma);
   const liquidaciones = useMemo(() => liquidacionesEnOrden(g?.liquidaciones ?? []), [g]);
   const media = g ? compararConMedia(g.horas.minutos, g.horas.mediaRedMinutos) : null;
+  // Con poco ancho o letra grande, el nombre del mes va encima de las flechas y la cifra es algo
+  // menor, para que no se parta por dentro (D-108).
+  const { width, fontScale } = useWindowDimensions();
+  const mesEncima = width / Math.max(1, fontScale) < 320;
+  const textoMes = (
+    <Text style={e.mesNombre} accessibilityLiveRegion="polite">
+      {conMayuscula(nombre)}
+    </Text>
+  );
 
   return (
     <View style={e.contenido}>
       <Text style={e.subtitulo} accessibilityRole="header">
         {t('prestador.gan.titulo')}
       </Text>
-      <View style={e.fila}>
-        <Boton variante="secundario" desactivado={!hayAnterior(mes)} onPress={() => setMes(moverMes(mes, -1))}>
-          {t('prestador.gan.mesAnterior')}
+      {mesEncima && textoMes}
+      <View style={[e.selectorMes, mesEncima && e.selectorMesEstrecho]}>
+        <Boton
+          variante="secundario"
+          desactivado={!hayAnterior(mes)}
+          etiqueta={t('prestador.gan.mesAnterior')}
+          onPress={() => setMes(moverMes(mes, -1))}
+        >
+          ‹
         </Boton>
-        <Text style={[e.etiqueta, e.crece]} accessibilityLiveRegion="polite">
-          {nombre}
-        </Text>
-        <Boton variante="secundario" desactivado={!haySiguiente(mes)} onPress={() => setMes(moverMes(mes, 1))}>
-          {t('prestador.gan.mesSiguiente')}
+        {!mesEncima && textoMes}
+        <Boton
+          variante="secundario"
+          desactivado={!haySiguiente(mes)}
+          etiqueta={t('prestador.gan.mesSiguiente')}
+          onPress={() => setMes(moverMes(mes, 1))}
+        >
+          ›
         </Boton>
       </View>
       {textoDeError && <Text style={e.error}>{textoDeError}</Text>}
       {g && (
         <>
           <View style={e.tarjeta}>
-            <Text style={e.etiqueta} accessibilityRole="header">
+            <Text style={e.tituloTarjeta} accessibilityRole="header">
               {t('prestador.gan.saldo')}
             </Text>
-            <Text style={e.texto}>{t('prestador.gan.porPagar', { importe: usd(g.saldo.porPagar) })}</Text>
-            <Text style={e.texto}>{t('prestador.gan.retenido', { importe: usd(g.saldo.retenido) })}</Text>
-            <Text style={e.texto}>{t('prestador.gan.disponible', { importe: usd(g.saldo.disponible) })}</Text>
+            <View
+              style={[e.cifraBloque, mesEncima && e.cifraBloqueEstrecho]}
+              accessible
+              accessibilityLabel={t('prestador.gan.liquidable', { importe: usd(g.saldo.liquidable) })}
+            >
+              <Text style={e.cifraEtiqueta}>{t('prestador.gan.cifra')}</Text>
+              <Text style={[e.cifra, mesEncima && e.cifraEstrecha]}>{usd(g.saldo.liquidable)}</Text>
+            </View>
+            <FilaImporte
+              etiqueta={t('prestador.gan.l.porPagar')}
+              importe={usd(g.saldo.porPagar)}
+              leido={t('prestador.gan.porPagar', { importe: usd(g.saldo.porPagar) })}
+            />
+            <FilaImporte
+              etiqueta={t('prestador.gan.l.retenido')}
+              importe={usd(g.saldo.retenido)}
+              leido={t('prestador.gan.retenido', { importe: usd(g.saldo.retenido) })}
+            />
+            <FilaImporte
+              etiqueta={t('prestador.gan.l.disponible')}
+              importe={usd(g.saldo.disponible)}
+              leido={t('prestador.gan.disponible', { importe: usd(g.saldo.disponible) })}
+            />
             {g.saldo.deuda > 0 && (
               <>
-                <Text style={e.aviso}>{t('prestador.gan.deuda', { importe: usd(g.saldo.deuda) })}</Text>
+                <FilaImporte
+                  etiqueta={t('prestador.gan.l.deuda')}
+                  importe={usd(g.saldo.deuda)}
+                  leido={t('prestador.gan.deuda', { importe: usd(g.saldo.deuda) })}
+                  aviso
+                />
                 <Text style={e.suave}>{t('prestador.gan.deudaAyuda')}</Text>
               </>
             )}
-            <Text style={e.etiqueta}>{t('prestador.gan.liquidable', { importe: usd(g.saldo.liquidable) })}</Text>
           </View>
           <View style={e.tarjeta}>
-            <Text style={e.etiqueta} accessibilityRole="header">
+            <Text style={e.tituloTarjeta} accessibilityRole="header">
               {t('prestador.gan.ingresos', { mes: nombre })}
             </Text>
-            <Text style={e.texto}>{t('prestador.gan.servicios', { importe: usd(g.ingresos.servicios) })}</Text>
-            <Text style={e.texto}>{t('prestador.gan.propinas', { importe: usd(g.ingresos.propinas) })}</Text>
-            <Text style={e.texto}>{t('prestador.gan.cancelaciones', { importe: usd(g.ingresos.cancelaciones) })}</Text>
-            <Text style={e.etiqueta}>{t('prestador.gan.total', { importe: usd(g.ingresos.total) })}</Text>
+            <FilaImporte
+              etiqueta={t('prestador.gan.l.servicios')}
+              importe={usd(g.ingresos.servicios)}
+              leido={t('prestador.gan.servicios', { importe: usd(g.ingresos.servicios) })}
+            />
+            <FilaImporte
+              etiqueta={t('prestador.gan.l.propinas')}
+              importe={usd(g.ingresos.propinas)}
+              leido={t('prestador.gan.propinas', { importe: usd(g.ingresos.propinas) })}
+            />
+            <FilaImporte
+              etiqueta={t('prestador.gan.l.cancelaciones')}
+              importe={usd(g.ingresos.cancelaciones)}
+              leido={t('prestador.gan.cancelaciones', { importe: usd(g.ingresos.cancelaciones) })}
+            />
+            <FilaImporte
+              etiqueta={t('prestador.gan.l.total')}
+              importe={usd(g.ingresos.total)}
+              leido={t('prestador.gan.total', { importe: usd(g.ingresos.total) })}
+              total
+            />
           </View>
           <View style={e.tarjeta}>
-            <Text style={e.etiqueta} accessibilityRole="header">
+            <Text style={e.tituloTarjeta} accessibilityRole="header">
               {t('prestador.gan.pagos', { mes: nombre })}
             </Text>
-            {liquidaciones.length === 0 && <Text style={e.texto}>{t('prestador.gan.sinPagos')}</Text>}
+            {liquidaciones.length === 0 && <Text style={e.suave}>{t('prestador.gan.sinPagos')}</Text>}
             {liquidaciones.map((l) => (
               <Liquidacion key={l.asientoId} l={l} api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />
             ))}
           </View>
           <View style={e.tarjeta}>
-            <Text style={e.etiqueta} accessibilityRole="header">
+            <Text style={e.tituloTarjeta} accessibilityRole="header">
               {t('prestador.gan.horas', { mes: nombre })}
             </Text>
-            <Text style={e.texto}>
+            <Text style={e.etiqueta}>
               {t('prestador.gan.horasPropias', { horas: textoHoras(g.horas.minutos), n: g.horas.turnos })}
             </Text>
             {media && (
@@ -1722,7 +1804,7 @@ function Liquidacion({
     }
   };
   return (
-    <View style={e.tarjeta}>
+    <View style={e.datos}>
       {l.semana && <Text style={e.etiqueta}>{t('prestador.gan.semana', { fecha: l.semana })}</Text>}
       <Text style={e.texto}>
         {t('prestador.gan.pagadoEl', { fecha: fechaHabana(l.fecha), importe: usd(l.pagado) })}
@@ -1917,7 +1999,32 @@ function Cuenta({
 }
 
 /** Etiqueta de estado (D-107): fondo suave, punto y texto del mismo color; nunca solo color. */
-function Etiqueta({ grupo, children }: { grupo: GrupoEstado | 'peligro'; children: string }) {
+/**
+ * Una cifra de Ganancias en fila (D-108): el concepto a la izquierda en gris y el importe a la
+ * derecha con cifras tabulares; el lector de pantalla lee la frase entera (`leido`).
+ */
+function FilaImporte({
+  etiqueta,
+  importe,
+  leido,
+  total = false,
+  aviso = false,
+}: {
+  etiqueta: string;
+  importe: string;
+  leido: string;
+  total?: boolean;
+  aviso?: boolean;
+}) {
+  return (
+    <View style={[e.filaImporte, total && e.filaImporteTotal]} accessible accessibilityLabel={leido}>
+      <Text style={[e.filaImporteEtiqueta, total && e.etiqueta, aviso && e.avisoFuerte]}>{etiqueta}</Text>
+      <Text style={[e.importe, total && e.importeTotal, aviso && e.avisoFuerte]}>{importe}</Text>
+    </View>
+  );
+}
+
+function Etiqueta({ grupo, children }: { grupo: GrupoEtiqueta; children: string }) {
   const [fondo, texto] = coloresEtiqueta[grupo];
   return (
     <View style={[e.etiquetaEstado, { backgroundColor: fondo }]}>
@@ -1927,7 +2034,7 @@ function Etiqueta({ grupo, children }: { grupo: GrupoEstado | 'peligro'; childre
   );
 }
 
-const coloresEtiqueta: Record<GrupoEstado | 'peligro', readonly [string, string]> = {
+const coloresEtiqueta: Record<GrupoEtiqueta, readonly [string, string]> = {
   exito: [tema.color.exitoFondo, tema.color.exitoTexto],
   atencion: [tema.color.atencionFondo, tema.color.atencionTexto],
   activo: [tema.color.infoFondo, tema.color.primarioOscuro],
@@ -2101,6 +2208,67 @@ const e = StyleSheet.create({
     flexShrink: 1,
   },
   avisoFuerte: { fontSize: letra.base, fontWeight: '700', color: color.aviso },
+  // Diseño premium 3, parte 8 (D-108): Ganancias y Documentos.
+  tituloTarjeta: { fontSize: letra.base + 2, fontWeight: '700', color: color.texto, letterSpacing: -0.2 },
+  selectorMes: { flexDirection: 'row', alignItems: 'center', gap: espacio(1) },
+  selectorMesEstrecho: { justifyContent: 'space-between' },
+  mesNombre: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: letra.base + 2,
+    fontWeight: '700',
+    color: color.texto,
+  },
+  cifraBloque: {
+    backgroundColor: color.primarioSuave,
+    borderRadius: radio.medio,
+    paddingHorizontal: espacio(1.5),
+    paddingVertical: espacio(1.5),
+    gap: espacio(0.25),
+  },
+  cifraEtiqueta: { fontSize: letra.base - 1, fontWeight: '600', color: color.primarioOscuro },
+  cifra: {
+    fontSize: 40,
+    fontWeight: '800',
+    color: color.primarioOscuro,
+    letterSpacing: -1,
+    fontVariant: ['tabular-nums'],
+  },
+  // Con poco ancho (360 px con letra al 200 %) la cifra no se parte por dentro.
+  cifraBloqueEstrecho: { paddingHorizontal: espacio(1) },
+  cifraEstrecha: { fontSize: 26, letterSpacing: -0.5 },
+  filaImporte: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    columnGap: espacio(2),
+    rowGap: espacio(0.25),
+    paddingTop: espacio(1),
+    borderTopWidth: 1,
+    borderTopColor: color.bordeSuave,
+  },
+  filaImporteTotal: { borderTopWidth: 2, borderTopColor: color.texto },
+  filaImporteEtiqueta: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 160,
+    fontSize: letra.base,
+    color: color.suave,
+    lineHeight: letra.base * 1.4,
+  },
+  importe: { fontSize: letra.base, fontWeight: '700', color: color.texto, fontVariant: ['tabular-nums'] },
+  importeTotal: { fontSize: letra.base + 2, fontWeight: '800' },
+  barraPeligro: { borderLeftWidth: 4, borderLeftColor: color.peligroTexto },
+  barraAtencion: { borderLeftWidth: 4, borderLeftColor: color.atencionTexto },
+  avisoBloque: {
+    backgroundColor: color.tarjeta,
+    borderColor: color.bordeSuave,
+    borderWidth: 1,
+    borderRadius: radio.medio,
+    paddingHorizontal: espacio(2),
+    paddingVertical: espacio(1.5),
+  },
   etiquetaEstado: {
     flexDirection: 'row',
     alignItems: 'center',

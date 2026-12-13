@@ -1,6 +1,13 @@
 import { t as traducir } from '@e24/textos';
 import { describe, expect, it } from 'vitest';
-import { conMayuscula, ESTADOS_TURNO, fechaEnPalabras, grupoEstadoTurno } from './presentacion';
+import {
+  claveSexo,
+  conMayuscula,
+  ESTADOS_TURNO,
+  fechaEnPalabras,
+  grupoDocumento,
+  grupoEstadoTurno,
+} from './presentacion';
 import { tema } from './tema';
 
 /** Contraste WCAG 2.x entre dos colores #RRGGBB (la misma fórmula que @e24/ui). */
@@ -64,5 +71,48 @@ describe('contraste de las etiquetas y la tarjeta de oferta (AA)', () => {
     ['nombre del dato sobre fondo suave', c.suave, c.fondoSuave],
   ])('%s llega a 4,5', (_uso, frente, fondo) => {
     expect(contraste(frente, fondo)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('documentos y paciente (D-108)', () => {
+  it('da a cada situación de documento su color', () => {
+    expect(grupoDocumento('aprobado')).toBe('exito');
+    expect(grupoDocumento('pendiente')).toBe('activo');
+    expect(grupoDocumento('vencePronto')).toBe('atencion');
+    expect(grupoDocumento('vencido')).toBe('peligro');
+    expect(grupoDocumento('rechazado')).toBe('peligro');
+    expect(grupoDocumento('otra')).toBe('neutro');
+  });
+  it('traduce el sexo del paciente que manda la API en español', () => {
+    expect(claveSexo('mujer')).toBe('mujer');
+    expect(claveSexo('hombre')).toBe('hombre');
+    expect(claveSexo('otro')).toBe('otro');
+    expect(claveSexo('desconocido')).toBeNull();
+    expect(claveSexo(null)).toBeNull();
+    expect(traducir('en', `prestador.sexo.${claveSexo('mujer')!}`)).toBe('female');
+    expect(traducir('es-CU', `prestador.sexo.${claveSexo('hombre')!}`)).toBe('hombre');
+    expect(traducir('en', 'prestador.paciente', { sexo: traducir('en', 'prestador.sexo.otro'), edad: 80 })).toBe(
+      'Patient: other, 80 years old',
+    );
+  });
+  it('tiene en los dos idiomas las etiquetas de las cifras de ganancias', () => {
+    const claves = [
+      'porPagar',
+      'retenido',
+      'disponible',
+      'deuda',
+      'servicios',
+      'propinas',
+      'cancelaciones',
+      'total',
+    ] as const;
+    for (const k of claves)
+      for (const idioma of ['es-CU', 'en'] as const)
+        expect(traducir(idioma, `prestador.gan.l.${k}`)).not.toContain('prestador.');
+    expect(traducir('es-CU', 'prestador.gan.cifra')).toBe('Se te pagará en la próxima liquidación');
+  });
+  it('la cifra grande y las filas de ganancias tienen contraste AA', () => {
+    expect(contraste(tema.color.primarioOscuro, tema.color.primarioSuave)).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(tema.color.suave, tema.color.tarjeta)).toBeGreaterThanOrEqual(4.5);
   });
 });
