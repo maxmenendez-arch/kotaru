@@ -21,6 +21,9 @@ import {
   TEXTO_MINIMO_REEMBOLSO,
   ayerCuba,
   claveAlerta,
+  cuerpoRespuestaEfectivo,
+  MOTIVO_EFECTIVO,
+  rutaRespuestaEfectivo,
   cuerpoReembolso,
   decisionReembolso,
   horaCuba,
@@ -229,6 +232,77 @@ export function PedirReembolso({ api, idioma, alPedir }: { api: Api; idioma: Idi
   );
 }
 
+/**
+ * Un cobro en efectivo sin confirmar con la respuesta del cliente por teléfono (F1-47): «El cliente
+ * confirma» lo cierra (y la comisión pasa a deuda del prestador); «No está conforme» pide el motivo y
+ * abre la disputa. La API audita quién respondió.
+ */
+export function FilaCobroEfectivo({
+  idioma,
+  cobro: c,
+  alResponder,
+  ocupado,
+}: {
+  idioma: Idioma;
+  cobro: CobroEfectivoPendiente;
+  alResponder?: (turnoId: string, cuerpo: { conforme: boolean; motivo?: string }) => void;
+  ocupado?: boolean;
+}) {
+  const [discrepancia, setDiscrepancia] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const cuerpo = cuerpoRespuestaEfectivo(false, motivo);
+  const enviarDiscrepancia = (e: FormEvent) => {
+    e.preventDefault();
+    if (cuerpo && alResponder) alResponder(c.turnoId, cuerpo);
+  };
+  return (
+    <li className="incidencia reembolso--pendiente">
+      <p>
+        {t(idioma, 'panel.fin.efectivoFila', {
+          prestador: c.prestador,
+          importe: c.importeMoneda.toFixed(2),
+          moneda: c.moneda,
+          hora: horaCuba(c.marcadoEn),
+        })}
+      </p>
+      <p className="detalle">
+        {t(idioma, 'panel.fin.solicitud')}: <code>{c.solicitudId}</code> · {t(idioma, 'panel.fin.turno')}:{' '}
+        <code>{c.turnoId}</code>
+      </p>
+      {alResponder && !discrepancia && (
+        <div className="acciones">
+          <Boton onClick={() => alResponder(c.turnoId, { conforme: true })} cargando={ocupado}>
+            {t(idioma, 'panel.fin.efectivoConforme')}
+          </Boton>
+          <Boton variante="secundario" onClick={() => setDiscrepancia(true)} disabled={ocupado}>
+            {t(idioma, 'panel.fin.efectivoNoConforme')}
+          </Boton>
+        </div>
+      )}
+      {alResponder && discrepancia && (
+        <form onSubmit={enviarDiscrepancia}>
+          <Campo
+            etiqueta={t(idioma, 'panel.fin.efectivoMotivo')}
+            ayuda={t(idioma, 'panel.fin.efectivoMotivoAyuda', { min: MOTIVO_EFECTIVO.min, max: MOTIVO_EFECTIVO.max })}
+            value={motivo}
+            maxLength={MOTIVO_EFECTIVO.max}
+            onChange={(e) => setMotivo(e.target.value)}
+            required
+          />
+          <div className="acciones">
+            <Boton type="submit" variante="peligro" disabled={!cuerpo} cargando={ocupado}>
+              {t(idioma, 'panel.fin.efectivoAbrirDisputa')}
+            </Boton>
+            <Boton variante="texto" onClick={() => setDiscrepancia(false)}>
+              {t(idioma, 'panel.fin.efectivoVolver')}
+            </Boton>
+          </div>
+        </form>
+      )}
+    </li>
+  );
+}
+
 /** Cobros en efectivo que la prestadora marcó y el cliente aún no confirmó. */
 export function CobrosEfectivo({ api, idioma }: { api: Api; idioma: Idioma }) {
   const [lista, setLista] = useState<CobroEfectivoPendiente[] | null>(null);
@@ -244,6 +318,21 @@ export function CobrosEfectivo({ api, idioma }: { api: Api; idioma: Idioma }) {
       .finally(() => setCargando(false));
   }, [api]);
   useEffect(cargar, [cargar]);
+  const [respondiendo, setRespondiendo] = useState<string | null>(null);
+  const [hecho, setHecho] = useState<string | null>(null);
+  const responder = (turnoId: string, cuerpo: { conforme: boolean; motivo?: string }) => {
+    setRespondiendo(turnoId);
+    setError(null);
+    setHecho(null);
+    api
+      .pedir('POST', rutaRespuestaEfectivo(turnoId), cuerpo)
+      .then(() => {
+        setHecho(cuerpo.conforme ? 'panel.fin.efectivoConfirmado' : 'panel.fin.efectivoDisputado');
+        setLista((l) => (l ? l.filter((c) => c.turnoId !== turnoId) : l));
+      })
+      .catch((e: unknown) => setError(codigoDe(e)))
+      .finally(() => setRespondiendo(null));
+  };
 
   return (
     <section aria-labelledby="titulo-efectivo">
@@ -255,22 +344,24 @@ export function CobrosEfectivo({ api, idioma }: { api: Api; idioma: Idioma }) {
       </Boton>
       {!lista && !error && <p role="status">{t(idioma, 'comun.cargando')}</p>}
       {lista && lista.length === 0 && <p className="vacio">{t(idioma, 'panel.fin.efectivoVacio')}</p>}
+      {hecho && (
+        <Aviso tipo="exito">
+          {t(
+            idioma,
+            hecho === 'panel.fin.efectivoConfirmado' ? 'panel.fin.efectivoConfirmado' : 'panel.fin.efectivoDisputado',
+          )}
+        </Aviso>
+      )}
       {lista && lista.length > 0 && (
         <ul className="incidencias">
           {lista.map((c) => (
-            <li key={c.turnoId} className="incidencia reembolso--pendiente">
-              <p>
-                {t(idioma, 'panel.fin.efectivoFila', {
-                  prestador: c.prestador,
-                  importe: c.importeMoneda.toFixed(2),
-                  moneda: c.moneda,
-                  hora: horaCuba(c.marcadoEn),
-                })}
-              </p>
-              <p className="detalle">
-                {t(idioma, 'panel.fin.solicitud')}: <code>{c.solicitudId}</code>
-              </p>
-            </li>
+            <FilaCobroEfectivo
+              key={c.turnoId}
+              idioma={idioma}
+              cobro={c}
+              alResponder={responder}
+              ocupado={respondiendo === c.turnoId}
+            />
           ))}
         </ul>
       )}

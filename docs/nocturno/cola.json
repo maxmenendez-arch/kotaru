@@ -905,10 +905,10 @@
       "depende": [
         "F1-44"
       ],
-      "estado": "pendiente",
-      "intentos": 0,
+      "estado": "en_curso",
+      "intentos": 1,
       "nota": "",
-      "actualizado": null
+      "actualizado": "2026-12-13T01:11:45.073Z"
     },
     {
       "id": "F1-45",

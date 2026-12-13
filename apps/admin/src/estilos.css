@@ -195,6 +195,18 @@ dd {
   gap: var(--e24-espacio4);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 }
+/* Las alertas sin ver (SOS primero) ocupan todo el ancho, arriba del monitor (F1-47). */
+.grupo--alertas {
+  grid-column: 1 / -1;
+}
+.grupo--alertas .fila-monitor .e24-boton {
+  margin-inline-start: var(--e24-espacio2);
+}
+.codigo-llegada {
+  font-size: 1.25em;
+  letter-spacing: 0.15em;
+  font-variant-numeric: tabular-nums;
+}
 .grupo--activo {
   box-shadow:
     inset 4px 0 0 var(--e24-peligro),

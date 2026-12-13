@@ -177,7 +177,7 @@ export function Panel({ api: apiInicial, idioma = idiomaNavegador }: { api?: Api
           <h1>{t(idioma, 'panel.titulo')}</h1>
         </header>
         {comprobando && <p role="status">{t(idioma, 'comun.cargando')}</p>}
-        {vista === 'monitor' && <Monitor api={api} idioma={idioma} />}
+        {vista === 'monitor' && <Monitor api={api} idioma={idioma} roles={yo.roles} />}
         {vista === 'cola' && (
           <Cola
             api={api}

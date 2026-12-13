@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { AsignacionServicio } from '../asignacion/asignacion.servicio';
 import { PG_POOL } from '../db/tokens';
+import { AlertasServicio, TIPOS_ALERTA_OPERACION } from './alertas.servicio';
 import { normalizarDestino } from '../identidad/identidad.servicio';
 import type { Identidad } from '../identidad/tokens';
 import { ESTADOS } from '../solicitudes/maquina';
@@ -52,11 +53,12 @@ export class PanelServicio {
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly solicitudes: SolicitudesServicio,
     private readonly asignacion: AsignacionServicio,
+    private readonly alertas: AlertasServicio,
   ) {}
 
   async monitor(ahora = Date.now()) {
     const instante = new Date(ahora);
-    const [sinAsignar, sinConfirmar, checkinTardio, llamadas] = await Promise.all([
+    const [sinAsignar, sinConfirmar, checkinTardio, llamadas, incidencias, alertas, escalados] = await Promise.all([
       this.pool.query(
         `SELECT ${COLUMNAS_TURNO} ${UNIONES_TURNO}
           WHERE t.estado = 'pendiente' AND s.estado IN ('buscando', 'ofertada', 'sin_cobertura') AND t.fin > $1
@@ -85,6 +87,26 @@ export class PanelServicio {
           WHERE s.requiere_llamada AND s.estado = 'pendiente_pago'
           ORDER BY s.creado_en LIMIT ${LIMITE}`,
       ),
+      // Incidencias sin resolver (F1-47): críticas primero y, dentro, las que vencen antes. Sin descripción.
+      this.pool.query(
+        `SELECT i.id, i.tipo, i.gravedad, i.estado, i.turno_id AS "turnoId", i.solicitud_id AS "solicitudId",
+                i.reportante_rol AS "reportanteRol", i.responder_antes AS "responderAntes",
+                i.primera_respuesta_en AS "primeraRespuestaEn", i.creada_en AS "creadaEn",
+                i.suspension_preventiva AS "suspensionPreventiva", i.resolucion, i.resuelta_en AS "resueltaEn",
+                NULL::text AS descripcion, (i.primera_respuesta_en IS NULL AND i.responder_antes < $1) AS vencida
+           FROM incidencia i
+          WHERE i.estado <> 'resuelta'
+          ORDER BY (i.gravedad = 'critica') DESC, i.responder_antes LIMIT ${LIMITE}`,
+        [instante],
+      ),
+      this.alertas.sinVer(TIPOS_ALERTA_OPERACION),
+      // Turnos que el motor escaló a la coordinación y nadie ha cubierto (salida: «Asignar a mano»).
+      this.pool.query(
+        `SELECT ${COLUMNAS_TURNO}, t.escalado_en AS "escaladoEn", t.motivo_escalado AS "motivoEscalado" ${UNIONES_TURNO}
+          WHERE t.escalado_en IS NOT NULL AND t.prestador_id IS NULL AND t.fin > $1
+          ORDER BY t.inicio LIMIT ${LIMITE}`,
+        [instante],
+      ),
     ]);
     return {
       generado: instante.toISOString(),
@@ -92,8 +114,9 @@ export class PanelServicio {
       sinConfirmar: sinConfirmar.rows,
       checkinTardio: checkinTardio.rows,
       llamadasPendientes: llamadas.rows,
-      // Las incidencias llegan con F1-28: hasta entonces el monitor lo dice en vez de mostrar un cero engañoso.
-      incidenciasAbiertas: { disponible: false as const, elementos: [] as unknown[] },
+      escalados: escalados.rows,
+      incidenciasAbiertas: { disponible: true as const, elementos: incidencias.rows },
+      alertas,
     };
   }
 

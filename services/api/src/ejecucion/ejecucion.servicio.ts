@@ -145,7 +145,19 @@ export class EjecucionServicio {
         WHERE id = $1 RETURNING codigo_checkin`,
       [turnoId, generarCodigo(), regenerar],
     );
-    return { turnoId, codigo: r.rows[0]!.codigo_checkin };
+    // El personal que ve o regenera el código queda auditado (F1-47): el código abre el check-in.
+    if (personal && t.cliente_id !== yo.usuarioId)
+      await this.pool.query(
+        `INSERT INTO auditoria (actor, actor_rol, accion, entidad, entidad_id)
+         VALUES ($1, $2, $3, 'turno', $4)`,
+        [
+          yo.usuarioId,
+          yo.roles.includes('coordinador') ? 'coordinador' : 'administrador',
+          regenerar ? 'codigo_checkin_regenerado' : 'codigo_checkin_visto',
+          turnoId,
+        ],
+      );
+    return { turnoId, codigo: r.rows[0]!.codigo_checkin, regenerado: regenerar };
   }
 
   /** Check-in del prestador con el código; `asignado`/`confirmado` → `en_curso`. Idempotente por clave y por turno. */

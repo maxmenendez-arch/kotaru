@@ -2,11 +2,13 @@ import { catalogos } from '@e24/textos';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Api } from './api';
-import { CobrosEfectivo, FilaReembolso, Finanzas, PedirReembolso } from './Finanzas';
+import { CobrosEfectivo, FilaCobroEfectivo, FilaReembolso, Finanzas, PedirReembolso } from './Finanzas';
 import {
   FILTROS_REEMBOLSOS,
   type Reembolso,
   centavosDeUsd,
+  cuerpoRespuestaEfectivo,
+  rutaRespuestaEfectivo,
   cuerpoReembolso,
   decisionReembolso,
   puedeAprobarReembolso,
@@ -172,5 +174,40 @@ describe('panel 3: finanzas', () => {
     );
     expect(coordinacion).toContain('Unconfirmed cash payments');
     expect(renderToStaticMarkup(<CobrosEfectivo api={new Api()} idioma="es-CU" />)).toContain('llama al cliente');
+  });
+});
+
+describe('respuesta del cliente a un cobro en efectivo (F1-47)', () => {
+  it('conforme sin motivo; no conforme solo con un motivo de 3 a 500 caracteres; ruta con el turno', () => {
+    expect(cuerpoRespuestaEfectivo(true)).toEqual({ conforme: true });
+    expect(cuerpoRespuestaEfectivo(true, 'da igual')).toEqual({ conforme: true });
+    expect(cuerpoRespuestaEfectivo(false)).toBeNull();
+    expect(cuerpoRespuestaEfectivo(false, '  no ')).toBeNull();
+    expect(cuerpoRespuestaEfectivo(false, '  Dice que pagó 20, no 25  ')).toEqual({
+      conforme: false,
+      motivo: 'Dice que pagó 20, no 25',
+    });
+    expect(cuerpoRespuestaEfectivo(false, 'x'.repeat(501))).toBeNull();
+    expect(rutaRespuestaEfectivo('t 1')).toBe('/turnos/t%201/efectivo/respuesta');
+  });
+
+  it('cada cobro muestra el turno y los dos botones; sin acción no hay botones', () => {
+    const cobro = {
+      turnoId: '11111111-2222-3333-4444-555555555555',
+      solicitudId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+      moneda: 'CUP',
+      importeMoneda: 6000,
+      marcadoEn: '2026-12-11T20:00:00Z',
+      prestador: 'Yanet',
+    };
+    const html = renderToStaticMarkup(<FilaCobroEfectivo idioma="es-CU" cobro={cobro} alResponder={() => undefined} />);
+    expect(html).toContain('Yanet · 6000.00 CUP · marcado el 11/12 16:00');
+    expect(html).toContain(cobro.turnoId);
+    expect(html).toContain('El cliente confirma el pago');
+    expect(html).toContain('El cliente no está conforme');
+    const en = renderToStaticMarkup(<FilaCobroEfectivo idioma="en" cobro={cobro} alResponder={() => undefined} />);
+    expect(en).toContain('The client confirms the payment');
+    const soloVer = renderToStaticMarkup(<FilaCobroEfectivo idioma="es-CU" cobro={cobro} />);
+    expect(soloVer).not.toContain('El cliente confirma');
   });
 });

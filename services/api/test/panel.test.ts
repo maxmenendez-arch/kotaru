@@ -245,15 +245,51 @@ describe.skipIf(!url)('panel: monitor, cola y alta por teléfono (con Postgres)'
     const llamada = await crear(dia(9, 9), 'efectivo');
     expect((await pedir('POST', `/solicitudes/${llamada}/confirmar`, 'ana')).json().requiereLlamada).toBe(true);
 
+    // Escalado a la coordinación (F1-47): el motor no encontró a nadie y el turno sigue sin prestador.
+    const escalado = await crear(dia(4, 9));
+    await pool.query(`UPDATE solicitud SET estado = 'buscando' WHERE id = $1`, [escalado]);
+    await pool.query(
+      `UPDATE turno SET escalado_en = now(), motivo_escalado = 'nadie aceptó la oferta' WHERE solicitud_id = $1`,
+      [escalado],
+    );
+    // Incidencia abierta (F1-47): una normal y otra crítica en el turno tardío; la crítica sale primero.
+    const turnoTarde = (await pool.query(`SELECT id FROM turno WHERE solicitud_id = $1`, [tarde])).rows[0].id;
+    for (const [tipo, gravedad, horas] of [
+      ['retraso', 'normal', 1],
+      ['seguridad', 'critica', 2],
+    ] as const)
+      await pool.query(
+        `INSERT INTO incidencia (id, turno_id, solicitud_id, tipo, gravedad, reportada_por, reportante_rol, responder_antes)
+         VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, 'cliente', now() + make_interval(hours => $6))`,
+        [turnoTarde, tarde, tipo, gravedad, id.ana, horas],
+      );
+
     const m = (await pedir('GET', '/panel/monitor', 'coord')).json();
     const ids = (lista: Array<{ solicitudId: string }>) => lista.map((x) => x.solicitudId);
+    // El motor también escala solo las que no puede cubrir; todas siguen sin prestador.
+    expect(ids(m.escalados)).toContain(escalado);
+    const fe = m.escalados.find((x: { solicitudId: string }) => x.solicitudId === escalado);
+    expect(fe).toMatchObject({ motivoEscalado: 'nadie aceptó la oferta' });
+    expect(fe.turnoId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(ids(m.escalados)).not.toContain(tarde);
     expect(ids(m.sinAsignar)).toContain(buscando);
     expect(ids(m.sinConfirmar)).toEqual([pronto]);
     expect(ids(m.checkinTardio)).toEqual([tarde]);
     expect(m.checkinTardio[0].minutosTarde).toBeGreaterThanOrEqual(39);
     expect(ids(m.llamadasPendientes)).toContain(llamada);
     expect(m.sinAsignar[0]).toMatchObject({ paciente: 'Caridad Pérez', telefonoCliente: '+5351234567' });
-    expect(m.incidenciasAbiertas).toEqual({ disponible: false, elementos: [] });
+    expect(m.incidenciasAbiertas.disponible).toBe(true);
+    expect(m.incidenciasAbiertas.elementos.map((i: { tipo: string }) => i.tipo)).toEqual(['seguridad', 'retraso']);
+    expect(m.incidenciasAbiertas.elementos[0]).toMatchObject({
+      gravedad: 'critica',
+      estado: 'abierta',
+      turnoId: turnoTarde,
+      solicitudId: tarde,
+      reportanteRol: 'cliente',
+      vencida: false,
+      descripcion: null,
+    });
+    expect(m.alertas).toEqual([]);
 
     const cola = (await pedir('GET', '/panel/cola', 'coord')).json() as Array<{ id: string; estado: string }>;
     expect(cola.map((s) => s.id)).toEqual(expect.arrayContaining([buscando, pronto, tarde, llamada]));

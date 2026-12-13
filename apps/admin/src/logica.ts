@@ -726,6 +726,25 @@ export interface CobroEfectivoPendiente {
   prestador: string;
 }
 
+/** Mínimo y máximo del motivo de una discrepancia de efectivo (igual que la API). */
+export const MOTIVO_EFECTIVO = { min: 3, max: 500 } as const;
+
+/**
+ * Cuerpo de `POST /turnos/:id/efectivo/respuesta` cuando la coordinación llama al cliente (F1-47):
+ * conforme sin motivo; no conforme con un motivo de 3 a 500 caracteres (abre la disputa). Null si falta.
+ */
+export function cuerpoRespuestaEfectivo(
+  conforme: boolean,
+  motivo = '',
+): { conforme: true } | { conforme: false; motivo: string } | null {
+  if (conforme) return { conforme: true };
+  const m = motivo.trim();
+  if (m.length < MOTIVO_EFECTIVO.min || m.length > MOTIVO_EFECTIVO.max) return null;
+  return { conforme: false, motivo: m };
+}
+
+export const rutaRespuestaEfectivo = (turnoId: string) => `/turnos/${encodeURIComponent(turnoId)}/efectivo/respuesta`;
+
 /** Igual que la API: motivo y nota de al menos 5 letras. */
 export const TEXTO_MINIMO_REEMBOLSO = 5;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1041,3 +1060,14 @@ export function textoAlertaSistema(idioma: Idioma, a: AlertaSistema): string {
 export function ordenarAlertas(alertas: readonly AlertaSistema[]): AlertaSistema[] {
   return [...alertas.filter((a) => a.nivel === 'critica'), ...alertas.filter((a) => a.nivel !== 'critica')];
 }
+
+/** Motivo de «No presentado» (igual que la API: 5 a 500 caracteres). */
+export const MOTIVO_NO_PRESENTADO = { min: 5, max: 500 } as const;
+
+/** Cuerpo de `POST /turnos/:id/no-presentado` (F1-47) o null si el motivo no vale. */
+export function cuerpoNoPresentado(motivo: string): { motivo: string } | null {
+  const m = motivo.trim();
+  return m.length >= MOTIVO_NO_PRESENTADO.min && m.length <= MOTIVO_NO_PRESENTADO.max ? { motivo: m } : null;
+}
+
+export const rutaNoPresentado = (turnoId: string) => `/turnos/${encodeURIComponent(turnoId)}/no-presentado`;

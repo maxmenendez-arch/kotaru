@@ -72,6 +72,7 @@ import { IndicadoresServicio } from './panel/indicadores.servicio';
 import { RetencionServicio } from './panel/retencion.servicio';
 import { AccionesRetencionServicio } from './panel/acciones-retencion.servicio';
 import { SistemaServicio } from './panel/sistema.servicio';
+import { AlertasServicio } from './panel/alertas.servicio';
 import { PanelServicio } from './panel/panel.servicio';
 import { ReembolsosController } from './reembolsos/reembolsos.controller';
 import { ReembolsosServicio } from './reembolsos/reembolsos.servicio';
@@ -197,6 +198,7 @@ export class AppModule {
       ContabilidadServicio,
       EfectivoServicio,
       PanelServicio,
+      AlertasServicio,
       IndicadoresServicio,
       RetencionServicio,
       AccionesRetencionServicio,

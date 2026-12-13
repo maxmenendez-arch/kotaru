@@ -217,7 +217,15 @@ describe.skipIf(!url)('check-in y check-out (con Postgres)', () => {
     expect(bloqueado.json().error).toBe('codigo_bloqueado');
     // El cliente no puede regenerar; la coordinación sí, y lo dicta por teléfono.
     expect((await pedir('GET', `/turnos/${turnoId}/codigo-checkin?regenerar=1`, 'ana')).statusCode).toBe(403);
-    const nuevo = (await pedir('GET', `/turnos/${turnoId}/codigo-checkin?regenerar=1`, 'coord')).json().codigo;
+    const regenerado = (await pedir('GET', `/turnos/${turnoId}/codigo-checkin?regenerar=1`, 'coord')).json();
+    expect(regenerado.regenerado).toBe(true);
+    const nuevo = regenerado.codigo as string;
+    // La coordinación que regenera queda auditada (F1-47); el cliente que lo lee, no.
+    const aud = await pool.query(
+      `SELECT accion, actor_rol FROM auditoria WHERE entidad = 'turno' AND entidad_id = $1 AND accion LIKE 'codigo_checkin_%'`,
+      [turnoId],
+    );
+    expect(aud.rows).toEqual([{ accion: 'codigo_checkin_regenerado', actor_rol: 'coordinador' }]);
     // La misma clave que falló se puede reintentar: un fallo no guarda respuesta.
     const ok = await pedir('POST', ruta, 'mayra', { codigo: nuevo }, 'bueno-tras-bloqueo');
     expect(ok.statusCode).toBe(200);

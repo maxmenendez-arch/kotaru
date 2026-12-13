@@ -4,14 +4,16 @@ import { Api } from './api';
 import {
   altaVacia,
   cuerpoAlta,
+  cuerpoNoPresentado,
   horaCuba,
   instanteDeCuba,
   pasoTrasEntrar,
   puedeDarDeAlta,
   puedeVerPanel,
   relativo,
+  rutaNoPresentado,
 } from './logica';
-import { type DatosMonitor, VistaCola, VistaMonitor } from './Operaciones';
+import { type DatosMonitor, type FilaSustitucion, VistaCola, VistaMonitor, VistaSustituciones } from './Operaciones';
 import { Panel, vistasPara } from './Panel';
 
 describe('acceso al panel: solo personal con doble factor', () => {
@@ -108,6 +110,166 @@ describe('monitor y cola', () => {
     expect(html).toContain('F1-28');
     const en = renderToStaticMarkup(<VistaMonitor datos={datos} idioma="en" />);
     expect(en).toContain('Late check-in');
+  });
+
+  it('pinta las alertas sin ver (SOS primero en palabras) con «Marcar vista» y las incidencias abiertas con su plazo', () => {
+    const datos: DatosMonitor = {
+      generado: '2026-12-11T14:00:00Z',
+      sinAsignar: [],
+      sinConfirmar: [],
+      checkinTardio: [],
+      llamadasPendientes: [],
+      alertas: [
+        { id: '7', tipo: 'sos', referencia: 'i1', mensaje: 'SOS en el turno t9', creadaEn: '2026-12-11T13:50:00Z' },
+        {
+          id: '8',
+          tipo: 'retraso_checkin',
+          referencia: 't2',
+          mensaje: 'Sin check-in a los 15 min',
+          creadaEn: '2026-12-11T13:40:00Z',
+        },
+      ],
+      incidenciasAbiertas: {
+        disponible: true,
+        elementos: [
+          {
+            id: 'i1',
+            turnoId: 't9',
+            solicitudId: 's9',
+            tipo: 'sos',
+            gravedad: 'critica',
+            estado: 'abierta',
+            reportanteRol: 'prestador',
+            suspensionPreventiva: false,
+            responderAntes: '2026-12-11T15:50:00Z',
+            primeraRespuestaEn: null,
+            vencida: false,
+            resolucion: null,
+            resueltaEn: null,
+            creadaEn: '2026-12-11T13:50:00Z',
+            descripcion: null,
+          },
+        ],
+      },
+    };
+    const marcadas: string[] = [];
+    const html = renderToStaticMarkup(
+      <VistaMonitor datos={datos} idioma="es-CU" alMarcarAlerta={(id) => marcadas.push(id)} marcando="8" />,
+    );
+    expect(html).toContain('Alertas sin ver (2)');
+    expect(html.indexOf('SOS en el turno t9')).toBeLessThan(html.indexOf('Sin check-in a los 15 min'));
+    expect(html).toContain('Retraso de check-in');
+    expect(html).toContain('Llegó a las 11/12 09:50');
+    expect(html.match(/Marcar vista</g)).toHaveLength(2);
+    expect(html).toContain('aria-label="Marcar vista la alerta de SOS"');
+    expect(html).toMatch(
+      /aria-label="Marcar vista la alerta de Retraso de check-in"[^>]*disabled|disabled[^>]*aria-label="Marcar vista la alerta de Retraso de check-in"/,
+    );
+    expect(html).toContain('Incidencias abiertas (1)');
+    expect(html).toContain('Crítica');
+    expect(html).toContain('Reporta: prestador');
+    expect(html).toContain('Responder antes de las 11/12 11:50');
+    expect(html).not.toContain('F1-28');
+    const en = renderToStaticMarkup(<VistaMonitor datos={datos} idioma="en" />);
+    expect(en).toContain('Unseen alerts (2)');
+    expect(en).toContain('Late check-in');
+    expect(en).toContain('Open incidents (1)');
+    expect(en).not.toContain('Mark as seen');
+    const vacio = renderToStaticMarkup(
+      <VistaMonitor
+        datos={{ ...datos, alertas: [], incidenciasAbiertas: { disponible: true, elementos: [] } }}
+        idioma="es-CU"
+      />,
+    );
+    expect(vacio).toContain('No hay alertas sin ver.');
+    expect(vacio).toContain('Incidencias abiertas (0)');
+  });
+
+  it('«Marcar no presentado» solo para coordinación y en los check-in tardíos; el motivo pide de 5 a 500 caracteres', () => {
+    const datos: DatosMonitor = {
+      generado: '2026-12-11T14:00:00Z',
+      sinAsignar: [{ ...fila, turnoId: 't3' }],
+      sinConfirmar: [],
+      checkinTardio: [{ ...fila, turnoId: 't1', minutosTarde: 40 }],
+      llamadasPendientes: [],
+      incidenciasAbiertas: { disponible: true, elementos: [] },
+      alertas: [],
+    };
+    const coord = renderToStaticMarkup(<VistaMonitor datos={datos} idioma="es-CU" alNoPresentado={() => undefined} />);
+    expect(coord.match(/Marcar no presentado/g)).toHaveLength(1);
+    expect(renderToStaticMarkup(<VistaMonitor datos={datos} idioma="es-CU" />)).not.toContain('Marcar no presentado');
+    expect(renderToStaticMarkup(<VistaMonitor datos={datos} idioma="en" alNoPresentado={() => undefined} />)).toContain(
+      'Mark as no-show',
+    );
+    // El código de llegada sale en los sin confirmar y en los tardíos solo si se puede pedir.
+    const conCodigo = renderToStaticMarkup(
+      <VistaMonitor datos={datos} idioma="es-CU" alPedirCodigo={() => Promise.resolve('123456')} />,
+    );
+    expect(conCodigo.match(/Ver el código de llegada/g)).toHaveLength(1);
+    expect(conCodigo).toContain('Generar un código nuevo');
+    expect(renderToStaticMarkup(<VistaMonitor datos={datos} idioma="es-CU" />)).not.toContain('código de llegada');
+    expect(cuerpoNoPresentado('  no ')).toBeNull();
+    expect(cuerpoNoPresentado('  No contesta el teléfono  ')).toEqual({ motivo: 'No contesta el teléfono' });
+    expect(cuerpoNoPresentado('x'.repeat(501))).toBeNull();
+    expect(rutaNoPresentado('t1')).toBe('/turnos/t1/no-presentado');
+  });
+
+  it('los escalados muestran el motivo y el turno; las sustituciones, la causa, quién sale y entra y el turno', () => {
+    const datos: DatosMonitor = {
+      generado: '2026-12-11T14:00:00Z',
+      sinAsignar: [],
+      sinConfirmar: [],
+      checkinTardio: [],
+      llamadasPendientes: [],
+      incidenciasAbiertas: { disponible: true, elementos: [] },
+      escalados: [{ ...fila, turnoId: 'turno-esc', motivoEscalado: 'nadie aceptó la oferta' }],
+    };
+    const html = renderToStaticMarkup(<VistaMonitor datos={datos} idioma="es-CU" />);
+    expect(html).toContain('Escalados a la coordinación (1)');
+    expect(html).toContain('nadie aceptó la oferta');
+    expect(html).toContain('<code>turno-esc</code>');
+    expect(html).toContain('«Asignación»');
+    const base: FilaSustitucion = {
+      id: 'su1',
+      turnoId: 'turno-1',
+      solicitudId: 'sol-1',
+      causa: 'no_presentado',
+      motivo: 'no contesta',
+      justificada: false,
+      iniciadaEn: '2026-12-11T13:20:00Z',
+      plazoHasta: '2026-12-11T14:20:00Z',
+      cubiertaEn: null,
+      saliente: 'Yanet',
+      entrante: null,
+      inicio: '2026-12-11T13:00:00Z',
+      escaladoEn: '2026-12-11T13:50:00Z',
+    };
+    const sust = renderToStaticMarkup(
+      <VistaSustituciones
+        idioma="es-CU"
+        filas={[
+          base,
+          {
+            ...base,
+            id: 'su2',
+            causa: 'cancelacion_prestador',
+            justificada: true,
+            entrante: 'Odalys',
+            cubiertaEn: '2026-12-11T13:40:00Z',
+          },
+        ]}
+      />,
+    );
+    expect(sust).toContain('No presentado');
+    expect(sust).toContain('Sale Yanet, sin sustituta todavía');
+    expect(sust).toContain('penaliza');
+    expect(sust).toContain('Escalada a la coordinación a las 11/12 09:50');
+    expect(sust).toContain('<code>turno-1</code>');
+    expect(sust).toContain('Cancelación de la prestadora');
+    expect(sust).toContain('Yanet → Odalys');
+    expect(sust).toContain('Cubierta a las 11/12 09:40');
+    expect(renderToStaticMarkup(<VistaSustituciones idioma="en" filas={[base]} />)).toContain('No-show');
+    expect(renderToStaticMarkup(<VistaSustituciones idioma="es-CU" filas={[]} />)).toContain('No hay sustituciones');
   });
 
   it('la cola muestra precio, estado y turnos sin asignar de un plan', () => {
