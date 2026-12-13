@@ -610,27 +610,65 @@
   display: grid;
   gap: 0.5rem;
 }
+/* Línea de tiempo (D-98): un hilo vertical con un punto por entrada; lo más reciente arriba. */
 .bitacora-lista {
+  position: relative;
   list-style: none;
   margin: 0;
-  padding: 0;
+  /* El hilo va en px: con la letra al 200 % no le quita ancho al texto. */
+  padding: 0 0 0 28px;
   display: grid;
   gap: 0.75rem;
 }
+.bitacora-lista::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 0.75rem;
+  bottom: 0.75rem;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--e24-borde-suave);
+}
 .bitacora-entrada {
   position: relative;
-  padding: 0.75rem 1rem 0.75rem 1.25rem;
+  min-width: 0;
+  padding: 0.75rem 1rem;
   border-radius: var(--e24-radio);
   background: var(--e24-superficie);
   border: 1px solid var(--e24-borde-suave);
-  border-left: 4px solid var(--e24-primario);
   box-shadow: var(--e24-sombra1);
 }
+.bitacora-entrada::before {
+  content: '';
+  position: absolute;
+  left: -27px;
+  top: 1rem;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--e24-primario);
+  box-shadow: 0 0 0 3px var(--e24-fondo);
+}
+.bitacora-entrada:first-child::before {
+  background: var(--e24-acento);
+}
 .bitacora-entrada--incidencia {
-  border-left-color: var(--e24-peligro, currentColor);
+  border-color: var(--e24-peligro, currentColor);
+}
+.bitacora-entrada--incidencia::before {
+  background: var(--e24-peligro, currentColor);
 }
 .bitacora-cabecera {
-  margin: 0 0 0.25rem;
+  margin: 0 0 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--e24-borde-suave);
+}
+.bitacora-cabecera time {
+  font-variant-numeric: tabular-nums;
+}
+.bitacora-cabecera small {
+  color: var(--e24-texto-secundario);
 }
 .bitacora-entrada dl {
   margin: 0;
@@ -644,6 +682,7 @@
 }
 .bitacora-entrada dt {
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 .bitacora-entrada dt::after {
   content: ':';
