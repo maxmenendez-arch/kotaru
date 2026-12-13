@@ -129,7 +129,7 @@ export function MiCuenta({
     setDatos((d) => ({ ...d, [k]: ev.target.value }));
 
   return (
-    <Tarjeta titulo={t('cuenta.titulo')}>
+    <Tarjeta titulo={t('cuenta.titulo')} className="cuenta">
       {aviso && <Aviso tipo="exito">{aviso}</Aviso>}
       {fallo && <Aviso tipo="peligro">{fallo}</Aviso>}
       {motivos.length > 0 && (
@@ -142,14 +142,31 @@ export function MiCuenta({
           </ul>
         </Aviso>
       )}
-      <p>{t('cuenta.descargarAyuda')}</p>
-      <Boton variante="secundario" ancho disabled={ocupado} onClick={() => void descargar()}>
-        {t('cuenta.descargar')}
-      </Boton>
+      <div className="cuenta-bloque">
+        <span className="cuenta-icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+        <div className="cuenta-bloque__texto">
+          <p>{t('cuenta.descargarAyuda')}</p>
+          <Boton variante="secundario" ancho disabled={ocupado} onClick={() => void descargar()}>
+            {t('cuenta.descargar')}
+          </Boton>
+        </div>
+      </div>
       {!abierta ? (
-        <Boton variante="texto" ancho disabled={ocupado} onClick={() => setAbierta(true)}>
-          {t('cuenta.baja')}
-        </Boton>
+        <div className="cuenta-baja">
+          <Boton
+            variante="secundario"
+            ancho
+            className="cuenta-baja-boton"
+            disabled={ocupado}
+            onClick={() => setAbierta(true)}
+          >
+            {t('cuenta.baja')}
+          </Boton>
+        </div>
       ) : (
         <form className="app-baja" onSubmit={(ev) => void confirmar(ev)} aria-label={t('cuenta.baja')}>
           <h3>{t('cuenta.baja')}</h3>

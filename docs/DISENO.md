@@ -44,13 +44,14 @@ psql "UPDATE servicio_catalogo SET base_legal='Prueba local (sin validez)', acti
 # App del prestador (exportación web de Expo apuntando a la API local):
 (cd apps/mobile-prestador && EXPO_PUBLIC_API_URL=/api/v1 npx expo export --platform web --output-dir /tmp/e24-prestador-web)
 nohup node scripts/servir-estatico.mjs /tmp/e24-prestador-web 5175 > /tmp/e24-prestador.log 2>&1 &
-node scripts/capturas-diseno.mjs /tmp/capturas todo      # o web | pedir | seguimiento | tras | panel | prestador
+node scripts/capturas-diseno.mjs /tmp/capturas todo      # o web | pedir | seguimiento | tras | cuenta | bitacora | chat | panel | prestador
 ```
 
 - Vite sirve `@e24/ui` y `@e24/textos` desde su `dist`: tras tocarlos, `pnpm --filter @e24/ui build` (y `@e24/textos`).
 - El panel pide 2FA: el script lo configura la primera vez. Para repetir: `psql "DELETE FROM codigo_recuperacion WHERE usuario_id=(SELECT id FROM usuario WHERE email='coordinacion@demo.enfermera24.com'); DELETE FROM usuario_totp WHERE usuario_id=(SELECT id FROM usuario WHERE email='coordinacion@demo.enfermera24.com')"`.
 - Si la API dice «demasiados códigos», espera 15 minutos, usa otro usuario de demostración o, solo en la base local, `psql "DELETE FROM codigo_acceso WHERE destino='cliente@demo.enfermera24.com'"`.
 - Para `tras` (Tras el turno) el cliente de demostración necesita un turno completado sin calificar: `psql "UPDATE usuario SET email='cliente@demo.enfermera24.com' WHERE id=(SELECT cliente_id FROM solicitud WHERE estado='completada' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1)"` (antes, quita ese email a quien lo tuviera).
+- Para `bitacora` (Bitácora con entradas) el cliente de demostración necesita turnos con anotaciones: `psql "UPDATE usuario SET email='cliente@demo.enfermera24.com' WHERE id=(SELECT s.cliente_id FROM bitacora_entrada b JOIN turno tu ON tu.id=b.turno_id JOIN solicitud s ON s.id=tu.solicitud_id GROUP BY 1 ORDER BY count(*) DESC LIMIT 1)"` (antes, quita ese email a quien lo tuviera). Para `chat`, lo mismo con `chat_mensaje` en lugar de `bitacora_entrada`. `cuenta` (Mi cuenta con la baja abierta y la invitación de familiares de la primera persona cuidada) sirve con cualquier cliente. Estos modos capturan el elemento, no la página, y dejan la cabecera sin fijar para que no lo tape.
 - Mira las capturas con la herramienta de lectura de imágenes: a 390 px (móvil) y a 1280 o 1440 px; prueba también `en` y la letra al 200 %.
 
 ## Lista de revisión de cada pantalla

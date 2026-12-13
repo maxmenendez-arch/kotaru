@@ -155,4 +155,9 @@ export const paresDeContraste: ReadonlyArray<{ uso: string; frente: Color; fondo
   { uso: 'botón «Reportar un problema»', frente: 'peligro', fondo: 'superficie', minimo: AA_TEXTO },
   { uso: 'texto de chip sobre superficie', frente: 'texto', fondo: 'superficie', minimo: AA_TEXTO },
   { uso: 'casilla del chip y borde del chip elegido', frente: 'primario', fondo: 'primarioSuave', minimo: AA_NO_TEXTO },
+  { uso: 'botón «Darme de baja» (texto y borde)', frente: 'peligro', fondo: 'superficie', minimo: AA_TEXTO },
+  { uso: 'borde izquierdo de la baja', frente: 'peligroBorde', fondo: 'superficie', minimo: AA_NO_TEXTO },
+  { uso: 'texto del bloque de familia', frente: 'texto', fondo: 'fondoSuave', minimo: AA_TEXTO },
+  { uso: 'icono de familia sobre superficie', frente: 'primario', fondo: 'superficie', minimo: AA_NO_TEXTO },
+  { uso: 'icono de descarga', frente: 'primarioOscuro', fondo: 'primarioSuave', minimo: AA_NO_TEXTO },
 ];

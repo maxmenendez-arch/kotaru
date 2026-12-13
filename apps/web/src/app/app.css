@@ -197,10 +197,49 @@
   align-items: center;
   justify-content: space-between;
 }
+/* Familia que sigue el cuidado: bloque suave dentro de la tarjeta (D-100). */
 .app-familia {
-  border-top: 1px solid var(--e24-borde-suave);
   margin-top: var(--e24-espacio5);
-  padding-top: var(--e24-espacio4);
+  padding: var(--e24-espacio4);
+  border-radius: var(--e24-radio-grande);
+  background: var(--e24-fondo-suave);
+  color: var(--e24-texto);
+}
+.app .app-familia__titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--e24-espacio2);
+  margin: 0;
+  font-family: var(--e24-familia-titulos);
+  font-size: var(--e24-letra-grande);
+  overflow-wrap: anywhere;
+}
+.app-familia__icono {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--e24-superficie);
+  color: var(--e24-primario);
+}
+.app-familia .app-ayuda {
+  margin: var(--e24-espacio1) 0 0;
+}
+.app-familia__fila {
+  display: grid;
+  gap: var(--e24-espacio3);
+}
+.app-familia__fila > * {
+  min-width: 0;
+  margin: 0;
+}
+@media (min-width: 40rem) {
+  .app-familia__fila {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
 }
 
 /* Solicitudes: una tarjeta por solicitud, con su estado en una etiqueta */
@@ -531,6 +570,14 @@
   display: grid;
   gap: 0.5rem;
 }
+/* Mismo título que la bitácora (D-100). */
+.app .chat > h4 {
+  margin: var(--e24-espacio3) 0 0;
+  font-family: var(--e24-familia-titulos);
+  font-size: var(--e24-letra-grande);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .chat form {
   display: grid;
   gap: 0.5rem;
@@ -817,23 +864,104 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+/* Mi cuenta (D-100): descargar los datos en un bloque con icono; la baja aparte, en rojo de contorno. */
+.cuenta-bloque {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--e24-espacio3);
+}
+/* Con la letra grande el texto no cabe junto al icono: pasa debajo, a todo el ancho. */
+.cuenta-bloque__texto {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.cuenta-bloque__texto p {
+  margin: 0 0 var(--e24-espacio3);
+  color: var(--e24-texto-secundario);
+}
+.cuenta-icono {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--e24-primario-suave);
+  color: var(--e24-primario-oscuro);
+}
+.cuenta-baja {
+  margin-top: var(--e24-espacio5);
+  padding-top: var(--e24-espacio4);
+  border-top: 1px solid var(--e24-borde-suave);
+}
+.cuenta-baja .e24-boton.cuenta-baja-boton {
+  background: var(--e24-superficie);
+  color: var(--e24-peligro);
+  border-color: var(--e24-peligro);
+  box-shadow: none;
+}
+.cuenta-baja .e24-boton.cuenta-baja-boton:hover {
+  background: var(--e24-peligro-fondo);
+  color: var(--e24-peligro-borde);
+}
 .app-baja {
   display: grid;
-  gap: 0.75rem;
-  margin-top: 1rem;
+  gap: var(--e24-espacio3);
+  margin-top: var(--e24-espacio5);
+  padding: var(--e24-espacio4);
+  border: 1px solid var(--e24-borde-suave);
+  border-left: 4px solid var(--e24-peligro-borde);
+  border-radius: var(--e24-radio);
+  background: var(--e24-superficie);
+  color: var(--e24-texto);
+  box-shadow: var(--e24-sombra1);
+}
+.app .app-baja > * {
+  margin: 0;
+}
+.app .app-baja h3 {
+  font-family: var(--e24-familia-titulos);
 }
 .app-baja fieldset {
   border: 0;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.5rem;
+  gap: var(--e24-espacio2);
 }
+/* Cómo confirmar la baja: opciones como tarjetas con la elegida en petróleo suave. */
 .app-opcion {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 48px;
+  gap: var(--e24-espacio2);
+  min-height: var(--e24-objetivo-tactil);
+  padding: 8px 16px 8px 12px;
+  border: 1.5px solid var(--e24-borde-suave);
+  border-radius: var(--e24-radio);
+  background: var(--e24-superficie);
+  color: var(--e24-texto);
+  font-weight: 600;
+  cursor: pointer;
+}
+.app-opcion:hover {
+  border-color: var(--e24-primario);
+}
+.app-opcion input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--e24-primario);
+}
+.app-opcion:focus-within {
+  outline: var(--e24-grosor-foco) solid var(--e24-foco);
+  outline-offset: 2px;
+}
+.app-opcion:has(input:checked) {
+  border-color: var(--e24-primario);
+  background: var(--e24-primario-suave);
+  color: var(--e24-texto);
 }
 .app-motivos {
   margin: 0.5rem 0 0;

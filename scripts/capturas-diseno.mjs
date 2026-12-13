@@ -1,5 +1,5 @@
 // Capturas para revisar el diseño contra el stack local con semillas (docs/DISENO.md).
-// Uso: node scripts/capturas-diseno.mjs <carpeta> [web|pedir|seguimiento|tras|panel|prestador|todo]
+// Uso: node scripts/capturas-diseno.mjs <carpeta> [web|pedir|seguimiento|tras|cuenta|bitacora|chat|panel|prestador|todo]
 // Necesita: API en :3000, web (Vite) en :5173, panel (Vite) en :5174 y, para la app del prestador,
 // su exportación web servida en :5175 con /api hacia :3000. Solo datos sintéticos; nada sale de la máquina.
 /* global window, document */
@@ -259,6 +259,125 @@ if (que === 'tras') {
         `tras ${idioma} ${disp}: ancho ${m.ancho}, scrollWidth ${m.scroll}${m.scroll > m.ancho ? ' DESBORDA' : ''}`,
       );
       await foto(p, `tras-${idioma}-${disp}`);
+    }
+  }
+  await p.context().close();
+}
+
+/** Entra como cliente de demostración en una página nueva (para los modos `cuenta` y `bitacora`). */
+async function entrarCliente() {
+  const p = await (
+    await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'es-ES' })
+  ).newPage();
+  await p.goto(`${WEB}/app`);
+  await p.waitForSelector('input');
+  await p.fill('input[autocomplete="username"]', `cliente@${DEMO}`);
+  const codigo = await codigoDemo(p, 'cliente', p.locator('button[type="submit"]'));
+  await p.fill('input[autocomplete="one-time-code"]', codigo);
+  await p.click('button[type="submit"]');
+  await p.waitForTimeout(1500);
+  // La cabecera fija taparía parte de las capturas de un solo elemento.
+  await p.addInitScript(() =>
+    document.addEventListener('DOMContentLoaded', () => {
+      const e = document.createElement('style');
+      e.textContent = '.app-cabecera{position:static!important}';
+      document.head.append(e);
+    }),
+  );
+  return p;
+}
+const VISTAS = [
+  ['movil', { width: 390, height: 844 }, '100%'],
+  ['escritorio', { width: 1280, height: 860 }, '100%'],
+  ['360-200', { width: 360, height: 780 }, '200%'],
+];
+const medirDesborde = (p) =>
+  p.evaluate(() => ({ ancho: window.innerWidth, scroll: document.documentElement.scrollWidth }));
+
+// Mi cuenta (con la baja abierta) y la invitación de familiares de la primera persona cuidada.
+if (que === 'cuenta') {
+  const p = await entrarCliente();
+  for (const idioma of ['es', 'en']) {
+    if (idioma === 'en') {
+      await p.locator('.app-cabecera__idioma').click();
+      await p.waitForTimeout(600);
+    }
+    for (const [disp, vp, letra] of VISTAS) {
+      await p.setViewportSize(vp);
+      await p.goto(`${WEB}/app`);
+      await p.waitForTimeout(1200);
+      await p.evaluate((l) => (document.documentElement.style.fontSize = l), letra);
+      await p.waitForTimeout(200);
+      const familia = p.locator('.app-paciente').first();
+      if (await familia.count()) await familia.screenshot({ path: `${salida}/familia-${idioma}-${disp}.png` });
+      await p.getByRole('button', { name: /^(Darme de baja|Delete my account)$/ }).click();
+      await p.waitForTimeout(300);
+      await p.locator('.app-opcion').nth(1).click();
+      await p.waitForTimeout(200);
+      const m = await medirDesborde(p);
+      console.log(
+        `cuenta ${idioma} ${disp}: ancho ${m.ancho}, scrollWidth ${m.scroll}${m.scroll > m.ancho ? ' DESBORDA' : ''}`,
+      );
+      await p.locator('.cuenta').screenshot({ path: `${salida}/cuenta-${idioma}-${disp}.png` });
+    }
+  }
+  await p.context().close();
+}
+
+// Bitácora con entradas o chat con mensajes: abre seguimientos hasta dar con uno que los tenga.
+const CON_CONTENIDO = {
+  bitacora: {
+    boton: /^(Ver la bitácora de cuidados|See the care log)$/,
+    item: '.bitacora-entrada',
+    bloque: '.bitacora',
+  },
+  chat: { boton: /^(Abrir el chat|Open the chat)$/, item: '.chat-mensaje', bloque: '.chat' },
+};
+if (que in CON_CONTENIDO) {
+  const { boton, item, bloque } = CON_CONTENIDO[que];
+  const p = await entrarCliente();
+  const abrirConContenido = async () => {
+    const total = await p.getByRole('button', { name: /^(Ver seguimiento|Track)$/ }).count();
+    for (let i = 0; i < total; i++) {
+      await p
+        .getByRole('button', { name: /^(Ver seguimiento|Track)$/ })
+        .nth(i)
+        .click();
+      await p.waitForTimeout(1200);
+      const ver = p.getByRole('button', { name: boton }).first();
+      if (await ver.count()) {
+        await ver.click();
+        await p.waitForTimeout(1000);
+        if (await p.locator(item).count()) return true;
+      }
+      await p.goto(`${WEB}/app`);
+      await p.waitForTimeout(1200);
+    }
+    return false;
+  };
+  for (const idioma of ['es', 'en']) {
+    if (idioma === 'en') {
+      await p.locator('.app-cabecera__idioma').click();
+      await p.waitForTimeout(600);
+    }
+    for (const [disp, vp, letra] of VISTAS) {
+      await p.setViewportSize(vp);
+      await p.goto(`${WEB}/app`);
+      await p.waitForTimeout(1200);
+      if (!(await abrirConContenido())) {
+        console.log(`${que} ${idioma} ${disp}: ninguna solicitud con contenido`);
+        continue;
+      }
+      await p.evaluate((l) => (document.documentElement.style.fontSize = l), letra);
+      await p.waitForTimeout(300);
+      const m = await medirDesborde(p);
+      console.log(
+        `${que} ${idioma} ${disp}: ancho ${m.ancho}, scrollWidth ${m.scroll}${m.scroll > m.ancho ? ' DESBORDA' : ''}`,
+      );
+      await p
+        .locator(bloque)
+        .first()
+        .screenshot({ path: `${salida}/${que}-${idioma}-${disp}.png` });
     }
   }
   await p.context().close();

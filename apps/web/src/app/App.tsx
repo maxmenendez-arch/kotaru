@@ -489,21 +489,32 @@ function TarjetaPaciente({
         {t('pedir.botonPara', { nombre: p.nombre })}
       </Boton>
       <form onSubmit={invitar} noValidate className="app-familia">
-        <h4>{t('cliente.familia')}</h4>
+        <h4 className="app-familia__titulo">
+          <span className="app-familia__icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="9" cy="8" r="3.5" />
+              <path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" strokeLinecap="round" />
+              <path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2" strokeLinecap="round" />
+            </svg>
+          </span>
+          {t('cliente.familia')}
+        </h4>
         <p className="app-ayuda">{t('cliente.familiaAyuda')}</p>
-        <Campo
-          etiqueta={t('cliente.destinoFamiliar')}
-          value={destino}
-          onChange={(e) => {
-            setDestino(e.target.value);
-            setInvitado(false);
-          }}
-          inputMode="email"
-          autoComplete="off"
-        />
-        <Boton type="submit" variante="secundario" cargando={ocupado} disabled={destino.trim().length < 3}>
-          {t('cliente.invitar')}
-        </Boton>
+        <div className="app-familia__fila">
+          <Campo
+            etiqueta={t('cliente.destinoFamiliar')}
+            value={destino}
+            onChange={(e) => {
+              setDestino(e.target.value);
+              setInvitado(false);
+            }}
+            inputMode="email"
+            autoComplete="off"
+          />
+          <Boton type="submit" variante="secundario" cargando={ocupado} disabled={destino.trim().length < 3}>
+            {t('cliente.invitar')}
+          </Boton>
+        </div>
         {invitado && <Aviso tipo="exito">{t('cliente.invitado')}</Aviso>}
       </form>
     </Tarjeta>
