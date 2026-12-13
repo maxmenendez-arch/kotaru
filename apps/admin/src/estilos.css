@@ -606,3 +606,12 @@ dd {
 .filas-compactas .acciones {
   margin: var(--e24-espacio2) 0 0;
 }
+/* La acción principal de una fila (p. ej. «Liquidar») y sus acciones secundarias van en la misma línea. */
+.filas-compactas > .incidencia > .e24-boton {
+  margin: var(--e24-espacio2) var(--e24-espacio2) 0 0;
+  vertical-align: top;
+}
+.filas-compactas > .incidencia > .e24-boton + .fila-acciones {
+  display: inline-flex;
+  vertical-align: top;
+}
