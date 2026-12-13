@@ -5,6 +5,7 @@ import {
   altaVacia,
   cuerpoAlta,
   cuerpoNoPresentado,
+  grupoEstado,
   horaCuba,
   instanteDeCuba,
   pasoTrasEntrar,
@@ -281,6 +282,12 @@ describe('monitor y cola', () => {
     );
     expect(html).toContain('28.00 USD');
     expect(html).toContain('3 de 7 turnos sin asignar');
+    // D-104: el estado va en una etiqueta con texto y el color de su grupo.
+    expect(html).toMatch(new RegExp(`e24-chip estado-panel estado-panel--${grupoEstado(fila.estado)}">`));
+    expect(grupoEstado('buscando')).toBe('activo');
+    expect(grupoEstado('completada')).toBe('hecho');
+    expect(grupoEstado('sin_cobertura')).toBe('atencion');
+    expect(grupoEstado('cancelada_plataforma')).toBe('cerrado');
     expect(renderToStaticMarkup(<VistaCola idioma="es-CU" filas={[]} />)).toContain('No hay solicitudes');
   });
 });

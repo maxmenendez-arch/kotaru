@@ -6,6 +6,7 @@ import {
   cuerpoAsignacion,
   elegiblesAMano,
   esUuid,
+  grupoRespuesta,
   motivoManualValido,
   puedeAsignarAMano,
   puedeEditarConfiguracion,
@@ -113,9 +114,19 @@ describe('panel 2: asignación manual (F1-33)', () => {
     expect(html).toContain('índice 12 · 12 h en la ventana');
     expect(html).toContain('favorito del cliente');
     expect(html).toContain('2.3 km');
-    expect(html).toContain('Carla Sintética: fuera de su zona, deuda de efectivo por encima del límite');
+    expect(html).toMatch(
+      /Carla Sintética<\/strong><span class="explicacion__datos">fuera de su zona, deuda de efectivo por encima del límite</,
+    );
     expect(html).toContain('rechazada (enfermedad)');
     expect(html).toContain('esperando respuesta');
+    // D-104: la respuesta a cada oferta va en una etiqueta con su grupo de color; el favorito, en otra.
+    expect(html).toContain('estado-panel--atencion">rechazada (enfermedad)');
+    expect(html).toMatch(/estado-panel--activo">esperando respuesta/);
+    expect(html).toContain('estado-panel--hecho">favorito del cliente');
+    expect(grupoRespuesta(null)).toBe('activo');
+    expect(grupoRespuesta('aceptada')).toBe('hecho');
+    expect(grupoRespuesta('vencida')).toBe('atencion');
+    expect(grupoRespuesta('anulada')).toBe('cerrado');
     const en = renderToStaticMarkup(<VistaTurnoExplicado turno={turno()} idioma="en" />);
     expect(en).toContain('outside their area');
     const asignado = renderToStaticMarkup(

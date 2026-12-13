@@ -964,10 +964,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "parcial",
-      "intentos": 3,
+      "estado": "en_curso",
+      "intentos": 4,
       "nota": "Partes 1 (Finanzas, D-101), 2 (Indicadores, señales de fuga, Incidencias, D-102) y 3 (Sistema y Auditoría en filas compactas, servicios en tarjeta, tablas sin partir letra a letra, cabeceras de sección, D-103) desplegadas. Faltan: Cola, Asignación (explicación legible), Verificación, Catálogo y Configuración; formularios en rejilla en escritorio; Finanzas, Indicadores, Incidencias, Sistema y Auditoría en en; app del prestador.",
-      "actualizado": "2026-12-13T05:50:19.016Z"
+      "actualizado": "2026-12-13T06:11:52.612Z"
     }
   ]
 }

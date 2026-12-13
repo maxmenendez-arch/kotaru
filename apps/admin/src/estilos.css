@@ -296,10 +296,105 @@ dd {
 .clave {
   overflow-wrap: anywhere;
 }
+/* Etiquetas de estado del panel (D-104): el texto lo dice siempre; el color, el mismo grupo que en la web app. */
+.estado-panel--activo {
+  background: var(--e24-info-fondo);
+  color: var(--e24-primario-oscuro);
+}
+.estado-panel--hecho {
+  background: var(--e24-exito-fondo);
+  color: var(--e24-exito-borde);
+}
+.estado-panel--atencion {
+  background: var(--e24-atencion-fondo);
+  color: var(--e24-atencion-borde);
+}
+.estado-panel--cerrado {
+  background: var(--e24-fondo-suave);
+  color: var(--e24-texto-secundario);
+}
+.tabla .estado-panel {
+  white-space: normal;
+}
+/* Explicación de la asignación en filas (D-104): número de orden en un círculo, nombre en negrita, datos
+   en gris debajo y las marcas (favorito, respuesta a la oferta) como etiquetas. */
+.explicacion-filas {
+  list-style: none;
+  margin: var(--e24-espacio2) 0 var(--e24-espacio4);
+  padding: 0;
+  border: 1px solid var(--e24-borde-suave);
+  border-radius: var(--e24-radio);
+  background: var(--e24-superficie);
+  counter-reset: explicacion;
+}
+.explicacion-filas > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--e24-espacio1) var(--e24-espacio3);
+  padding: 0.65rem 0.9rem;
+  border-left: 3px solid transparent;
+  counter-increment: explicacion;
+}
+.lista-explicacion.explicacion-filas li + li {
+  margin-top: 0;
+  border-top: 1px solid var(--e24-borde-suave);
+}
+.explicacion-filas--orden > li::before,
+.explicacion-filas--ofertas > li::before {
+  content: counter(explicacion);
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: var(--e24-fondo-suave);
+  color: var(--e24-texto-secundario);
+  font-size: var(--e24-letra-pequena);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.explicacion-filas--descartes > li {
+  border-left-color: var(--e24-borde);
+}
+.explicacion__nombre {
+  overflow-wrap: anywhere;
+}
+.explicacion__datos {
+  flex: 1 1 12rem;
+  color: var(--e24-texto-secundario);
+  font-size: var(--e24-letra-pequena);
+  font-variant-numeric: tabular-nums;
+}
+.explicacion__marcas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e24-espacio1);
+}
+.explicacion__marcas .e24-chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+/* Formularios del panel (D-104): el campo de una fila no lleva su margen inferior (el botón quedaba más
+   abajo que el campo) y el título y la ayuda de un formulario en rejilla no suman márgenes al hueco. */
+.formulario--fila {
+  margin-bottom: var(--e24-espacio4);
+}
+.formulario--fila > .e24-campo {
+  margin-bottom: 0;
+}
+.formulario > h4,
+.formulario > p.detalle {
+  margin: 0;
+}
 /* Panel 2 (F1-33): explicación de la asignación y configuración. */
 .lista-explicacion {
   padding-left: 1.5rem;
   overflow-wrap: anywhere;
+}
+.lista-explicacion.explicacion-filas {
+  padding-left: 0;
 }
 .lista-explicacion li + li {
   margin-top: var(--e24-espacio1);

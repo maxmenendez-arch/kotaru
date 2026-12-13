@@ -9,6 +9,7 @@ import {
   elegiblesAMano,
   esFlag,
   esUuid,
+  grupoRespuesta,
   horaCuba,
   tasaDesdeTexto,
 } from './logica';
@@ -54,19 +55,35 @@ export function VistaTurnoExplicado({ turno, idioma }: { turno: TurnoExplicado; 
           </p>
           <h4>{t(idioma, 'panel.candidatos')}</h4>
           {ultima.orden.length ? (
-            <ol className="lista-explicacion">
+            <ol className="lista-explicacion explicacion-filas explicacion-filas--orden">
               {ultima.orden.map((c) => (
                 <li key={c.prestadorId}>
-                  {nombre(c.prestadorId)} ·{' '}
-                  {t(idioma, 'panel.indice', {
-                    indice: Math.round(c.indice * 100) / 100,
-                    horas: Math.round(c.horasVentana * 10) / 10,
-                  })}
-                  {c.esFavorito && ` · ${t(idioma, 'panel.favorito')}`}
-                  {c.nuevoConMediana && ` · ${t(idioma, 'panel.nuevoMediana')}`}
-                  {c.turnoConsumido && ` · ${t(idioma, 'panel.turnoConsumido')}`}
-                  {c.distanciaKm !== null &&
-                    ` · ${t(idioma, 'panel.distancia', { km: Math.round(c.distanciaKm * 10) / 10 })}`}
+                  <strong className="explicacion__nombre">{nombre(c.prestadorId)}</strong>
+                  <span className="explicacion__datos">
+                    {t(idioma, 'panel.indice', {
+                      indice: Math.round(c.indice * 100) / 100,
+                      horas: Math.round(c.horasVentana * 10) / 10,
+                    })}
+                    {c.distanciaKm !== null &&
+                      ` · ${t(idioma, 'panel.distancia', { km: Math.round(c.distanciaKm * 10) / 10 })}`}
+                  </span>
+                  {(c.esFavorito || c.nuevoConMediana || c.turnoConsumido) && (
+                    <span className="explicacion__marcas">
+                      {c.esFavorito && (
+                        <span className="e24-chip estado-panel estado-panel--hecho">{t(idioma, 'panel.favorito')}</span>
+                      )}
+                      {c.nuevoConMediana && (
+                        <span className="e24-chip estado-panel estado-panel--activo">
+                          {t(idioma, 'panel.nuevoMediana')}
+                        </span>
+                      )}
+                      {c.turnoConsumido && (
+                        <span className="e24-chip estado-panel estado-panel--cerrado">
+                          {t(idioma, 'panel.turnoConsumido')}
+                        </span>
+                      )}
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>
@@ -76,10 +93,11 @@ export function VistaTurnoExplicado({ turno, idioma }: { turno: TurnoExplicado; 
           {ultima.descartes.length > 0 && (
             <>
               <h4>{t(idioma, 'panel.descartados')}</h4>
-              <ul className="lista-explicacion">
+              <ul className="lista-explicacion explicacion-filas explicacion-filas--descartes">
                 {ultima.descartes.map((d) => (
                   <li key={d.prestadorId}>
-                    {nombre(d.prestadorId)}: {d.motivos.map((m) => descarte(idioma, m)).join(', ')}
+                    <strong className="explicacion__nombre">{nombre(d.prestadorId)}</strong>
+                    <span className="explicacion__datos">{d.motivos.map((m) => descarte(idioma, m)).join(', ')}</span>
                   </li>
                 ))}
               </ul>
@@ -89,13 +107,18 @@ export function VistaTurnoExplicado({ turno, idioma }: { turno: TurnoExplicado; 
       )}
       <h4>{t(idioma, 'panel.ofertas')}</h4>
       {turno.ofertas.length ? (
-        <ol className="lista-explicacion">
+        <ol className="lista-explicacion explicacion-filas explicacion-filas--ofertas">
           {turno.ofertas.map((o) => (
             <li key={`${o.prestadorId}-${o.orden}`}>
-              {horaCuba(o.enviadaEn)} · {nombre(o.prestadorId)} ·{' '}
-              {o.respuesta
-                ? `${o.respuesta}${o.motivo ? ` (${o.motivo})` : ''}`
-                : t(idioma, 'panel.respuestaPendiente', { hora: horaCuba(o.venceEn) })}
+              <strong className="explicacion__nombre">{nombre(o.prestadorId)}</strong>
+              <span className="explicacion__datos">{horaCuba(o.enviadaEn)}</span>
+              <span className="explicacion__marcas">
+                <span className={`e24-chip estado-panel estado-panel--${grupoRespuesta(o.respuesta)}`}>
+                  {o.respuesta
+                    ? `${o.respuesta}${o.motivo ? ` (${o.motivo})` : ''}`
+                    : t(idioma, 'panel.respuestaPendiente', { hora: horaCuba(o.venceEn) })}
+                </span>
+              </span>
             </li>
           ))}
         </ol>

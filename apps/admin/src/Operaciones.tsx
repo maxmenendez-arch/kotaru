@@ -12,6 +12,7 @@ import {
   altaVacia,
   cuerpoAlta,
   cuerpoNoPresentado,
+  grupoEstado,
   horaCuba,
   relativo,
   rutaNoPresentado,
@@ -632,7 +633,11 @@ export function VistaCola({
                 )}
               </td>
               <td>{s.municipio}</td>
-              <td>{estadoLegible(s.estado)}</td>
+              <td>
+                <span className={`e24-chip estado-panel estado-panel--${grupoEstado(s.estado)}`}>
+                  {estadoLegible(s.estado)}
+                </span>
+              </td>
               <td>
                 {usd(s.precioCentavos)} · {s.formaPago}
               </td>

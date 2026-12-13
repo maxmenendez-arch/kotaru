@@ -150,6 +150,24 @@ export function cuerpoAlta(f: FormularioAlta): { cuerpo: object } | { faltan: Er
 /** Precio en dólares con dos decimales a partir de centavos. */
 export const usd = (centavos: number) => `${(centavos / 100).toFixed(2)} USD`;
 
+export type GrupoEstado = 'activo' | 'hecho' | 'atencion' | 'cerrado';
+
+/** Grupo de color de la etiqueta de estado de una solicitud en el panel (el texto lo dice siempre; D-94, D-104). */
+export function grupoEstado(estado: string): GrupoEstado {
+  if (['buscando', 'ofertada', 'asignada', 'confirmada', 'en_curso'].includes(estado)) return 'activo';
+  if (['completada', 'calificada'].includes(estado)) return 'hecho';
+  if (['pendiente_pago', 'sin_cobertura', 'en_disputa', 'no_presentado'].includes(estado)) return 'atencion';
+  return 'cerrado';
+}
+
+/** Grupo de color de la respuesta a una oferta: pendiente, aceptada, rechazada o vencida, anulada (D-104). */
+export function grupoRespuesta(respuesta: string | null): GrupoEstado {
+  if (respuesta === null) return 'activo';
+  if (respuesta === 'aceptada') return 'hecho';
+  if (respuesta === 'anulada') return 'cerrado';
+  return 'atencion';
+}
+
 /* ── Panel 2 (F1-33): asignación y configuración ─────────────────────────────────────────── */
 
 /** Quién ve la explicación de la asignación (la API exige lo mismo). */
