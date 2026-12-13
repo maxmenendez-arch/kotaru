@@ -164,13 +164,10 @@ if (que === 'seguimiento') {
       ['escritorio', { width: 1280, height: 860 }],
     ]) {
       await p.setViewportSize(vp);
-      const botones = p.getByRole('button', { name: /seguimiento|tracking/i });
+      const botones = p.getByRole('button', { name: /^(Ver seguimiento|Track)$/ });
       const total = await botones.count();
       for (let i = 0; i < Math.min(total, 2); i++) {
-        await p
-          .getByRole('button', { name: /seguimiento|tracking/i })
-          .nth(i)
-          .click();
+        await botones.nth(i).click();
         await p.waitForTimeout(1500);
         const ver = p.getByRole('button', { name: /código de llegada|arrival code/i }).first();
         if (await ver.count()) {
