@@ -353,7 +353,7 @@ export function CobrosEfectivo({ api, idioma }: { api: Api; idioma: Idioma }) {
         </Aviso>
       )}
       {lista && lista.length > 0 && (
-        <ul className="incidencias">
+        <ul className="incidencias filas-compactas">
           {lista.map((c) => (
             <FilaCobroEfectivo
               key={c.turnoId}
@@ -491,7 +491,7 @@ export function Conciliaciones({ api, idioma, ahora }: { api: Api; idioma: Idiom
           {alertas.length === 0 ? (
             <p className="vacio">{t(idioma, 'panel.fin.alertasVacio')}</p>
           ) : (
-            <ul className="incidencias">
+            <ul className="incidencias filas-compactas">
               {alertas.map((a) => (
                 <FilaAlerta key={a.id} idioma={idioma} alerta={a} />
               ))}
@@ -501,7 +501,7 @@ export function Conciliaciones({ api, idioma, ahora }: { api: Api; idioma: Idiom
       )}
       {lista && lista.length === 0 && <p className="vacio">{t(idioma, 'panel.fin.conciliacionesVacio')}</p>}
       {lista && lista.length > 0 && (
-        <ul className="incidencias" aria-live="polite">
+        <ul className="incidencias filas-compactas" aria-live="polite">
           {lista.map((c) => (
             <FilaConciliacion key={c.id} idioma={idioma} conciliacion={c} />
           ))}
@@ -691,7 +691,7 @@ export function Liquidaciones({ api, idioma, ahora }: { api: Api; idioma: Idioma
         <p className="vacio">{t(idioma, 'panel.fin.liquidacionesVacio')}</p>
       )}
       {propuesta && propuesta.prestadores.length > 0 && (
-        <ul className="incidencias" aria-live="polite">
+        <ul className="incidencias filas-compactas" aria-live="polite">
           {propuesta.prestadores.map((f) => (
             <FilaLiquidacion
               key={f.prestadorId}
@@ -771,7 +771,7 @@ export function Finanzas({
       {!lista && !error && <p role="status">{t(idioma, 'comun.cargando')}</p>}
       {lista && lista.length === 0 && <p className="vacio">{t(idioma, 'panel.fin.vacia')}</p>}
       {lista && lista.length > 0 && (
-        <ul className="incidencias" aria-live="polite">
+        <ul className="incidencias filas-compactas" aria-live="polite">
           {lista.map((r) => (
             <FilaReembolso
               key={r.id}

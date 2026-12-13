@@ -566,3 +566,43 @@ dd {
   margin: 0;
   padding-left: 1.25rem;
 }
+
+/* Diseño premium 3 (F1-49, D-101): en Finanzas los reembolsos, la conciliación, las liquidaciones y el
+   efectivo van en filas compactas dentro de un solo marco, no en bloques de color. Lo que espera una
+   decisión o tiene diferencias lleva una barra fina a la izquierda; el estado sigue dicho en palabras. */
+.incidencias.filas-compactas {
+  gap: 0;
+  border: 1px solid var(--e24-borde-suave);
+  border-radius: var(--e24-radio);
+  background: var(--e24-superficie);
+  box-shadow: var(--e24-sombra1);
+  overflow: hidden;
+}
+.filas-compactas > .incidencia {
+  padding: var(--e24-espacio3) var(--e24-espacio4);
+  border: 0;
+  border-top: 1px solid var(--e24-borde-suave);
+  border-radius: 0;
+  background: var(--e24-superficie);
+  box-shadow: none;
+}
+.filas-compactas > .incidencia:first-child {
+  border-top: 0;
+}
+.filas-compactas > .incidencia.reembolso--pendiente,
+.filas-compactas > .incidencia.incidencia--critica,
+.filas-compactas > .incidencia.incidencia--vencida {
+  background: var(--e24-superficie);
+  box-shadow: inset 4px 0 0 var(--e24-atencion-borde);
+}
+.filas-compactas .incidencia__titulo {
+  margin-bottom: var(--e24-espacio1);
+  font-size: 1rem;
+}
+.filas-compactas .detalle {
+  margin: 0 0 var(--e24-espacio1);
+}
+.filas-compactas .fila-acciones,
+.filas-compactas .acciones {
+  margin: var(--e24-espacio2) 0 0;
+}

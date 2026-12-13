@@ -137,6 +137,12 @@ export const paresDeContraste: ReadonlyArray<{ uso: string; frente: Color; fondo
   { uso: 'borde de aviso informativo', frente: 'infoBorde', fondo: 'infoFondo', minimo: AA_NO_TEXTO },
   { uso: 'borde de aviso de éxito', frente: 'exitoBorde', fondo: 'exitoFondo', minimo: AA_NO_TEXTO },
   { uso: 'borde de aviso de atención', frente: 'atencionBorde', fondo: 'atencionFondo', minimo: AA_NO_TEXTO },
+  {
+    uso: 'barra de fila que espera una decisión (panel, finanzas)',
+    frente: 'atencionBorde',
+    fondo: 'superficie',
+    minimo: AA_NO_TEXTO,
+  },
   { uso: 'borde de aviso de peligro', frente: 'peligroBorde', fondo: 'peligroFondo', minimo: AA_NO_TEXTO },
   { uso: 'botón secundario (borde)', frente: 'primario', fondo: 'superficie', minimo: AA_NO_TEXTO },
   { uso: 'chips y avatares', frente: 'primarioOscuro', fondo: 'primarioSuave', minimo: AA_TEXTO },
