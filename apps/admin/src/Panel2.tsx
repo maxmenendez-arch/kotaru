@@ -348,8 +348,14 @@ function EditorClave({
     const activo = entrada.valor === true;
     return (
       <li className="fila-flag">
-        <span>
-          <code>{entrada.clave}</code>: {t(idioma, activo ? 'panel.activado' : 'panel.desactivado')}{' '}
+        {/* D-106: la clave en su fila, el estado en una etiqueta con texto y la versión en gris debajo. */}
+        <span className="fila-flag__texto">
+          <span className="fila-flag__clave">
+            <code>{entrada.clave}</code>{' '}
+            <span className={`e24-chip estado-panel estado-panel--${activo ? 'hecho' : 'cerrado'}`}>
+              {t(idioma, activo ? 'panel.activado' : 'panel.desactivado')}
+            </span>
+          </span>
           <span className="detalle">{pie}</span>
         </span>
         {editable && (
@@ -449,16 +455,18 @@ export function Configuracion({ api, idioma, editable }: { api: Api; idioma: Idi
       {reglas.length > 0 && (
         <Tarjeta titulo={t(idioma, 'panel.reglas')}>
           <p className="detalle">{t(idioma, 'panel.reglasAyuda')}</p>
-          {reglas.map((e) => (
-            <EditorClave
-              key={e.clave}
-              api={api}
-              idioma={idioma}
-              entrada={e}
-              editable={editable}
-              alGuardar={reemplazar}
-            />
-          ))}
+          <div className="reglas-config">
+            {reglas.map((e) => (
+              <EditorClave
+                key={e.clave}
+                api={api}
+                idioma={idioma}
+                entrada={e}
+                editable={editable}
+                alGuardar={reemplazar}
+              />
+            ))}
+          </div>
         </Tarjeta>
       )}
     </section>

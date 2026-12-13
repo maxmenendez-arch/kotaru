@@ -75,17 +75,26 @@ export function FichaServicio({
   };
 
   return (
-    <li>
-      <p>
-        <strong>{nombre}</strong> <code>{servicio.codigo}</code> ·{' '}
-        <span className="etiqueta">{t(idioma, servicio.activo ? 'panel.activo' : 'panel.inactivo')}</span>
-        {!servicio.baseLegal && <> · {t(idioma, 'panel.pendienteLegal')}</>}
-        {servicio.autorizacionVence && (
-          <> · {t(idioma, 'panel.autorizacionVenceEl', { fecha: servicio.autorizacionVence })}</>
-        )}
-      </p>
+    <li className={`ficha-servicio${servicio.activo ? '' : ' ficha-servicio--inactiva'}`}>
+      {/* D-106: nombre en negrita, código en gris y el estado en etiquetas con texto y color de grupo. */}
+      <div className="ficha-servicio__cabecera">
+        <p className="ficha-servicio__nombre">
+          <strong>{nombre}</strong> <code>{servicio.codigo}</code>
+        </p>
+        <p className="explicacion__marcas">
+          <span className={`e24-chip estado-panel estado-panel--${servicio.activo ? 'hecho' : 'cerrado'}`}>
+            {t(idioma, servicio.activo ? 'panel.activo' : 'panel.inactivo')}
+          </span>
+          {!servicio.baseLegal && (
+            <span className="e24-chip estado-panel estado-panel--atencion">{t(idioma, 'panel.pendienteLegal')}</span>
+          )}
+        </p>
+      </div>
+      {servicio.autorizacionVence && (
+        <p className="detalle">{t(idioma, 'panel.autorizacionVenceEl', { fecha: servicio.autorizacionVence })}</p>
+      )}
       {editable ? (
-        <form className="formulario" onSubmit={guardar} noValidate>
+        <form className="formulario formulario--rejilla" onSubmit={guardar} noValidate>
           <Campo
             etiqueta={t(idioma, 'panel.baseLegal')}
             value={baseLegal}
@@ -159,7 +168,7 @@ export function Catalogo({ api, idioma, editable }: { api: Api; idioma: Idioma; 
       )}
       {!servicios && !error && <p role="status">{t(idioma, 'comun.cargando')}</p>}
       {servicios && (
-        <ul className="lista-explicacion">
+        <ul className="fichas-catalogo">
           {servicios.map((s) => (
             <FichaServicio
               key={`${s.codigo}-${String(s.activo)}`}

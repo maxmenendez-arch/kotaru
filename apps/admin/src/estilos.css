@@ -420,19 +420,112 @@ dd {
 .lista-explicacion li + li {
   margin-top: var(--e24-espacio1);
 }
+/* Configuración (D-106): las flags en filas compactas separadas por una línea fina, con el estado en una
+   etiqueta y la versión en gris debajo de la clave; las reglas JSON, separadas igual. */
 .lista-flags {
   list-style: none;
+  margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--e24-espacio3);
+  grid-template-columns: minmax(0, 1fr);
 }
 .fila-flag {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--e24-espacio2);
+  gap: var(--e24-espacio2) var(--e24-espacio3);
   align-items: center;
   justify-content: space-between;
+  padding: 0.65rem 0;
+  overflow-wrap: break-word;
+}
+/* A 390 px con letra al 200 %, «Desactivar» cabe sin partirse dentro de la palabra (menos relleno lateral) y,
+   si aun así no cabe, la fila no ensancha la página: la palabra se parte solo como último recurso. */
+.fila-flag > .e24-boton {
+  max-width: 100%;
+  padding-inline: var(--e24-espacio4);
+  overflow-wrap: break-word;
+}
+.fila-flag + .fila-flag {
+  border-top: 1px solid var(--e24-borde-suave);
+}
+.fila-flag > .e24-aviso {
+  flex-basis: 100%;
+}
+.fila-flag__texto {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.fila-flag__clave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e24-espacio1) var(--e24-espacio2);
+}
+.fila-flag__clave code {
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+.fila-flag__clave .e24-chip,
+.ficha-servicio .e24-chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.reglas-config > .formulario + .formulario {
+  margin-top: var(--e24-espacio4);
+  padding-top: var(--e24-espacio4);
+  border-top: 1px solid var(--e24-borde-suave);
+}
+/* Catálogo (D-106): cada servicio en una tarjeta blanca con sombra suave; el estado y lo pendiente de
+   validación legal en etiquetas; un servicio inactivo, con una barra gris a la izquierda. El formulario va en
+   rejilla desde 64 rem con la base legal en la fila entera. */
+.fichas-catalogo {
+  list-style: none;
+  margin: var(--e24-espacio3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--e24-espacio4);
+}
+.ficha-servicio {
+  padding: var(--e24-espacio4);
+  border: 1px solid var(--e24-borde-suave);
+  border-left: 4px solid var(--e24-exito-borde);
+  border-radius: var(--e24-radio-grande);
+  background: var(--e24-superficie);
+  box-shadow: var(--e24-sombra1);
+  overflow-wrap: break-word;
+}
+.ficha-servicio__nombre code {
+  overflow-wrap: anywhere;
+}
+.ficha-servicio--inactiva {
+  border-left-color: var(--e24-borde);
+}
+.ficha-servicio__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e24-espacio2) var(--e24-espacio3);
+}
+.ficha-servicio__cabecera > p {
+  margin: 0;
+}
+.ficha-servicio__nombre code {
+  color: var(--e24-texto-secundario);
+  font-size: var(--e24-letra-pequena);
+}
+.ficha-servicio > .detalle {
+  margin: var(--e24-espacio2) 0 0;
+}
+.ficha-servicio > .formulario {
+  margin-top: var(--e24-espacio3);
+}
+@media (min-width: 64rem) {
+  .ficha-servicio > .formulario--rejilla > .e24-campo:first-child {
+    grid-column: 1 / -1;
+  }
 }
 .campo-json {
   display: grid;

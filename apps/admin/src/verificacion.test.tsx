@@ -177,6 +177,10 @@ describe('catálogo en el panel (F1-33)', () => {
       <FichaServicio api={api} idioma="es-CU" servicio={servicio()} editable hoy="2026-12-11" alGuardar={() => {}} />,
     );
     expect(html).toContain('pendiente de validación legal');
+    // D-106: el estado y lo pendiente de validación legal van en etiquetas con su grupo de color.
+    expect(html).toMatch(/class="e24-chip estado-panel estado-panel--(hecho|cerrado)"/);
+    expect(html).toContain('class="e24-chip estado-panel estado-panel--atencion">pendiente de validación legal');
+    expect(html).toContain('formulario formulario--rejilla');
     expect(html).toContain('No se puede activar sin base legal registrada.');
     expect(html).toMatch(/<button[^>]*disabled[^>]*>[^<]*(<[^>]+>)*Activar/);
     const lectura = renderToStaticMarkup(
