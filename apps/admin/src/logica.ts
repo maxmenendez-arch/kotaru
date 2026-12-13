@@ -358,6 +358,28 @@ export function cuerpoRevision(
   return { decision, ...(n ? { nota: n } : {}), ...(v ? { vencimiento: v } : {}) };
 }
 
+/**
+ * Grupo de color del estado de un prestador o de un documento en Verificación (D-110): en curso (solicitud,
+ * entrevista, pendiente) en azul, aprobado en verde, lo que pide atención (rechazado, suspendido) en ámbar y
+ * la baja en gris. El texto del estado va siempre en la etiqueta.
+ */
+export function grupoVerificacion(estado: string): GrupoEstado {
+  if (estado === 'aprobado') return 'hecho';
+  if (['solicitud', 'entrevista', 'pendiente'].includes(estado)) return 'activo';
+  if (['rechazado', 'suspendido'].includes(estado)) return 'atencion';
+  return 'cerrado';
+}
+
+/**
+ * Valor de la API en palabras del idioma del panel: tipo de prestador (`enfermeria`), servicio
+ * (`acompanamiento_cuidado`) o tipo de documento (`carne_identidad`). Un valor sin clave sale tal cual (D-110).
+ */
+export const valorEnPalabras = (
+  idioma: Idioma,
+  grupo: 'tipoPrestador' | 'servicioPrestador' | 'tipoDocumento',
+  valor: string,
+) => traducido(idioma, `panel.${grupo}.${valor}`, valor);
+
 export interface CandidatoVerificacion {
   id: string;
   nombre: string;

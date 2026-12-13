@@ -12,9 +12,11 @@ import {
   puedeVerCatalogo,
   cuerpoRevision,
   estadosPermitidos,
+  grupoVerificacion,
   motivoEstadoValido,
   puedeRevisarDocumentos,
   puedeVerVerificacion,
+  valorEnPalabras,
 } from './logica';
 import { vistasPara } from './Panel';
 import { FormularioEstado, VistaExpediente } from './Verificacion';
@@ -95,7 +97,8 @@ describe('verificación de prestadores en el panel (F1-33)', () => {
       />,
     );
     expect(html).toContain('Expediente de Ana Prueba');
-    expect(html).toContain('carne_identidad');
+    expect(html).toContain('Carné de identidad');
+    expect(html).not.toContain('carne_identidad');
     expect(html).toContain('Ver documento');
     expect(html).toContain('Aprobar');
     expect(html).toContain('Motivo (obligatorio)');
@@ -105,6 +108,53 @@ describe('verificación de prestadores en el panel (F1-33)', () => {
     expect(coord).toContain('File of Ana Prueba');
     expect(coord).not.toContain('Approve</button>');
     expect(coord).toContain('suspended');
+  });
+
+  it('estados y valores de la API en etiquetas y en palabras del idioma del panel (D-110)', () => {
+    expect(grupoVerificacion('solicitud')).toBe('activo');
+    expect(grupoVerificacion('entrevista')).toBe('activo');
+    expect(grupoVerificacion('pendiente')).toBe('activo');
+    expect(grupoVerificacion('aprobado')).toBe('hecho');
+    expect(grupoVerificacion('rechazado')).toBe('atencion');
+    expect(grupoVerificacion('suspendido')).toBe('atencion');
+    expect(grupoVerificacion('baja')).toBe('cerrado');
+    expect(valorEnPalabras('es-CU', 'tipoPrestador', 'enfermeria')).toBe('Enfermería');
+    expect(valorEnPalabras('en', 'tipoPrestador', 'cuidado')).toBe('Care');
+    expect(valorEnPalabras('es-CU', 'servicioPrestador', 'acompanamiento_cuidado')).toBe('Acompañamiento y cuidado');
+    expect(valorEnPalabras('en', 'tipoDocumento', 'carne_identidad')).toBe('Identity card');
+    expect(valorEnPalabras('es-CU', 'servicioPrestador', 'servicio_nuevo')).toBe('servicio_nuevo');
+
+    const api = new Api('/api/v1', async () => new Response('{}'));
+    const exp = expediente({
+      estado: 'entrevista',
+      servicios: ['cuidados_basicos_enfermeria', 'acompanamiento_cuidado'],
+      antecedentesVerificados: true,
+      documentos: [
+        { ...expediente().documentos[0]!, id: 'd2', estado: 'rechazado', nota: 'Borroso' },
+        { ...expediente().documentos[0]!, id: 'd3', tipo: 'titulo_enfermeria', estado: 'aprobado' },
+      ],
+    });
+    const html = renderToStaticMarkup(
+      <VistaExpediente api={api} idioma="es-CU" expediente={exp} roles={['verificador']} alCambiar={() => {}} />,
+    );
+    expect(html).toContain('class="e24-chip estado-panel estado-panel--activo">entrevista');
+    expect(html).toContain('Enfermería');
+    expect(html).toContain('Cuidados básicos de enfermería · Acompañamiento y cuidado');
+    expect(html).not.toContain('acompanamiento_cuidado');
+    expect(html).toContain('class="lista-requisitos"');
+    expect(html).toMatch(/Antecedentes verificados<\/span><span class="e24-chip estado-panel estado-panel--hecho">sí/);
+    expect(html).toMatch(/Entrevista superada<\/span><span class="e24-chip estado-panel estado-panel--atencion">no/);
+    expect(html).toContain('class="incidencia fila-documento fila-verificacion--atencion"');
+    expect(html).toContain('estado-panel--atencion">rechazado');
+    expect(html).toContain('estado-panel--hecho">aprobado');
+    expect(html).toContain('Título de enfermería');
+    const en = renderToStaticMarkup(
+      <VistaExpediente api={api} idioma="en" expediente={exp} roles={['verificador']} alCambiar={() => {}} />,
+    );
+    expect(en).toContain('Nursing');
+    expect(en).toContain('Basic nursing care · Companionship and personal care');
+    expect(en).toContain('Identity card');
+    expect(en).toContain('Requirements');
   });
 
   it('el formulario de estado ofrece solo los estados del rol', () => {

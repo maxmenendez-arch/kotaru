@@ -1022,3 +1022,105 @@ section[aria-labelledby] > h3:not([class]) {
 .tabla code {
   white-space: nowrap;
 }
+
+/* Diseño premium 3 (F1-49, D-110), parte 10: Verificación en filas compactas, como Finanzas. Cada candidato
+   en una fila con el nombre en negrita, el estado en una etiqueta, los datos en gris debajo y «Abrir
+   expediente» a la derecha (debajo si no cabe). En el expediente, el estado en etiqueta, los requisitos en
+   filas con «sí» o «no» en etiqueta y los documentos en filas; uno rechazado lleva una barra ámbar. */
+/* La columna de la rejilla no crece con el contenido: a 390 px con letra al 200 % el nombre, el botón y el
+   formulario de revisión se parten dentro del marco en lugar de quedar cortados por él. */
+.incidencias.filas-verificacion {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fila-verificacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e24-espacio2) var(--e24-espacio4);
+  overflow-wrap: break-word;
+}
+.fila-verificacion__texto {
+  display: grid;
+  gap: 0.15rem;
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.fila-verificacion__texto > .detalle {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.fila-verificacion__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e24-espacio1) var(--e24-espacio2);
+}
+.fila-verificacion__nombre {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.filas-compactas > .fila-verificacion > .e24-boton {
+  margin: 0;
+  max-width: 100%;
+  padding-inline: var(--e24-espacio4);
+  overflow-wrap: break-word;
+}
+.fila-verificacion .e24-chip,
+.fila-documento .e24-chip,
+.expediente__estado .e24-chip,
+.lista-requisitos .e24-chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.fila-documento > .fila-verificacion__cabecera {
+  margin-bottom: var(--e24-espacio1);
+}
+.fila-documento > .formulario {
+  margin-top: var(--e24-espacio3);
+}
+.filas-compactas > .incidencia.fila-verificacion--atencion {
+  box-shadow: inset 4px 0 0 var(--e24-atencion-borde);
+}
+.expediente__estado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e24-espacio1) var(--e24-espacio2);
+  margin: 0 0 var(--e24-espacio3);
+}
+.lista-requisitos {
+  list-style: none;
+  margin: 0 0 var(--e24-espacio4);
+  padding: 0;
+  max-width: 40rem;
+}
+.lista-requisitos > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e24-espacio1) var(--e24-espacio3);
+  padding: 0.5rem 0;
+}
+.lista-requisitos > li + li {
+  border-top: 1px solid var(--e24-borde-suave);
+}
+/* Los botones de estas filas parten la palabra solo como último recurso (a 390 px con letra al 200 %
+   «expediente» no cabía en la píldora); por debajo de 40 rem, menos relleno lateral en las tarjetas de
+   Verificación, sus filas y sus botones, para que quepan enteras. */
+.filas-verificacion .e24-boton {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 40rem) {
+  section[aria-labelledby='titulo-verificacion'] > .e24-tarjeta {
+    padding: var(--e24-espacio4) var(--e24-espacio3);
+  }
+  .filas-compactas.filas-verificacion > .incidencia {
+    padding-inline: var(--e24-espacio2);
+  }
+  .filas-compactas.filas-verificacion > .incidencia > .e24-boton {
+    padding-inline: var(--e24-espacio2);
+  }
+}

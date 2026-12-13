@@ -11,7 +11,9 @@ import {
   cuerpoCambioEstado,
   cuerpoRevision,
   estadosPermitidos,
+  grupoVerificacion,
   horaCuba,
+  valorEnPalabras,
 } from './logica';
 
 /* Panel 2 (F1-33): verificación de prestadores. El panel no decide nada: la API valida roles y requisitos. */
@@ -25,6 +27,15 @@ const estadoEnPalabras = (idioma: Idioma, estado: string) => {
 };
 
 const siNo = (idioma: Idioma, v: boolean | null | undefined) => t(idioma, v ? 'panel.si' : 'panel.no');
+
+/** Estado de un prestador o de un documento en una etiqueta con su texto (D-110). */
+function EtiquetaEstado({ idioma, estado }: { idioma: Idioma; estado: string }) {
+  return (
+    <span className={`e24-chip estado-panel estado-panel--${grupoVerificacion(estado)}`}>
+      {estadoEnPalabras(idioma, estado)}
+    </span>
+  );
+}
 
 type Mensaje = { tipo: 'exito' | 'peligro'; texto: string } | null;
 
@@ -77,11 +88,16 @@ export function FilaDocumento({
   };
 
   return (
-    <li>
-      <p>
-        <strong>{documento.tipo}</strong> · {estadoEnPalabras(idioma, documento.estado)}
-        {documento.vencimiento && <> · {t(idioma, 'panel.venceEl', { fecha: documento.vencimiento })}</>}
-      </p>
+    <li className={`incidencia fila-documento fila-verificacion--${grupoVerificacion(documento.estado)}`}>
+      <div className="fila-verificacion__cabecera">
+        <strong className="fila-verificacion__nombre">
+          {valorEnPalabras(idioma, 'tipoDocumento', documento.tipo)}
+        </strong>
+        <EtiquetaEstado idioma={idioma} estado={documento.estado} />
+      </div>
+      {documento.vencimiento && (
+        <p className="detalle">{t(idioma, 'panel.venceEl', { fecha: documento.vencimiento })}</p>
+      )}
       {documento.nota && <p className="detalle">{documento.nota}</p>}
       {!documento.borrado && (
         <Boton variante="secundario" onClick={() => void ver()}>
@@ -213,29 +229,44 @@ export function VistaExpediente({
   const puedeRevisar = roles.includes('verificador');
   return (
     <Tarjeta titulo={t(idioma, 'panel.expediente', { nombre: expediente.nombre })}>
+      <div className="expediente__estado">
+        <span className="detalle">{t(idioma, 'panel.estado')}</span>
+        <EtiquetaEstado idioma={idioma} estado={expediente.estado} />
+        {expediente.motivoEstado && <span className="detalle">{expediente.motivoEstado}</span>}
+      </div>
+      <h3>{t(idioma, 'panel.zonasServicios')}</h3>
       <p>
-        <strong>{t(idioma, 'panel.estadoActual', { estado: estadoEnPalabras(idioma, expediente.estado) })}</strong>
-        {expediente.motivoEstado && <> · {expediente.motivoEstado}</>}
+        <strong>{valorEnPalabras(idioma, 'tipoPrestador', expediente.tipo)}</strong> ·{' '}
+        {expediente.municipios.join(', ')}
       </p>
-      <ul className="lista-explicacion">
-        <li>
-          {expediente.tipo} · {expediente.municipios.join(', ')}
-        </li>
-        <li>{expediente.servicios.join(', ')}</li>
-        {expediente.certificaciones.length > 0 && <li>{expediente.certificaciones.join(', ')}</li>}
-        <li>
-          {t(idioma, 'panel.codigoConducta')}: {siNo(idioma, expediente.codigoConductaAceptado)} ·{' '}
-          {t(idioma, 'panel.antecedentes')}: {siNo(idioma, expediente.antecedentesVerificados)} ·{' '}
-          {t(idioma, 'panel.entrevistaOk')}: {siNo(idioma, expediente.entrevistaOk)} · {t(idioma, 'panel.pruebaOk')}:{' '}
-          {siNo(idioma, expediente.pruebaOk)}
-        </li>
+      <p className="detalle">
+        {expediente.servicios.map((v) => valorEnPalabras(idioma, 'servicioPrestador', v)).join(' · ')}
+      </p>
+      {expediente.certificaciones.length > 0 && <p className="detalle">{expediente.certificaciones.join(', ')}</p>}
+      <h3>{t(idioma, 'panel.requisitos')}</h3>
+      <ul className="lista-requisitos">
+        {(
+          [
+            ['panel.codigoConducta', expediente.codigoConductaAceptado],
+            ['panel.antecedentes', expediente.antecedentesVerificados],
+            ['panel.entrevistaOk', expediente.entrevistaOk],
+            ['panel.pruebaOk', expediente.pruebaOk],
+          ] as const
+        ).map(([clave, valor]) => (
+          <li key={clave}>
+            <span>{t(idioma, clave)}</span>
+            <span className={`e24-chip estado-panel estado-panel--${valor ? 'hecho' : 'atencion'}`}>
+              {siNo(idioma, valor)}
+            </span>
+          </li>
+        ))}
       </ul>
       <h3>{t(idioma, 'panel.documentos')}</h3>
       <p className="detalle">{t(idioma, 'panel.enlaceAyuda')}</p>
       {expediente.documentos.length === 0 ? (
         <p>{t(idioma, 'panel.sinDocumentos')}</p>
       ) : (
-        <ul className="lista-explicacion">
+        <ul className="incidencias filas-compactas filas-verificacion">
           {expediente.documentos.map((d) => (
             <FilaDocumento
               key={`${d.id}-${d.estado}`}
@@ -302,14 +333,20 @@ export function Verificacion({ api, idioma, roles }: { api: Api; idioma: Idioma;
         {!cola && !error && <p role="status">{t(idioma, 'comun.cargando')}</p>}
         {cola && cola.length === 0 && <p>{t(idioma, 'panel.sinCandidatosVerificacion')}</p>}
         {cola && cola.length > 0 && (
-          <ul className="lista-explicacion">
+          <ul className="incidencias filas-compactas filas-verificacion">
             {cola.map((c) => (
-              <li key={c.id}>
-                <p>
-                  <strong>{c.nombre}</strong> · {c.tipo} · {estadoEnPalabras(idioma, c.estado)} ·{' '}
-                  {t(idioma, 'panel.documentosPendientes', { n: String(c.documentosPendientes) })} ·{' '}
-                  {horaCuba(c.creadoEn)}
-                </p>
+              <li key={c.id} className="incidencia fila-verificacion">
+                <div className="fila-verificacion__texto">
+                  <div className="fila-verificacion__cabecera">
+                    <strong className="fila-verificacion__nombre">{c.nombre}</strong>
+                    <EtiquetaEstado idioma={idioma} estado={c.estado} />
+                  </div>
+                  <p className="detalle">
+                    {valorEnPalabras(idioma, 'tipoPrestador', c.tipo)} ·{' '}
+                    {t(idioma, 'panel.documentosPendientes', { n: String(c.documentosPendientes) })} ·{' '}
+                    {horaCuba(c.creadoEn)}
+                  </p>
+                </div>
                 <Boton variante="secundario" onClick={() => abrir(c.id)}>
                   {t(idioma, 'panel.abrirExpediente')}
                 </Boton>
@@ -321,18 +358,27 @@ export function Verificacion({ api, idioma, roles }: { api: Api; idioma: Idioma;
       <Tarjeta titulo={t(idioma, 'panel.porVencerTitulo')}>
         {vacio && <p>{t(idioma, 'panel.sinPorVencer')}</p>}
         {porVencer && !vacio && (
-          <ul className="lista-explicacion">
+          <ul className="incidencias filas-compactas filas-verificacion">
             {porVencer.reverificacion.map((p) => (
-              <li key={`r-${p.id}`}>
-                <strong>{p.nombre}</strong> · {t(idioma, 'panel.reverificarAntes', { fecha: p.reverificarAntes })}{' '}
+              <li key={`r-${p.id}`} className="incidencia fila-verificacion">
+                <div className="fila-verificacion__texto">
+                  <strong className="fila-verificacion__nombre">{p.nombre}</strong>
+                  <p className="detalle">{t(idioma, 'panel.reverificarAntes', { fecha: p.reverificarAntes })}</p>
+                </div>
                 <Boton variante="texto" onClick={() => abrir(p.id)}>
                   {t(idioma, 'panel.abrirExpediente')}
                 </Boton>
               </li>
             ))}
             {porVencer.documentos.map((d) => (
-              <li key={`d-${d.id}`}>
-                {d.tipo} · {t(idioma, 'panel.venceEl', { fecha: d.vencimiento })}{' '}
+              <li key={`d-${d.id}`} className="incidencia fila-verificacion">
+                <div className="fila-verificacion__texto">
+                  <strong className="fila-verificacion__nombre">
+                    {valorEnPalabras(idioma, 'tipoDocumento', d.tipo)}
+                    {d.nombre && <> · {d.nombre}</>}
+                  </strong>
+                  <p className="detalle">{t(idioma, 'panel.venceEl', { fecha: d.vencimiento })}</p>
+                </div>
                 <Boton variante="texto" onClick={() => abrir(d.prestadorId)}>
                   {t(idioma, 'panel.abrirExpediente')}
                 </Boton>
