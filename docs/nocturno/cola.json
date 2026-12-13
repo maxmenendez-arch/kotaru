@@ -964,10 +964,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "en_curso",
+      "estado": "parcial",
       "intentos": 9,
-      "nota": "Partes 1 a 6 del panel desplegadas (D-101 a D-106); partes 7 y 8 (D-107, D-108) de la app del prestador sin desplegar (salen con el APK): cabecera, Ofertas (sexo del paciente traducido), Agenda, Ganancias (cifra grande, filas, mes entre flechas) y Documentos (situación en etiqueta). Faltan: app del prestador Disponibilidad y Mi cuenta; panel Verificación con candidatos y capturas en en de Configuración, Finanzas, Indicadores, Incidencias, Sistema y Auditoría.",
-      "actualizado": "2026-12-13T08:38:17.779Z"
+      "nota": "Partes 1 a 6 del panel desplegadas (D-101 a D-106); partes 7, 8 y 9 de la app del prestador (D-107 a D-109) sin desplegar (salen con el APK): todas sus pestañas tienen ya el estilo (cabecera, Ofertas, Agenda, Disponibilidad, Documentos, Ganancias y Mi cuenta). Falta: panel Verificación con candidatos (lista con viñetas, tipo y estado sin traducir, expediente con valores de la API: acompanamiento, enfermeria) y desplegarlo; el resto del panel ya se revisó en en a 1440 px.",
+      "actualizado": "2026-12-13T08:49:23.575Z"
     }
   ]
 }
