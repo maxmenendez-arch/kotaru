@@ -730,3 +730,86 @@ dd {
 .filas-compactas .incidencia__plazo {
   margin: var(--e24-espacio1) 0 0;
 }
+
+/* Diseño premium 3 (F1-49, D-103), parte 3: Sistema y Auditoría en filas compactas, como Finanzas e
+   Incidencias. Un solo marco blanco con sombra suave y filas separadas por una línea fina; una alerta
+   crítica o una entrada alterada lleva una barra roja a la izquierda y un aviso, una barra ámbar, en lugar
+   del fondo de color. El nivel y la integridad siguen dichos en palabras. */
+.alertas-sistema,
+.lista-auditoria {
+  gap: 0;
+  border: 1px solid var(--e24-borde-suave);
+  border-radius: var(--e24-radio);
+  background: var(--e24-superficie);
+  box-shadow: var(--e24-sombra1);
+  overflow: hidden;
+}
+.alerta-sistema,
+.alerta-sistema--critica,
+.alerta-sistema--aviso,
+.auditoria,
+.auditoria--alterada {
+  border: 0;
+  border-top: 1px solid var(--e24-borde-suave);
+  border-radius: 0;
+  background: var(--e24-superficie);
+}
+.alerta-sistema:first-child,
+.auditoria:first-child {
+  border-top: 0;
+}
+.alerta-sistema--critica,
+.auditoria--alterada {
+  box-shadow: inset 4px 0 0 var(--e24-peligro-borde);
+}
+.alerta-sistema--aviso {
+  box-shadow: inset 4px 0 0 var(--e24-atencion-borde);
+}
+.auditoria p {
+  margin: 0 0 var(--e24-espacio1);
+}
+.auditoria p:last-child {
+  margin-bottom: 0;
+}
+.auditoria__valor {
+  font-size: 0.85rem;
+}
+/* Servicios del sistema en una tarjeta blanca; los nombres en gris y los valores en la tinta. */
+.datos-sistema {
+  margin: 0 0 var(--e24-espacio4);
+  padding: var(--e24-espacio3) var(--e24-espacio4);
+  border: 1px solid var(--e24-borde-suave);
+  border-radius: var(--e24-radio);
+  background: var(--e24-superficie);
+  box-shadow: var(--e24-sombra1);
+}
+.datos-sistema dt {
+  color: var(--e24-texto-secundario);
+}
+/* Cabeceras de sección dentro de una vista: Fraunces, una línea fina encima y aire, para separar los bloques
+   (Alertas, Servicios, Peticiones… en Sistema; Documentos y Cambiar estado en Verificación). */
+section[aria-labelledby] > h3:not([class]) {
+  margin: var(--e24-espacio5) 0 var(--e24-espacio3);
+  padding-top: var(--e24-espacio3);
+  border-top: 1px solid var(--e24-borde-suave);
+  font-size: 1.2rem;
+}
+/* A 390 px con letra al 200 %: los servicios pasan a una columna (nombre encima del valor) y las tablas no
+   parten letra a letra: se desplazan dentro de su marco. */
+@media (max-width: 40rem) {
+  .datos-sistema {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+  .datos-sistema dd {
+    margin-bottom: var(--e24-espacio2);
+  }
+}
+.tabla th,
+.tabla td {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.tabla code {
+  white-space: nowrap;
+}
