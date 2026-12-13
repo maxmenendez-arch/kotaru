@@ -836,3 +836,11 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: 20261213-1600-bd6b24d (16:08 UTC: `api`, `db` y `redis` healthy; «migraciones: 1 nuevas, 33 previas»; «API 20261213-1600-bd6b24d (piloto) escuchando»; «worker 20261213-1600-bd6b24d en marcha»). Sigue sin haber cuenta de administrador: el reinicio generó un código de alta nuevo (en el registro de `api`).
 - Decisiones nuevas: D-112.
 - Pendiente: F1-18 (TropiPay) sigue esperando las claves de API de la sandbox (client_id y client_secret).
+
+## 2026-12-13 12:37 (La Habana) · Prueba de cobro real con TropiPay (sesión con Max) · hecho
+
+- Qué se hizo: Max dio las claves live de TropiPay y eligió una prueba real pequeña antes que la sandbox (D-113). Fuera de producción y con `E24_TROPIPAY_PRUEBA_REAL=si`, la administración crea desde el panel («Sistema») un enlace de pago real de 1 a 5 USD (como mucho 3 al día), al margen de solicitudes y contabilidad; TropiPay avisa en `/api/v1/pagos/prueba-real/notificacion` y se confirma con su API de movimientos. Los pagos del sitio siguen simulados. Migración 0035. Compose con las cuatro variables de TropiPay (8.184 caracteres). Las claves están solo en las variables del proyecto en Hostinger (proyecto recreado con el compose de d517915); no están en el repositorio.
+- Pruebas: 849 en verde (antes 842). `pnpm verificar` en verde.
+- Desplegado: 20261213-1629-d517915 (16:37 UTC: `api`, `db` y `redis` healthy; «migraciones: 1 nuevas, 34 previas»; «API 20261213-1629-d517915 (piloto) escuchando»; «worker 20261213-1629-d517915 en marcha»).
+- Decisiones nuevas: D-113.
+- Pendiente: que Max haga la prueba; con su resultado, cerrar lo abierto de D-31 (bruto o neto, filtro por referencia) y decidir F1-18.
