@@ -97,6 +97,8 @@ En cualquier otro caso termina con una línea: «Trabajo <ID> <estado>».
 
 Cuando `cola.mjs vigente` sale con 4: escribe `docs/nocturno/INFORME-FINAL.md` (qué se construyó, estado de cada criterio de la fase 1, lo bloqueado y qué necesita de Max, siguientes pasos de la fase 2), haz push, desactiva las dos tareas programadas «enfermera24 · Construcción (:07)» y «enfermera24 · Construcción nocturna (:37)» (o «enfermera24 · Construcción (:37)» si ya se renombró) (list_triggers y update_trigger con enabled=false) y mándale a Max un mensaje corto con el resumen.
 
+Si `docs/nocturno/INFORME-FINAL.md` ya existe (lo escribió otra pasada), no lo reescribas ni vuelvas a avisar a Max: desactiva la tarea programada de construcción que siga activa (normalmente la tuya) y termina con la línea «Fin de la construcción: tarea desactivada». Si una tarea no se puede desactivar desde la pasada (el programador pide la aprobación de Max), anótalo en la bitácora y díselo en el mensaje final una sola vez.
+
 ## Prioridad
 
 `docs/nocturno/prioridad.json` lista los trabajos que Max quiere antes (hoy: las pantallas que se ven). `cola.mjs siguiente` los ofrece primero cuando sus dependencias están hechas; el resto sigue el orden de `cola.json`. Para cambiar el orden, edita esa lista.
