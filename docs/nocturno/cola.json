@@ -946,10 +946,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "parcial",
-      "intentos": 1,
+      "estado": "en_curso",
+      "intentos": 2,
       "nota": "Parte 1: Pedir (5 pasos) y Seguimiento con el estilo de D-94, capturas a 390 y 1280 en es-CU y en, 360 px al 200 % sin desbordes (D-97). Faltan: Bitácora como línea de tiempo, chat con burbujas, Tras el turno, Mi cuenta e invitación de familiares.",
-      "actualizado": "2026-12-13T02:23:13.036Z"
+      "actualizado": "2026-12-13T03:12:02.403Z"
     },
     {
       "id": "F1-49",
