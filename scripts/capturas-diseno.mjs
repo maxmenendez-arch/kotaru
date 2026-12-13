@@ -1,0 +1,142 @@
+// Capturas para revisar el diseño contra el stack local con semillas (docs/DISENO.md).
+// Uso: node scripts/capturas-diseno.mjs <carpeta> [web|panel|prestador|todo]
+// Necesita: API en :3000, web (Vite) en :5173, panel (Vite) en :5174 y, para la app del prestador,
+// su exportación web servida en :5175 con /api hacia :3000. Solo datos sintéticos; nada sale de la máquina.
+import { createHmac } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+
+const playwright = await import('playwright').catch(() => import('/opt/npm-tools/node_modules/playwright/index.js'));
+const chromium = playwright.chromium ?? playwright.default.chromium;
+
+const salida = process.argv[2] ?? 'capturas';
+const que = process.argv[3] ?? 'todo';
+mkdirSync(salida, { recursive: true });
+const WEB = process.env.E24_WEB ?? 'http://127.0.0.1:5173';
+const PANEL = process.env.E24_PANEL ?? 'http://127.0.0.1:5174';
+const PRESTADOR = process.env.E24_PRESTADOR ?? 'http://127.0.0.1:5175';
+const DEMO = 'demo.enfermera24.com';
+
+/** Código TOTP (RFC 6238) para el 2FA del panel, a partir del secreto que muestra al configurarlo. */
+function totp(secreto, t = Date.now()) {
+  const alfabeto = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const c of secreto.replace(/=+$/, '').toUpperCase()) bits += alfabeto.indexOf(c).toString(2).padStart(5, '0');
+  const clave = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const paso = Buffer.alloc(8);
+  paso.writeBigUInt64BE(BigInt(Math.floor(t / 30_000)));
+  const h = createHmac('sha1', clave).update(paso).digest();
+  const o = h[h.length - 1] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
+const navegador = await chromium.launch();
+const foto = (p, nombre, completa = true) => p.screenshot({ path: `${salida}/${nombre}.png`, fullPage: completa });
+const nombreArchivo = (s) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, 24);
+
+async function codigoDemo(p, destino, boton) {
+  const respuesta = p.waitForResponse((r) => r.url().includes('/auth/codigo'));
+  await boton.click();
+  const cuerpo = await (await respuesta).json();
+  if (!cuerpo.codigoDemo) throw new Error(`Sin código de demostración para ${destino} (¿demasiados códigos?)`);
+  return cuerpo.codigoDemo;
+}
+
+if (que === 'web' || que === 'todo') {
+  for (const [disp, vp] of [
+    ['movil', { width: 390, height: 844 }],
+    ['escritorio', { width: 1280, height: 860 }],
+  ]) {
+    const p = await (await navegador.newContext({ viewport: vp, deviceScaleFactor: 1, locale: 'es-ES' })).newPage();
+    await p.goto(`${WEB}/`);
+    await p.waitForTimeout(800);
+    await foto(p, `web-${disp}-1-sitio`);
+    await p.goto(`${WEB}/app`);
+    await p.waitForSelector('input');
+    await foto(p, `web-${disp}-2-entrar`);
+    await p.fill('input[autocomplete="username"]', `cliente@${DEMO}`);
+    const codigo = await codigoDemo(p, 'cliente', p.locator('button[type="submit"]'));
+    await p.fill('input[autocomplete="one-time-code"]', codigo);
+    await p.click('button[type="submit"]');
+    await p.waitForTimeout(1500);
+    await foto(p, `web-${disp}-3-inicio`);
+    const pedir = p.getByRole('button', { name: /^(Pedir un cuidado|Request care)$/ }).first();
+    if (await pedir.count()) {
+      await pedir.click();
+      await p.waitForTimeout(800);
+      await foto(p, `web-${disp}-4-pedir`);
+      await p.goto(`${WEB}/app`);
+      await p.waitForTimeout(1200);
+    }
+    const seguir = p.getByRole('button', { name: /seguimiento|tracking/i }).first();
+    if (await seguir.count()) {
+      await seguir.click();
+      await p.waitForTimeout(1500);
+      await foto(p, `web-${disp}-5-seguimiento`);
+    }
+    await p.context().close();
+  }
+}
+
+if (que === 'panel' || que === 'todo') {
+  const p = await (
+    await navegador.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: 'es-ES' })
+  ).newPage();
+  await p.goto(`${PANEL}/`);
+  await p.waitForSelector('input');
+  await foto(p, 'panel-0-entrar');
+  await p.fill('input[autocomplete="username"]', `coordinacion@${DEMO}`);
+  const codigo = await codigoDemo(p, 'coordinación', p.locator('button[type="submit"]'));
+  await p.fill('input[autocomplete="one-time-code"]', codigo);
+  await p.click('button[type="submit"]');
+  await p.waitForTimeout(1200);
+  const secreto = await p
+    .locator('code.clave')
+    .textContent({ timeout: 2000 })
+    .catch(() => null);
+  if (!secreto)
+    throw new Error('El usuario ya tiene 2FA: borra su fila de usuario_totp en la base local (docs/DISENO.md)');
+  await p.fill('input[autocomplete="one-time-code"]', totp(secreto.trim()));
+  await p.click('button[type="submit"]');
+  await p.waitForTimeout(800);
+  await p.getByRole('button').first().click();
+  await p.waitForTimeout(1500);
+  const pestanas = p.locator('.pestanas button');
+  const nombres = await pestanas.allTextContents();
+  for (const [i, nombre] of nombres.entries()) {
+    await pestanas.filter({ hasText: nombre }).first().click();
+    await p.waitForTimeout(1200);
+    await foto(p, `panel-${String(i + 1).padStart(2, '0')}-${nombreArchivo(nombre)}`);
+  }
+  await p.context().close();
+}
+
+if (que === 'prestador' || que === 'todo') {
+  const p = await (
+    await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'es-ES' })
+  ).newPage();
+  await p.goto(`${PRESTADOR}/`);
+  await p.waitForTimeout(1500);
+  await foto(p, 'prestador-0-entrar', false);
+  await p.locator('input').first().fill(`prestador@${DEMO}`);
+  const codigo = await codigoDemo(p, 'prestador', p.getByRole('button', { name: /código|code/i }).first());
+  await p.locator('input').nth(1).fill(codigo);
+  await p.getByRole('button', { name: /^(Entrar|Sign in)$/ }).click();
+  await p.waitForTimeout(2500);
+  const pestanas = p.getByRole('tab');
+  const nombres = await pestanas.allTextContents();
+  for (const [i, nombre] of nombres.entries()) {
+    await pestanas.filter({ hasText: nombre }).first().click();
+    await p.waitForTimeout(1500);
+    await foto(p, `prestador-${i + 1}-${nombreArchivo(nombre)}`);
+  }
+  await p.context().close();
+}
+
+await navegador.close();
+console.log(`capturas en ${salida}`);

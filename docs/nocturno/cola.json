@@ -924,11 +924,49 @@
         "F1-43",
         "F1-44",
         "F1-46",
-        "F1-47"
+        "F1-47",
+        "F1-48",
+        "F1-49"
       ],
       "estado": "pendiente",
       "intentos": 0,
       "nota": "",
+      "actualizado": null
+    },
+    {
+      "id": "F1-48",
+      "bloque": "F1-G Cierre",
+      "titulo": "Diseño premium 2: web app de cliente",
+      "objetivo": "Segunda ronda del rediseño de D-94 (pedida por Max el 13/12/2026), solo en la presentación: sin cambiar lógica, API ni flujos. Llevar el estilo de D-94 a las pantallas de dentro de la web app: los cinco pasos de Pedir (opciones como tarjetas, resumen con el precio cerrado destacado, política de cancelación legible, forma de pago con la tarjeta primero), Seguimiento (cabecera del turno con su estado, código de llegada, botón SOS bien separado, quién viene con sus verificaciones), Bitácora como línea de tiempo por turno, chat con burbujas, Tras el turno (calificación con estrellas grandes, etiquetas como chips, reportar un problema), Mi cuenta y la invitación de familiares. Guía y método de capturas en docs/DISENO.md.",
+      "aceptacion": [
+        "Cada pantalla citada tiene el estilo de D-94 y se comprobó con capturas del stack local con semillas (docs/DISENO.md) a 390 px y a 1280 px, en es-CU y en",
+        "A 360 px con la letra al 200 % no hay desbordes ni texto cortado; contraste AA por prueba para cada par nuevo",
+        "Sin cambios de lógica ni de API; pnpm verificar en verde; desplegado y comprobado"
+      ],
+      "depende": [
+        "F1-47"
+      ],
+      "estado": "pendiente",
+      "intentos": 0,
+      "nota": "Se puede repartir en varias pasadas (cerrar parcial con la lista de pantallas que faltan).",
+      "actualizado": null
+    },
+    {
+      "id": "F1-49",
+      "bloque": "F1-G Cierre",
+      "titulo": "Diseño premium 3: panel y app del prestador",
+      "objetivo": "Tercera ronda del rediseño de D-94, solo presentación. Panel: Cola, Asignación (explicación del motor legible), Verificación, Catálogo, Configuración, Incidencias, Finanzas (reembolsos, conciliación y liquidaciones en filas compactas, no en bloques de color), Indicadores (señales de fuga en tarjetas), Sistema y Auditoría con cabeceras de sección, tablas y estados en etiquetas coherentes; formularios en rejilla en escritorio. App del prestador: Ofertas (tarjeta con cuenta atrás, municipio y paciente), Agenda con la fecha en palabras («martes 22 de diciembre») y el estado del turno en etiqueta, Disponibilidad, Documentos, Ganancias (cifra principal grande) y Mi cuenta; cabecera que no se parta en dos líneas a 390 px. Guía y método de capturas en docs/DISENO.md (la app del prestador se ve con la exportación web de Expo).",
+      "aceptacion": [
+        "Cada vista citada del panel y cada pestaña de la app del prestador tiene el estilo de D-94, comprobado con capturas del stack local con semillas",
+        "Panel usable a 390 px (pestañas desplazables) y a 1440 px; app del prestador sin desbordes a 360 px con letra grande",
+        "Sin cambios de lógica ni de API; pnpm verificar en verde; panel desplegado y comprobado (la app sale con el próximo APK)"
+      ],
+      "depende": [
+        "F1-47"
+      ],
+      "estado": "pendiente",
+      "intentos": 0,
+      "nota": "Se puede repartir en varias pasadas.",
       "actualizado": null
     }
   ]
