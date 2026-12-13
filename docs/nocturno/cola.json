@@ -964,10 +964,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "parcial",
-      "intentos": 1,
+      "estado": "en_curso",
+      "intentos": 2,
       "nota": "Parte 1 (Finanzas en filas compactas, D-101) desplegada. Faltan: Cola, Asignación, Verificación, Catálogo, Configuración, Incidencias, Indicadores, Sistema y Auditoría con cabeceras de sección; formularios en rejilla en escritorio; panel a 390 px; app del prestador.",
-      "actualizado": "2026-12-13T04:47:30.107Z"
+      "actualizado": "2026-12-13T05:11:58.302Z"
     }
   ]
 }
