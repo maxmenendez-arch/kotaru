@@ -54,6 +54,7 @@ import {
 } from './incidencias';
 import {
   claveDia,
+  cruzaMedianoche,
   cuerpoSemana,
   DIAS,
   excepcionesVigentes,
@@ -131,6 +132,7 @@ import {
   grupoDocumento,
   type GrupoEtiqueta,
   grupoEstadoTurno,
+  grupoExcepcion,
 } from './presentacion';
 import { tema } from './tema';
 
@@ -1102,6 +1104,12 @@ function AccionesTurno({
   );
 }
 
+/** Nombre del día de una franja (D-109: va en negrita encima de las horas). */
+function nombreDia(f: Franja, t: T): string {
+  const dia = textoFranja(f).dia;
+  return dia ? t(dia) : '—';
+}
+
 /** Texto de una franja de la semana tipo en el idioma de la app. */
 function textoDeFranja(f: Franja, t: T): string {
   const x = textoFranja(f);
@@ -1126,6 +1134,9 @@ function Disponibilidad({ api, idioma, t, alPerderSesion }: Props & { alPerderSe
   const [aviso, setAviso] = useState<string | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const { width, fontScale } = useWindowDimensions();
+  // Con poco ancho o letra grande la cifra de horas baja de tamaño para no partirse (D-109).
+  const estrecho = width / Math.max(1, fontScale) < 320;
 
   const nueva = franjaNueva(dia, desde, hasta);
   const problemas = problemasSemana(semana);
@@ -1181,12 +1192,26 @@ function Disponibilidad({ api, idioma, t, alPerderSesion }: Props & { alPerderSe
       {datos && (
         <>
           <View style={e.tarjeta}>
-            <Text style={e.etiqueta}>{t('prestador.disp.semana')}</Text>
-            <Text style={e.cuenta}>{t('prestador.disp.horasSemana', { horas: horasSemana(semana) })}</Text>
-            {semana.length === 0 && <Text style={e.texto}>{t('prestador.disp.sinFranjas')}</Text>}
+            <Text style={e.tituloTarjeta} accessibilityRole="header">
+              {t('prestador.disp.semana')}
+            </Text>
+            <View style={e.cifraBloque}>
+              <Text style={[e.cifraMedia, estrecho && e.cifraMediaEstrecha]}>
+                {t('prestador.disp.horasSemana', { horas: horasSemana(semana) })}
+              </Text>
+            </View>
+            {semana.length === 0 && <Text style={e.suave}>{t('prestador.disp.sinFranjas')}</Text>}
             {semana.map((f, i) => (
-              <View key={`${f.dia}-${f.desde}-${f.hasta}-${i}`} style={e.fila}>
-                <Text style={[e.texto, e.crece]}>{textoDeFranja(f, t)}</Text>
+              <View key={`${f.dia}-${f.desde}-${f.hasta}-${i}`} style={[e.fila, e.filaLista]}>
+                <View style={e.crece} accessible accessibilityLabel={textoDeFranja(f, t)}>
+                  <Text style={e.etiqueta}>{nombreDia(f, t)}</Text>
+                  <Text style={[e.suave, e.cifrasTabulares]}>
+                    {t(cruzaMedianoche(f) ? 'prestador.disp.horasNoche' : 'prestador.disp.horas', {
+                      desde: f.desde,
+                      hasta: f.hasta,
+                    })}
+                  </Text>
+                </View>
                 <Boton
                   variante="secundario"
                   onPress={() => quitar(i)}
@@ -1201,14 +1226,16 @@ function Disponibilidad({ api, idioma, t, alPerderSesion }: Props & { alPerderSe
                 {t(`prestador.disp.problemas.${p}`)}
               </Text>
             ))}
-            {cambiada && <Text style={e.aviso}>{t('prestador.disp.sinGuardar')}</Text>}
+            {cambiada && <Etiqueta grupo="atencion">{t('prestador.disp.sinGuardar')}</Etiqueta>}
             <Boton onPress={() => void guardar()} desactivado={!cambiada || problemas.length > 0 || ocupado}>
               {t('prestador.disp.guardarSemana')}
             </Boton>
           </View>
           <View style={e.tarjeta}>
-            <Text style={e.etiqueta}>{t('prestador.disp.anadirFranja')}</Text>
-            <Text style={e.texto}>{t('prestador.disp.dia')}</Text>
+            <Text style={e.tituloTarjeta} accessibilityRole="header">
+              {t('prestador.disp.anadirFranja')}
+            </Text>
+            <Text style={e.suave}>{t('prestador.disp.dia')}</Text>
             <View style={e.fila} accessibilityRole="radiogroup">
               {DIAS.map((_, i) => {
                 const clave = claveDia(i + 1);
@@ -1225,17 +1252,27 @@ function Disponibilidad({ api, idioma, t, alPerderSesion }: Props & { alPerderSe
                 );
               })}
             </View>
-            <CampoHora
-              etiqueta={`${t('prestador.disp.desde')} · ${t('prestador.disp.hora')}`}
-              valor={desde}
-              alCambiar={setDesde}
-            />
-            <CampoHora
-              etiqueta={`${t('prestador.disp.hasta')} · ${t('prestador.disp.hora')}`}
-              valor={hasta}
-              alCambiar={setHasta}
-            />
-            {nueva && <Text style={e.suave}>{textoDeFranja(nueva, t)}</Text>}
+            <View style={e.fila}>
+              <View style={e.campoEnFila}>
+                <CampoHora
+                  etiqueta={`${t('prestador.disp.desde')} · ${t('prestador.disp.hora')}`}
+                  valor={desde}
+                  alCambiar={setDesde}
+                />
+              </View>
+              <View style={e.campoEnFila}>
+                <CampoHora
+                  etiqueta={`${t('prestador.disp.hasta')} · ${t('prestador.disp.hora')}`}
+                  valor={hasta}
+                  alCambiar={setHasta}
+                />
+              </View>
+            </View>
+            {nueva && (
+              <View style={e.datos}>
+                <Text style={e.texto}>{textoDeFranja(nueva, t)}</Text>
+              </View>
+            )}
             {Boolean(desde.trim() || hasta.trim()) && dia !== null && !nueva && (
               <Text style={e.error}>{t('prestador.disp.problemas.hora')}</Text>
             )}
@@ -1462,7 +1499,7 @@ function CampoHora({
 }) {
   return (
     <>
-      <Text style={e.texto}>{etiqueta}</Text>
+      <Text style={e.suave}>{etiqueta}</Text>
       <TextInput
         style={e.campo}
         value={valor}
@@ -1535,25 +1572,28 @@ function DiasSueltos({
 
   return (
     <View style={e.tarjeta}>
-      <Text style={e.etiqueta} accessibilityRole="header">
+      <Text style={e.tituloTarjeta} accessibilityRole="header">
         {t('prestador.disp.excepciones')}
       </Text>
-      {vigentes.length === 0 && <Text style={e.texto}>{t('prestador.disp.sinExcepciones')}</Text>}
+      {vigentes.length === 0 && <Text style={e.suave}>{t('prestador.disp.sinExcepciones')}</Text>}
       {vigentes.map((x) => {
         const v = textoExcepcion(x);
+        const leido = `${t(v.clave, { ...v, tipo: t(v.tipo) })}${x.motivo ? ` · ${x.motivo}` : ''}`;
         return (
-          <View key={x.id} style={e.fila}>
-            <Text style={[e.texto, e.crece]}>
-              {t(v.clave, { ...v, tipo: t(v.tipo) })}
-              {x.motivo ? ` · ${x.motivo}` : ''}
-            </Text>
+          <View key={x.id} style={[e.fila, e.filaLista]}>
+            <View style={[e.crece, e.bloqueExcepcion]} accessible accessibilityLabel={leido}>
+              <Etiqueta grupo={grupoExcepcion(x.tipo)}>{t(v.tipo)}</Etiqueta>
+              <Text style={[e.texto, e.cifrasTabulares]}>{t('prestador.disp.periodo', v)}</Text>
+              {x.motivo ? <Text style={e.suave}>{x.motivo}</Text> : null}
+            </View>
             <Boton variante="secundario" onPress={() => void quitar(x.id)}>
               {t('prestador.disp.quitar')}
             </Boton>
           </View>
         );
       })}
-      <View accessibilityRole="radiogroup">
+      <Text style={[e.suave, e.separado]}>{t('prestador.disp.anadirExcepcion')}</Text>
+      <View style={e.fila} accessibilityRole="radiogroup">
         {(['bloqueo', 'extra'] as const).map((x) => (
           <Boton
             key={x}
@@ -1572,25 +1612,29 @@ function DiasSueltos({
           ['hasta', fechaFin, setFechaFin, horaFin, setHoraFin],
         ] as const
       ).map(([cual, fecha, setFecha, hora, setHora]) => (
-        <View key={cual}>
-          <Text style={e.texto}>{`${t(`prestador.disp.${cual}`)} · ${t('prestador.disp.fecha')}`}</Text>
-          <TextInput
-            style={e.campo}
-            value={fecha}
-            onChangeText={setFecha}
-            placeholder="2027-01-31"
-            keyboardType="numbers-and-punctuation"
-            maxLength={10}
-            accessibilityLabel={`${t(`prestador.disp.${cual}`)} · ${t('prestador.disp.fecha')}`}
-          />
-          <CampoHora
-            etiqueta={`${t(`prestador.disp.${cual}`)} · ${t('prestador.disp.hora')}`}
-            valor={hora}
-            alCambiar={setHora}
-          />
+        <View key={cual} style={e.fila}>
+          <View style={e.campoEnFila}>
+            <Text style={e.suave}>{`${t(`prestador.disp.${cual}`)} · ${t('prestador.disp.fecha')}`}</Text>
+            <TextInput
+              style={e.campo}
+              value={fecha}
+              onChangeText={setFecha}
+              placeholder="2027-01-31"
+              keyboardType="numbers-and-punctuation"
+              maxLength={10}
+              accessibilityLabel={`${t(`prestador.disp.${cual}`)} · ${t('prestador.disp.fecha')}`}
+            />
+          </View>
+          <View style={e.campoEnFila}>
+            <CampoHora
+              etiqueta={`${t(`prestador.disp.${cual}`)} · ${t('prestador.disp.hora')}`}
+              valor={hora}
+              alCambiar={setHora}
+            />
+          </View>
         </View>
       ))}
-      <Text style={e.texto}>{t('prestador.disp.motivo')}</Text>
+      <Text style={e.suave}>{t('prestador.disp.motivo')}</Text>
       <TextInput
         style={e.campo}
         value={motivo}
@@ -1894,7 +1938,7 @@ function Cuenta({
         </Text>
       )}
       {motivos.length > 0 && (
-        <View accessibilityLiveRegion="polite">
+        <View style={[e.avisoBloque, e.barraPeligro]} accessibilityLiveRegion="polite">
           <Text style={e.error}>{t('cuenta.noSePuede')}</Text>
           {motivos.map((m) => (
             <Text key={m} style={e.texto}>
@@ -1903,21 +1947,28 @@ function Cuenta({
           ))}
         </View>
       )}
-      <Text style={e.texto}>{t('cuenta.descargarAyuda')}</Text>
-      <Boton variante="secundario" desactivado={ocupado} onPress={() => void descargar()}>
-        {t('cuenta.descargar')}
-      </Boton>
+      <View style={e.tarjeta}>
+        <Text style={e.tituloTarjeta} accessibilityRole="header">
+          {t('cuenta.descargar')}
+        </Text>
+        <Text style={e.suave}>{t('cuenta.descargarAyuda')}</Text>
+        <Boton variante="secundario" desactivado={ocupado} onPress={() => void descargar()}>
+          {t('cuenta.descargar')}
+        </Boton>
+      </View>
       {!abierta ? (
         <Boton variante="secundario" desactivado={ocupado} onPress={() => setAbierta(true)}>
           {t('cuenta.baja')}
         </Boton>
       ) : (
-        <View style={e.tarjeta}>
-          <Text style={e.subtitulo} accessibilityRole="header">
+        <View style={[e.tarjeta, e.barraPeligro]}>
+          <Text style={e.tituloTarjeta} accessibilityRole="header">
             {t('cuenta.baja')}
           </Text>
-          <Text style={e.texto}>{t('cuenta.bajaPrestador')}</Text>
-          <Text style={e.aviso}>{t('cuenta.bajaIrreversible')}</Text>
+          <Text style={e.suave}>{t('cuenta.bajaPrestador')}</Text>
+          <View style={[e.avisoBloque, e.barraAtencion]}>
+            <Text style={e.avisoFuerte}>{t('cuenta.bajaIrreversible')}</Text>
+          </View>
           <View style={e.fila} accessibilityRole="radiogroup">
             <Boton
               rol="radio"
@@ -1978,7 +2029,7 @@ function Cuenta({
               />
             </>
           )}
-          <Boton desactivado={ocupado || !cuerpo} onPress={() => void confirmar()}>
+          <Boton variante="peligro" desactivado={ocupado || !cuerpo} onPress={() => void confirmar()}>
             {t('cuenta.confirmar')}
           </Boton>
           <Boton
@@ -2259,6 +2310,20 @@ const e = StyleSheet.create({
   },
   importe: { fontSize: letra.base, fontWeight: '700', color: color.texto, fontVariant: ['tabular-nums'] },
   importeTotal: { fontSize: letra.base + 2, fontWeight: '800' },
+  // Diseño premium 3, parte 9 (D-109): Disponibilidad y Mi cuenta.
+  cifraMedia: {
+    fontSize: letra.titulo,
+    fontWeight: '800',
+    color: color.primarioOscuro,
+    letterSpacing: -0.3,
+    fontVariant: ['tabular-nums'],
+  },
+  cifraMediaEstrecha: { fontSize: letra.base, letterSpacing: 0 },
+  cifrasTabulares: { fontVariant: ['tabular-nums'] },
+  filaLista: { paddingTop: espacio(1), borderTopWidth: 1, borderTopColor: color.bordeSuave },
+  bloqueExcepcion: { gap: espacio(0.5), alignItems: 'flex-start' },
+  campoEnFila: { flexGrow: 1, flexShrink: 1, flexBasis: 140, gap: espacio(0.5) },
+  separado: { marginTop: espacio(1) },
   barraPeligro: { borderLeftWidth: 4, borderLeftColor: color.peligroTexto },
   barraAtencion: { borderLeftWidth: 4, borderLeftColor: color.atencionTexto },
   avisoBloque: {
@@ -2301,6 +2366,8 @@ const e = StyleSheet.create({
     maxWidth: '100%',
     borderRadius: radio.pildora,
     paddingHorizontal: espacio(2.5),
+    // Un texto de dos renglones no roza el borde de la píldora (D-109).
+    paddingVertical: espacio(0.75),
     justifyContent: 'center',
     alignItems: 'center',
     marginVertical: espacio(0.5),

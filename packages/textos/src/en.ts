@@ -768,6 +768,9 @@ export const en: Textos = {
       excepcionGuardada: 'One-off day saved.',
       sinGuardar: 'There are unsaved changes.',
       quitarFranja: 'Remove: {franja}',
+      horas: 'from {desde} to {hasta}',
+      horasNoche: 'from {desde} to {hasta} the next day',
+      periodo: 'from {fechaInicio} at {horaInicio} to {fechaFin} at {horaFin}',
       dias: {
         lunes: 'Monday',
         martes: 'Tuesday',

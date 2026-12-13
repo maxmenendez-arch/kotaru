@@ -73,3 +73,10 @@ export type SexoPaciente = (typeof SEXOS)[number];
  */
 export const claveSexo = (s: string | null | undefined): SexoPaciente | null =>
   s && (SEXOS as readonly string[]).includes(s) ? (s as SexoPaciente) : null;
+
+/**
+ * Color de la etiqueta de un día suelto de la disponibilidad (D-109): «No puedo» en ámbar (quita
+ * horas) y «Puedo además» en verde (suma horas). El texto siempre va con la etiqueta.
+ */
+export const grupoExcepcion = (tipo: string): GrupoEtiqueta =>
+  tipo === 'extra' ? 'exito' : tipo === 'bloqueo' ? 'atencion' : 'neutro';

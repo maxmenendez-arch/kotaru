@@ -7,6 +7,7 @@ import {
   fechaEnPalabras,
   grupoDocumento,
   grupoEstadoTurno,
+  grupoExcepcion,
 } from './presentacion';
 import { tema } from './tema';
 
@@ -114,5 +115,26 @@ describe('documentos y paciente (D-108)', () => {
   it('la cifra grande y las filas de ganancias tienen contraste AA', () => {
     expect(contraste(tema.color.primarioOscuro, tema.color.primarioSuave)).toBeGreaterThanOrEqual(4.5);
     expect(contraste(tema.color.suave, tema.color.tarjeta)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('disponibilidad y mi cuenta (D-109)', () => {
+  it('da a cada día suelto su color: «No puedo» en ámbar y «Puedo además» en verde', () => {
+    expect(grupoExcepcion('bloqueo')).toBe('atencion');
+    expect(grupoExcepcion('extra')).toBe('exito');
+    expect(grupoExcepcion('otro')).toBe('neutro');
+  });
+  it('dice las horas de una franja y el periodo de un día suelto en los dos idiomas', () => {
+    expect(traducir('es-CU', 'prestador.disp.horas', { desde: '08:00', hasta: '14:00' })).toBe('de 08:00 a 14:00');
+    expect(traducir('en', 'prestador.disp.horasNoche', { desde: '20:00', hasta: '08:00' })).toBe(
+      'from 20:00 to 08:00 the next day',
+    );
+    const p = { fechaInicio: '2026-12-24', horaInicio: '08:00', fechaFin: '2026-12-25', horaFin: '20:00' };
+    expect(traducir('es-CU', 'prestador.disp.periodo', p)).toBe('del 2026-12-24 a las 08:00 al 2026-12-25 a las 20:00');
+    expect(traducir('en', 'prestador.disp.periodo', p)).not.toContain('prestador.');
+  });
+  it('el botón de darse de baja (rojo) y el bloque de aviso tienen contraste AA', () => {
+    expect(contraste(tema.color.sobrePrimario, tema.color.peligro)).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(tema.color.texto, tema.color.tarjeta)).toBeGreaterThanOrEqual(4.5);
   });
 });

@@ -773,6 +773,9 @@ export const es = {
       excepcionGuardada: 'Día suelto guardado.',
       sinGuardar: 'Hay cambios sin guardar.',
       quitarFranja: 'Quitar: {franja}',
+      horas: 'de {desde} a {hasta}',
+      horasNoche: 'de {desde} a {hasta} del día siguiente',
+      periodo: 'del {fechaInicio} a las {horaInicio} al {fechaFin} a las {horaFin}',
       dias: {
         lunes: 'Lunes',
         martes: 'Martes',
