@@ -227,18 +227,19 @@ export function ReportarIncidencia({
   if (enviada !== null) return <Aviso tipo="info">{t('incidencia.enviada', { horas: enviada })}</Aviso>;
   if (!abierto) {
     return (
-      <Boton variante="texto" ancho onClick={() => setAbierto(true)}>
-        {t('incidencia.abrir')}
-      </Boton>
+      <div className="reportar">
+        <Boton variante="secundario" ancho className="reportar-boton" onClick={() => setAbierto(true)}>
+          {t('incidencia.abrir')}
+        </Boton>
+      </div>
     );
   }
   return (
-    <div className="seguimiento-salida">
-      <p>
+    <div className="reportar seguimiento-salida incidencia">
+      <p className="incidencia-titulo">
         <strong>{t('incidencia.titulo')}</strong>
-        <br />
-        <span className="seguimiento-nota">{t('incidencia.ayuda')}</span>
       </p>
+      <p className="seguimiento-nota">{t('incidencia.ayuda')}</p>
       <Selector
         etiqueta={t('incidencia.tipo')}
         value={tipo}
@@ -252,7 +253,7 @@ export function ReportarIncidencia({
         maxLength={4000}
         onChange={(e) => setDescripcion(e.target.value)}
       />
-      <label className="calificar-etiqueta">
+      <label className="calificar-casilla">
         <input type="checkbox" checked={grave} onChange={(e) => setGrave(e.target.checked)} /> {t('incidencia.grave')}
       </label>
       {fallo && <Aviso tipo="peligro">{fallo}</Aviso>}

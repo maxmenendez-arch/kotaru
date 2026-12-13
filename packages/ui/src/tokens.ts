@@ -151,4 +151,8 @@ export const paresDeContraste: ReadonlyArray<{ uso: string; frente: Color; fondo
   { uso: 'texto secundario en estado neutro', frente: 'textoSecundario', fondo: 'fondoSuave', minimo: AA_TEXTO },
   { uso: 'acento (gráficos) sobre superficie', frente: 'acento', fondo: 'superficie', minimo: AA_NO_TEXTO },
   { uso: 'foco sobre bloque oscuro', frente: 'sobreTinta', fondo: 'tinta', minimo: AA_NO_TEXTO },
+  { uso: 'estrella sin marcar sobre superficie', frente: 'borde', fondo: 'superficie', minimo: AA_NO_TEXTO },
+  { uso: 'botón «Reportar un problema»', frente: 'peligro', fondo: 'superficie', minimo: AA_TEXTO },
+  { uso: 'texto de chip sobre superficie', frente: 'texto', fondo: 'superficie', minimo: AA_TEXTO },
+  { uso: 'casilla del chip y borde del chip elegido', frente: 'primario', fondo: 'primarioSuave', minimo: AA_NO_TEXTO },
 ];

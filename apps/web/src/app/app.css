@@ -61,6 +61,13 @@
   margin: var(--e24-espacio6) 0 var(--e24-espacio3);
   font-size: 1.6rem;
 }
+/* Con la letra al 200 % a 360 px una palabra larga («Companionship») no cabe: se parte (D-99). */
+.app h2,
+.app h3,
+.app legend {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
 .app h3 {
   margin: var(--e24-espacio3) 0 var(--e24-espacio1);
 }
@@ -561,27 +568,61 @@
   white-space: pre-wrap;
 }
 
+/* Tras el turno (D-99): calificar y propina en una tarjeta propia, estrellas grandes en latón y
+   etiquetas como chips; la casilla sigue visible dentro del chip para que el estado no dependa
+   solo del color (y funcione en navegadores sin :has). */
+.calificar {
+  /* Márgenes laterales en px: con la letra al 200 % no le quitan ancho a las etiquetas. */
+  padding: var(--e24-espacio5) 16px;
+  border: 1px solid var(--e24-borde-suave);
+  border-radius: var(--e24-radio-grande);
+  background: var(--e24-superficie);
+  color: var(--e24-texto);
+  box-shadow: var(--e24-sombra1);
+  gap: var(--e24-espacio4);
+}
 .calificar fieldset {
   border: 0;
   margin: 0;
   padding: 0;
+  min-width: 0;
+}
+.calificar legend {
+  padding: 0;
+  margin-bottom: var(--e24-espacio3);
+  font-family: var(--e24-familia-titulos);
+  font-size: var(--e24-letra-grande);
+  line-height: 1.3;
+}
+.calificar legend strong {
+  font-weight: 600;
 }
 .calificar-notas {
   display: flex;
-  gap: 0.25rem;
+  flex-wrap: wrap;
+  gap: var(--e24-espacio1);
 }
 .calificar-nota {
+  position: relative;
   display: inline-flex;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
+  min-width: var(--e24-objetivo-tactil-grande);
+  min-height: var(--e24-objetivo-tactil-grande);
   align-items: center;
   justify-content: center;
-  font-size: 2rem;
+  font-size: 2.5rem;
+  line-height: 1;
   cursor: pointer;
-  color: var(--e24-borde, #8a8a8a);
+  border-radius: var(--e24-radio-pequeno);
+  background: var(--e24-superficie);
+  color: var(--e24-borde);
+  transition: transform var(--e24-transicion);
+}
+.calificar-nota:hover {
+  transform: scale(1.08);
 }
 .calificar-nota--marcada {
-  color: var(--e24-acento, #b45309);
+  background: var(--e24-superficie);
+  color: var(--e24-acento);
 }
 .calificar-nota input {
   position: absolute;
@@ -590,20 +631,95 @@
   height: 1px;
 }
 .calificar-nota:focus-within {
-  outline: 3px solid var(--e24-foco, #1d4ed8);
+  outline: var(--e24-grosor-foco) solid var(--e24-foco);
   outline-offset: 2px;
-  border-radius: 0.25rem;
 }
 .calificar-etiquetas {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+  gap: var(--e24-espacio2);
 }
 .calificar-etiqueta {
   display: inline-flex;
-  min-height: 2.75rem;
+  max-width: 100%;
+  min-height: var(--e24-objetivo-tactil);
   align-items: center;
-  gap: 0.375rem;
+  gap: 8px;
+  padding: 4px 16px 4px 12px;
+  border: 1.5px solid var(--e24-borde-suave);
+  border-radius: var(--e24-radio-pildora);
+  background: var(--e24-superficie);
+  color: var(--e24-texto);
+  font-weight: 600;
+  cursor: pointer;
+  /* Con la letra al 200 % una etiqueta larga se parte con guion antes que a mitad de sílaba. */
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  transition:
+    border-color var(--e24-transicion),
+    background-color var(--e24-transicion);
+}
+.calificar-etiqueta:hover {
+  border-color: var(--e24-primario);
+}
+.calificar-etiqueta input,
+.calificar-casilla input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--e24-primario);
+}
+.calificar-etiqueta:focus-within {
+  outline: var(--e24-grosor-foco) solid var(--e24-foco);
+  outline-offset: 2px;
+}
+.calificar-etiqueta:has(input:checked) {
+  border-color: var(--e24-primario);
+  background: var(--e24-primario-suave);
+  color: var(--e24-primario-oscuro);
+}
+/* Casilla suelta (por ejemplo «Es grave»): fila normal, no chip. */
+.calificar-casilla {
+  display: flex;
+  min-height: var(--e24-objetivo-tactil);
+  align-items: center;
+  gap: var(--e24-espacio2);
+  cursor: pointer;
+}
+/* Reportar un problema: bloque aparte, como el SOS, con el botón en rojo de contorno. */
+.reportar {
+  margin-top: var(--e24-espacio5);
+  padding-top: var(--e24-espacio4);
+  border-top: 1px solid var(--e24-borde-suave);
+}
+.reportar .e24-boton.reportar-boton {
+  background: var(--e24-superficie);
+  color: var(--e24-peligro);
+  border-color: var(--e24-peligro);
+  box-shadow: none;
+}
+.reportar .e24-boton.reportar-boton:hover {
+  background: var(--e24-peligro-fondo);
+  color: var(--e24-peligro-borde);
+}
+.incidencia {
+  padding: var(--e24-espacio4);
+  border: 1px solid var(--e24-borde-suave);
+  border-left: 4px solid var(--e24-peligro-borde);
+  border-radius: var(--e24-radio);
+  background: var(--e24-superficie);
+  color: var(--e24-texto);
+  box-shadow: var(--e24-sombra1);
+  gap: var(--e24-espacio3);
+}
+.incidencia-titulo {
+  margin: 0;
+  font-family: var(--e24-familia-titulos);
+  font-size: var(--e24-letra-grande);
+}
+.incidencia-titulo strong {
+  font-weight: 600;
 }
 .bitacora {
   margin-top: 1.5rem;
@@ -734,6 +850,8 @@
   margin-bottom: var(--e24-espacio2);
 }
 .seguimiento-cabecera h2 {
+  min-width: 0;
+  max-width: 100%;
   margin-bottom: var(--e24-espacio2);
 }
 .seguimiento-cabecera p {

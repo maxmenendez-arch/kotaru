@@ -1,7 +1,8 @@
 // Capturas para revisar el diseño contra el stack local con semillas (docs/DISENO.md).
-// Uso: node scripts/capturas-diseno.mjs <carpeta> [web|pedir|seguimiento|panel|prestador|todo]
+// Uso: node scripts/capturas-diseno.mjs <carpeta> [web|pedir|seguimiento|tras|panel|prestador|todo]
 // Necesita: API en :3000, web (Vite) en :5173, panel (Vite) en :5174 y, para la app del prestador,
 // su exportación web servida en :5175 con /api hacia :3000. Solo datos sintéticos; nada sale de la máquina.
+/* global window, document */
 import { createHmac } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 
@@ -178,6 +179,86 @@ if (que === 'seguimiento') {
         await p.goto(`${WEB}/app`);
         await p.waitForTimeout(1500);
       }
+    }
+  }
+  await p.context().close();
+}
+
+// Tras el turno (F1-48): el primer turno completado que se pueda calificar, con estrellas y chips
+// marcados, el formulario de «Reportar un problema» y la bitácora; a 390 y 1280 px en es y en, y a
+// 360 px con la letra al 200 % midiendo desbordes (scrollWidth mayor que el ancho).
+if (que === 'tras') {
+  const p = await (
+    await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'es-ES' })
+  ).newPage();
+  await p.goto(`${WEB}/app`);
+  await p.waitForSelector('input');
+  await p.fill('input[autocomplete="username"]', `cliente@${DEMO}`);
+  const codigo = await codigoDemo(p, 'cliente', p.locator('button[type="submit"]'));
+  await p.fill('input[autocomplete="one-time-code"]', codigo);
+  await p.click('button[type="submit"]');
+  await p.waitForTimeout(1500);
+  /** Abre seguimientos hasta dar con uno que tenga «Calificar a …»; devuelve si lo encontró. */
+  const abrirCalificable = async () => {
+    const botones = p.getByRole('button', { name: /^(Ver seguimiento|Track)$/ });
+    const total = await botones.count();
+    for (let i = 0; i < total; i++) {
+      await p
+        .getByRole('button', { name: /^(Ver seguimiento|Track)$/ })
+        .nth(i)
+        .click();
+      await p.waitForTimeout(1200);
+      if (await p.getByRole('button', { name: /^(Calificar a|Rate) / }).count()) return true;
+      await p.goto(`${WEB}/app`);
+      await p.waitForTimeout(1200);
+    }
+    return false;
+  };
+  const desborde = () => p.evaluate(() => ({ ancho: window.innerWidth, scroll: document.documentElement.scrollWidth }));
+  for (const idioma of ['es', 'en']) {
+    if (idioma === 'en') {
+      await p.locator('.app-cabecera__idioma').click();
+      await p.waitForTimeout(600);
+    }
+    for (const [disp, vp, letra] of [
+      ['movil', { width: 390, height: 844 }, '100%'],
+      ['escritorio', { width: 1280, height: 860 }, '100%'],
+      ['360-200', { width: 360, height: 780 }, '200%'],
+    ]) {
+      await p.setViewportSize(vp);
+      await p.goto(`${WEB}/app`);
+      await p.waitForTimeout(1200);
+      if (!(await abrirCalificable())) {
+        console.log(`tras ${idioma} ${disp}: no hay turno que calificar`);
+        continue;
+      }
+      await p.evaluate((l) => (document.documentElement.style.fontSize = l), letra);
+      await p
+        .getByRole('button', { name: /^(Calificar a|Rate) / })
+        .first()
+        .click();
+      await p.waitForTimeout(500);
+      await p.locator('.calificar-nota').nth(3).click();
+      const chips = p.locator('.calificar-etiqueta');
+      if ((await chips.count()) > 1) {
+        await chips.nth(0).click();
+        await chips.nth(2).click();
+      }
+      const reportar = p.getByRole('button', { name: /^(Reportar un problema|Report a problem)$/ });
+      if (await reportar.count()) {
+        await reportar.click();
+        await p.waitForTimeout(300);
+      }
+      const bitacora = p.getByRole('button', { name: /bitácora de cuidados|care log/i }).first();
+      if (await bitacora.count()) {
+        await bitacora.click();
+        await p.waitForTimeout(1000);
+      }
+      const m = await desborde();
+      console.log(
+        `tras ${idioma} ${disp}: ancho ${m.ancho}, scrollWidth ${m.scroll}${m.scroll > m.ancho ? ' DESBORDA' : ''}`,
+      );
+      await foto(p, `tras-${idioma}-${disp}`);
     }
   }
   await p.context().close();
