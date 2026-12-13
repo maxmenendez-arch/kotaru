@@ -964,10 +964,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "en_curso",
+      "estado": "parcial",
       "intentos": 2,
-      "nota": "Parte 1 (Finanzas en filas compactas, D-101) desplegada. Faltan: Cola, Asignación, Verificación, Catálogo, Configuración, Incidencias, Indicadores, Sistema y Auditoría con cabeceras de sección; formularios en rejilla en escritorio; panel a 390 px; app del prestador.",
-      "actualizado": "2026-12-13T05:11:58.302Z"
+      "nota": "Partes 1 (Finanzas, D-101) y 2 (Indicadores con estado en etiqueta, señales de fuga en tarjetas, Incidencias en filas compactas, D-102) desplegadas. Faltan: Cola, Asignación, Verificación, Catálogo, Configuración, Sistema y Auditoría con cabeceras de sección; formularios en rejilla en escritorio; Finanzas, Indicadores e Incidencias en en; app del prestador.",
+      "actualizado": "2026-12-13T05:25:16.152Z"
     }
   ]
 }
