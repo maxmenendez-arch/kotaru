@@ -964,10 +964,10 @@
       "depende": [
         "F1-47"
       ],
-      "estado": "en_curso",
+      "estado": "hecho",
       "intentos": 10,
-      "nota": "Partes 1 a 6 del panel desplegadas (D-101 a D-106); partes 7, 8 y 9 de la app del prestador (D-107 a D-109) sin desplegar (salen con el APK): todas sus pestañas tienen ya el estilo (cabecera, Ofertas, Agenda, Disponibilidad, Documentos, Ganancias y Mi cuenta). Falta: panel Verificación con candidatos (lista con viñetas, tipo y estado sin traducir, expediente con valores de la API: acompanamiento, enfermeria) y desplegarlo; el resto del panel ya se revisó en en a 1440 px.",
-      "actualizado": "2026-12-13T09:11:53.862Z"
+      "nota": "Partes 1 a 10 (D-101 a D-110): todas las vistas del panel citadas y todas las pestañas de la app del prestador con el estilo de D-94, revisadas con capturas del stack local; panel desplegado en 20261213-0921-6b5e646 (la app sale con el próximo APK)",
+      "actualizado": "2026-12-13T09:24:16.592Z"
     }
   ]
 }
