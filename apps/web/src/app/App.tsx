@@ -162,7 +162,7 @@ function PanelPreferencias({
 
 export function Entrar({ api, t, idioma, entrar }: { api: Api; t: T; idioma: Idioma; entrar: () => void }) {
   const [destino, setDestino] = useState('');
-  const [enviado, setEnviado] = useState<{ codigoDemo?: string } | null>(null);
+  const [enviado, setEnviado] = useState<{ codigoDemo?: string; vistaPrevia?: boolean } | null>(null);
   const [codigo, setCodigo] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -172,7 +172,10 @@ export function Entrar({ api, t, idioma, entrar }: { api: Api; t: T; idioma: Idi
     setError(null);
     setOcupado(true);
     try {
-      const r = await api.publica<{ codigoDemo?: string }>('POST', '/auth/codigo', { destino, idioma });
+      const r = await api.publica<{ codigoDemo?: string; vistaPrevia?: boolean }>('POST', '/auth/codigo', {
+        destino,
+        idioma,
+      });
       setEnviado(r);
       setCodigo('');
     } catch (err) {
@@ -221,7 +224,11 @@ export function Entrar({ api, t, idioma, entrar }: { api: Api; t: T; idioma: Idi
   return (
     <form onSubmit={verificar} noValidate className="app-entrar">
       <h1 className="app-titulo">{t('acceso.escribeCodigo')}</h1>
-      <p className="app-subtitulo">{t('acceso.codigoEnviado')}</p>
+      {enviado.vistaPrevia && !enviado.codigoDemo ? (
+        <Aviso tipo="atencion">{t('cliente.sinCodigoDemo', { dominio: DOMINIO_DEMO })}</Aviso>
+      ) : (
+        <p className="app-subtitulo">{t('acceso.codigoEnviado')}</p>
+      )}
       {enviado.codigoDemo && <Aviso tipo="info">{t('cliente.codigoDemo', { codigo: enviado.codigoDemo })}</Aviso>}
       <Campo
         etiqueta={t('acceso.escribeCodigo')}

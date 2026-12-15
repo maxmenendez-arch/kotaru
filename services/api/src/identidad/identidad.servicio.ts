@@ -87,7 +87,7 @@ export class IdentidadServicio {
   async solicitarCodigo(
     entrada: string,
     idioma: 'es-CU' | 'en' = 'es-CU',
-  ): Promise<Destino & { expiraEnSegundos: number; codigoDemo?: string }> {
+  ): Promise<Destino & { expiraEnSegundos: number; codigoDemo?: string; vistaPrevia: boolean }> {
     const d = normalizarDestino(entrada);
     if (!d) throw new BadRequestException({ error: 'destino_invalido' });
     const codigo = String(randomInt(0, 10 ** REGLAS_CODIGO.digitos)).padStart(REGLAS_CODIGO.digitos, '0');
@@ -128,7 +128,13 @@ export class IdentidadServicio {
       idioma,
     });
     const demo = this.codigoVisibleDemo && esDestinoDemo(d.destino);
-    return { ...d, expiraEnSegundos: REGLAS_CODIGO.minutosValidez * 60, ...(demo ? { codigoDemo: codigo } : {}) };
+    return {
+      ...d,
+      expiraEnSegundos: REGLAS_CODIGO.minutosValidez * 60,
+      // Vista previa (D-114): ningún código sale de verdad; la app avisa si el destino no es de prueba.
+      vistaPrevia: this.codigoVisibleDemo,
+      ...(demo ? { codigoDemo: codigo } : {}),
+    };
   }
 
   async verificarCodigo(entrada: string, codigo: string): Promise<{ usuario: UsuarioPublico; nuevo: boolean }> {

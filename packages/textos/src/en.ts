@@ -59,6 +59,8 @@ export const en: Textos = {
     ahorroDatosAyuda: 'Loads only what is needed and does not refresh lists by itself. Useful on mobile data.',
     demoAviso:
       'Preview: text messages and emails are still simulated. To try it, sign in with a made-up email at @{dominio} and the code will show here.',
+    sinCodigoDemo:
+      'This preview does not send real text messages or emails, so this code will not arrive. Tap «Use another phone or email» and type a made-up email ending in @{dominio}: the code will show here.',
     codigoDemo: 'Demo code: {codigo}',
     otroDestino: 'Use another phone or email',
     salir: 'Sign out',

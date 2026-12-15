@@ -57,7 +57,7 @@ describe.skipIf(!url)('acceso con código de un solo uso (con Postgres)', () => 
   it('pide, recibe y verifica: crea la cuenta de cliente la primera vez', async () => {
     const r = await pedir('+53 5 123 4567');
     expect(r.statusCode).toBe(202);
-    expect(r.json()).toEqual({ enviado: true, canal: 'sms', expiraEnSegundos: 600 });
+    expect(r.json()).toEqual({ enviado: true, canal: 'sms', expiraEnSegundos: 600, vistaPrevia: true });
     const codigo = ultimoCodigo(TEL);
     expect(codigo).toMatch(/^\d{6}$/);
 
@@ -78,6 +78,8 @@ describe.skipIf(!url)('acceso con código de un solo uso (con Postgres)', () => 
     expect(demo.json().codigoDemo).toBe(ultimoCodigo('ana@demo.enfermera24.com'));
     const real = await pedir('ana@ejemplo.com');
     expect(real.json()).not.toHaveProperty('codigoDemo');
+    // D-114: la app sabe que es la vista previa y avisa de que ese código no va a llegar.
+    expect(real.json().vistaPrevia).toBe(true);
     const tel = await pedir(TEL);
     expect(tel.json()).not.toHaveProperty('codigoDemo');
   });

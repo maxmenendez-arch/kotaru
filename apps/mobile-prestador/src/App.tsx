@@ -353,7 +353,7 @@ interface Props {
 function Entrar({ api, idioma, t, alEntrar }: Props & { alEntrar: () => void }) {
   const [destino, setDestino] = useState('');
   const [codigo, setCodigo] = useState('');
-  const [enviado, setEnviado] = useState<{ codigoDemo?: string } | null>(null);
+  const [enviado, setEnviado] = useState<{ codigoDemo?: string; vistaPrevia?: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const pedir = async () => {
@@ -394,6 +394,9 @@ function Entrar({ api, idioma, t, alEntrar }: Props & { alEntrar: () => void }) 
         <>
           <Text style={e.texto}>{t('acceso.codigoEnviado')}</Text>
           {enviado.codigoDemo && <Text style={e.aviso}>{t('cliente.codigoDemo', { codigo: enviado.codigoDemo })}</Text>}
+          {enviado.vistaPrevia && !enviado.codigoDemo && (
+            <Text style={e.aviso}>{t('cliente.sinCodigoDemo', { dominio: 'demo.enfermera24.com' })}</Text>
+          )}
           <Text style={e.etiqueta}>{t('acceso.escribeCodigo')}</Text>
           <TextInput
             style={e.campo}
@@ -405,6 +408,15 @@ function Entrar({ api, idioma, t, alEntrar }: Props & { alEntrar: () => void }) 
           />
           <Boton onPress={verificar} desactivado={codigo.trim().length !== 6}>
             {t('acceso.entrar')}
+          </Boton>
+          <Boton
+            variante="secundario"
+            onPress={() => {
+              setEnviado(null);
+              setCodigo('');
+            }}
+          >
+            {t('cliente.otroDestino')}
           </Boton>
         </>
       )}

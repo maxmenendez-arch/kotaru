@@ -60,6 +60,8 @@ export const es = {
     ahorroDatosAyuda: 'Carga solo lo necesario y no actualiza las listas sola. Útil con datos móviles.',
     demoAviso:
       'Vista previa: los SMS y emails aún son simulados. Para probar, entra con un email inventado de @{dominio} y verás el código aquí.',
+    sinCodigoDemo:
+      'En esta vista previa no se envían SMS ni emails de verdad, así que este código no va a llegar. Pulsa «Usar otro teléfono o email» y escribe un email inventado que termine en @{dominio}: el código saldrá aquí.',
     codigoDemo: 'Código de demostración: {codigo}',
     otroDestino: 'Usar otro teléfono o email',
     salir: 'Salir',

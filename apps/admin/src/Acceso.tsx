@@ -21,6 +21,8 @@ export function Acceso({ api, idioma, alEntrar }: { api: Api; idioma: Idioma; al
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [codigoDemo, setCodigoDemo] = useState<string | null>(null);
+  /** Vista previa con un destino que no es de prueba: el código no va a llegar (D-114). */
+  const [sinCodigoDemo, setSinCodigoDemo] = useState(false);
   const [altaAbierta, setAltaAbierta] = useState(false);
   const [codigoAlta, setCodigoAlta] = useState('');
 
@@ -42,8 +44,12 @@ export function Acceso({ api, idioma, alEntrar }: { api: Api; idioma: Idioma; al
       if (paso === 'destino' || paso === 'sin_permiso') {
         if (paso === 'sin_permiso') await api.salir();
         // En la vista previa, las direcciones de demo.enfermera24.com reciben el código en pantalla (D-32).
-        const r = await api.publica<{ codigoDemo?: string }>('POST', '/auth/codigo', { destino, idioma });
+        const r = await api.publica<{ codigoDemo?: string; vistaPrevia?: boolean }>('POST', '/auth/codigo', {
+          destino,
+          idioma,
+        });
         setCodigoDemo(r.codigoDemo ?? null);
+        setSinCodigoDemo(!!r.vistaPrevia && !r.codigoDemo);
         setPaso('codigo');
       } else if (paso === 'codigo') {
         const r = await api.publica<Sesion & RespuestaEntrada>('POST', '/auth/verificar', { destino, codigo });
@@ -92,6 +98,9 @@ export function Acceso({ api, idioma, alEntrar }: { api: Api; idioma: Idioma; al
       {paso === 'sin_permiso' && <Aviso tipo="atencion">{t(idioma, 'panel.sinPermiso')}</Aviso>}
       {paso === 'codigo' && codigoDemo && (
         <Aviso tipo="info">{t(idioma, 'cliente.codigoDemo', { codigo: codigoDemo })}</Aviso>
+      )}
+      {paso === 'codigo' && sinCodigoDemo && (
+        <Aviso tipo="atencion">{t(idioma, 'cliente.sinCodigoDemo', { dominio: 'demo.enfermera24.com' })}</Aviso>
       )}
       {paso === 'sin_permiso' &&
         (altaAbierta ? (
@@ -185,6 +194,18 @@ export function Acceso({ api, idioma, alEntrar }: { api: Api; idioma: Idioma; al
                 ? t(idioma, 'acceso.entrar')
                 : t(idioma, 'panel.verificar2fa')}
           </Boton>
+          {paso === 'codigo' && (
+            <Boton
+              variante="texto"
+              onClick={() => {
+                setPaso('destino');
+                setCodigoDemo(null);
+                setSinCodigoDemo(false);
+              }}
+            >
+              {t(idioma, 'cliente.otroDestino')}
+            </Boton>
+          )}
         </form>
       )}
     </Tarjeta>
