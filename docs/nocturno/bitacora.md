@@ -844,3 +844,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: 20261213-1629-d517915 (16:37 UTC: `api`, `db` y `redis` healthy; «migraciones: 1 nuevas, 34 previas»; «API 20261213-1629-d517915 (piloto) escuchando»; «worker 20261213-1629-d517915 en marcha»).
 - Decisiones nuevas: D-113.
 - Pendiente: que Max haga la prueba; con su resultado, cerrar lo abierto de D-31 (bruto o neto, filtro por referencia) y decidir F1-18.
+
+## 2026-12-15 02:22 (La Habana) · Aviso de la vista previa al pedir el código (sesión con Max) · hecho
+
+- Qué se hizo: una persona que probó la app inventó un correo de otro dominio y se quedó esperando un código que no llega (en la vista previa no sale ningún SMS ni email). `POST /auth/codigo` devuelve `vistaPrevia`; sin `codigoDemo`, la web, el panel y la app del prestador avisan de que el código no llegará y piden un email inventado de `@demo.enfermera24.com`. Botón «Usar otro teléfono o email» en el panel y en la app del prestador (D-114).
+- Pruebas: 849 en verde. `pnpm verificar` en verde.
+- Desplegado: 20261215-0614-5fb408e (06:22 UTC: `api`, `db` y `redis` healthy; «API 20261215-0614-5fb408e (piloto) escuchando»; «worker 20261215-0614-5fb408e en marcha»; migraciones 0 nuevas). La app del prestador necesita una nueva compilación para llevar el cambio (F1-37 sigue esperando el `EXPO_TOKEN`).
+- Decisiones nuevas: D-114.
