@@ -158,10 +158,11 @@ describe.skipIf(!url)('solicitudes con precio cerrado (con Postgres)', () => {
     });
     // Medio día de enfermería: 12 USD, de día o de noche (D-112).
     expect(r.json()).toMatchObject({ urgente: false, precio: { totalUsd: 12, horas: 12 } });
+    // Una semana sin festivos (si cayera en festivo llevaría su recargo).
     const semana = await pedir('POST', '/solicitudes/cotizar', undefined, {
       servicio: 'cuidados_basicos_enfermeria',
       modalidad: 'plan_7',
-      inicio: manana(),
+      inicio: '2027-02-08T09:00:00-04:00',
     });
     expect(semana.json().precio.totalUsd).toBe(132);
     // El resumen enseña la política de cancelación antes de crear la solicitud (F1-30).

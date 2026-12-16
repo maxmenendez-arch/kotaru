@@ -3,7 +3,16 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { comprobarPresupuesto, type Pieza, primeraCarga } from '../../presupuesto';
 import { Api, ErrorApi } from './api';
-import { App, DOMINIO_DEMO, Entrar, FormularioPaciente, preferenciasIniciales } from './App';
+import {
+  App,
+  cuerpoPaciente,
+  DOMINIO_DEMO,
+  Entrar,
+  type FichaPaciente,
+  formDeFicha,
+  FormularioPaciente,
+  preferenciasIniciales,
+} from './App';
 import { t as traducir } from '@e24/textos';
 import { MisSolicitudes, PagoVuelta, Pedir, textoPago } from './Pedir';
 import { pedidoNuevo } from './pedido';
@@ -184,6 +193,60 @@ describe('pantallas de la web app', () => {
     expect(html.match(/\(obligatorio\)/g)).toHaveLength(3);
     expect(html).toContain(traducir('es-CU', 'cliente.saludCifrada'));
     expect(html).toContain('Está encamada');
+    // D-116: condiciones médicas para marcar, otras y la medicación que toma.
+    expect(html).toContain('Condiciones médicas');
+    expect(html).toContain('Hipertensión (presión alta)');
+    expect(html).toContain('Demencia o Alzheimer');
+    expect(html).toContain('Otras condiciones');
+    expect(html).toContain('Medicación que toma');
+    expect(html.match(/type="checkbox"/g)).toHaveLength(18);
+  });
+
+  it('editar una persona: carga sus datos, marca sus condiciones y no pierde lo que el formulario no enseña (D-116)', () => {
+    const t = (c: Parameters<typeof traducir>[1], v?: Record<string, string | number>) => traducir('es-CU', c, v);
+    const ficha: FichaPaciente = {
+      nombre: 'Caridad Pérez',
+      anioNacimiento: 1941,
+      sexo: 'mujer',
+      salud: {
+        movilidad: 'encamado',
+        pesoAproximadoKg: 58,
+        estadoGeneral: 'Estable',
+        condiciones: ['diabetes', 'hipertension', 'inventada'],
+        medicacion: 'Metformina 850 mg en el almuerzo',
+      },
+      contactoEmergencia: { nombre: 'Lázaro', telefono: '+5351234567' },
+    };
+    const f = formDeFicha(ficha);
+    expect(f).toMatchObject({ anio: '1941', movilidad: 'encamado', condiciones: ['diabetes', 'hipertension'] });
+    const html = renderToStaticMarkup(
+      <FormularioPaciente api={sinRed} t={t} idioma="es-CU" cerrar={() => undefined} pacienteId="p1" inicial={ficha} />,
+    );
+    expect(html).toContain('Editar los datos de Caridad Pérez');
+    expect(html.match(/checked=""/g)).toHaveLength(2);
+    expect(html).toContain('Metformina 850 mg en el almuerzo');
+
+    const cuerpo = cuerpoPaciente(
+      { ...f, condiciones: ['hipertension', 'diabetes', 'demencia'], alergias: ' ' },
+      ficha,
+    );
+    expect(cuerpo).toEqual({
+      nombre: 'Caridad Pérez',
+      anioNacimiento: 1941,
+      sexo: 'mujer',
+      salud: {
+        pesoAproximadoKg: 58,
+        estadoGeneral: 'Estable',
+        movilidad: 'encamado',
+        // En el orden de la lista, sin repetidas ni inventadas.
+        condiciones: ['hipertension', 'diabetes', 'demencia'],
+        medicacion: 'Metformina 850 mg en el almuerzo',
+      },
+      contactoEmergencia: { nombre: 'Lázaro', telefono: '+5351234567' },
+    });
+    // Al crear no hay nada que conservar.
+    expect(cuerpoPaciente({ ...f, condiciones: [] })).not.toHaveProperty('contactoEmergencia');
+    expect(cuerpoPaciente({ ...f, condiciones: [] }).salud).not.toHaveProperty('condiciones');
   });
 });
 

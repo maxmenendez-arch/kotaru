@@ -10,7 +10,7 @@
  * GitHub nunca se instala a medias.
  *
  * Dentro: VERSION, api/{main.js, worker.js, copias.js, semillas.js, package.json, package-lock.json, migraciones/},
- * web/, panel/, deploy/{Caddyfile, arranque.sh}.
+ * web/, panel/, prestador/ (app del prestador en la web, D-117), deploy/{Caddyfile, arranque.sh}.
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -84,6 +84,17 @@ sh('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '
 // 2. Estáticos y despliegue.
 cpSync(join(raiz, 'apps/web/dist'), join(trabajo, 'web'), { recursive: true });
 cpSync(join(raiz, 'apps/admin/dist'), join(trabajo, 'panel'), { recursive: true });
+// App del prestador en la web (enfermera24.com/prestador, D-117): exportación estática de Expo.
+const distPrestador = join(salida, 'prestador-web');
+rmSync(distPrestador, { recursive: true, force: true });
+sh('npx', ['expo', 'export', '--platform', 'web', '--output-dir', distPrestador], {
+  cwd: join(raiz, 'apps/mobile-prestador'),
+  env: { ...process.env, CI: '1', EXPO_NO_TELEMETRY: '1' },
+});
+const indicePrestador = join(distPrestador, 'index.html');
+writeFileSync(indicePrestador, readFileSync(indicePrestador, 'utf8').replace('<html lang="en">', '<html lang="es">'));
+cpSync(distPrestador, join(trabajo, 'prestador'), { recursive: true });
+rmSync(distPrestador, { recursive: true, force: true });
 mkdirSync(join(trabajo, 'deploy'));
 for (const f of ['Caddyfile', 'arranque.sh']) cpSync(join(raiz, 'deploy', f), join(trabajo, 'deploy', f));
 writeFileSync(join(trabajo, 'VERSION'), version + '\n');

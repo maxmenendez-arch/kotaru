@@ -146,4 +146,32 @@ describe.skipIf(!url)('pacientes, datos de salud cifrados y familia (con Postgre
     expect(r.statusCode).toBe(200);
     expect((await pedir('GET', `/pacientes/${pacienteId}`, 'ana')).json().salud.movilidad).toBe('con_ayuda');
   });
+
+  it('condiciones médicas al crear y al editar, cifradas como el resto de la salud (D-116)', async () => {
+    const conCondiciones = {
+      ...abuela,
+      salud: {
+        ...abuela.salud,
+        condiciones: ['hipertension', 'demencia'],
+        otrasCondiciones: 'Glaucoma',
+        medicacion: 'Enalapril 10 mg por la mañana',
+      },
+    };
+    const r = await pedir('PUT', `/pacientes/${pacienteId}`, 'ana', conCondiciones);
+    expect(r.statusCode, r.body).toBe(200);
+    expect((await pedir('GET', `/pacientes/${pacienteId}`, 'ana')).json().salud).toMatchObject({
+      condiciones: ['hipertension', 'demencia'],
+      otrasCondiciones: 'Glaucoma',
+      medicacion: 'Enalapril 10 mg por la mañana',
+    });
+    const fila = await pool.query('SELECT salud_cifrada FROM paciente WHERE id = $1', [pacienteId]);
+    expect(fila.rows[0].salud_cifrada).not.toContain('Glaucoma');
+    for (const condiciones of [['volar'], ['diabetes', 'diabetes']])
+      expect(
+        (await pedir('PUT', `/pacientes/${pacienteId}`, 'ana', { ...abuela, salud: { ...abuela.salud, condiciones } }))
+          .statusCode,
+      ).toBe(400);
+    const nueva = await pedir('POST', '/pacientes', 'ana', { ...conCondiciones, nombre: 'Rosa Pérez' });
+    expect(nueva.statusCode).toBe(201);
+  });
 });

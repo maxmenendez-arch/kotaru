@@ -11,6 +11,8 @@ export interface TurnoAgenda {
   estado: string;
   municipio?: string;
   direccion?: string | null;
+  /** Para ver su ficha de salud durante el turno (D-116). */
+  pacienteId?: string;
 }
 
 export interface DiaAgenda {

@@ -22,6 +22,7 @@ export const TIPOS_BITACORA = [
   'curas',
   'alimentacion',
   'higiene',
+  'eliminacion',
   'sueno',
   'movilidad',
   'animo',
@@ -66,6 +67,12 @@ export const PLANTILLAS = {
   }),
   higiene: z.strictObject({
     tipo: z.enum(['bano', 'aseo_parcial', 'bucal', 'cambio_panal', 'otra']),
+    nota,
+  }),
+  /** «Va al baño» (D-115): orina o deposición y cómo. */
+  eliminacion: z.strictObject({
+    que: z.enum(['orina', 'deposicion', 'ambas']),
+    como: z.enum(['inodoro', 'orinal_cuna', 'panal', 'sonda']),
     nota,
   }),
   sueno: z.strictObject({
@@ -142,6 +149,7 @@ const NOMBRES_TIPO: Record<Idioma, Record<TipoBitacora, string>> = {
     curas: 'Curas',
     alimentacion: 'Alimentación',
     higiene: 'Higiene',
+    eliminacion: 'Baño (orina y deposiciones)',
     sueno: 'Sueño',
     movilidad: 'Movilidad',
     animo: 'Estado de ánimo',
@@ -154,6 +162,7 @@ const NOMBRES_TIPO: Record<Idioma, Record<TipoBitacora, string>> = {
     curas: 'Wound care',
     alimentacion: 'Meals',
     higiene: 'Hygiene',
+    eliminacion: 'Toilet (urine and stools)',
     sueno: 'Sleep',
     movilidad: 'Mobility',
     animo: 'Mood',
@@ -190,6 +199,8 @@ const CAMPOS: Record<Idioma, Record<string, string>> = {
     gravedad: 'Gravedad',
     avisadoA: 'Se avisó a',
     texto: 'Texto',
+    que: 'Qué',
+    como: 'Cómo',
     nota: 'Nota',
   },
   en: {
@@ -219,6 +230,8 @@ const CAMPOS: Record<Idioma, Record<string, string>> = {
     gravedad: 'Severity',
     avisadoA: 'Reported to',
     texto: 'Text',
+    que: 'What',
+    como: 'How',
     nota: 'Note',
   },
 };

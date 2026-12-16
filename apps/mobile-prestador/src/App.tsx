@@ -1,4 +1,4 @@
-import type { Idioma } from '@e24/config';
+import { CONDICIONES_MEDICAS, type Idioma, localHabana as localHabanaConfig } from '@e24/config';
 import { idiomaPreferido, t as traducir, textoError, type ClaveTexto } from '@e24/textos';
 import { randomUUID } from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
@@ -25,6 +25,18 @@ import {
   type AccionTurno,
 } from './acciones-turno';
 import { agruparAgenda, type DiaAgenda, nombreServicio, type TurnoAgenda } from './agenda';
+import {
+  type CampoOpciones,
+  datosEntrada,
+  type Formulario,
+  formularioInicial,
+  MEDIDAS,
+  type Medida,
+  OPCIONES,
+  TIPOS_RAPIDOS,
+  type TipoRapido,
+  ultimaMedicacion,
+} from './bitacora';
 import {
   confirmarAntesDe,
   confirmarTurno,
@@ -136,7 +148,8 @@ import {
 } from './presentacion';
 import { tema } from './tema';
 
-const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'https://enfermera24.com/api/v1';
+// En la web (enfermera24.com/prestador, D-117) la API está en el mismo origen; en el teléfono, la pública.
+const BASE = process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === 'web' ? '/api/v1' : 'https://enfermera24.com/api/v1');
 
 /** Keystore/Keychain en el teléfono; en el simulador web, solo memoria (nunca localStorage). */
 function almacenDelDispositivo(): AlmacenSeguro {
@@ -581,7 +594,17 @@ function Agenda({
               {x.direccion && <Text style={e.suave}>{x.direccion}</Text>}
               <GestionTurno api={api} idioma={idioma} t={t} turno={x} ahora={ahora} alCambiar={recargar} />
               <SeguridadTurno api={api} idioma={idioma} t={t} turno={x} ahora={ahora} />
-              <AccionesTurno turnoId={x.id} accion={accionTurno(x, ops, ahora)} t={t} registrar={registrar} />
+              {x.pacienteId && (
+                <FichaSalud api={api} idioma={idioma} t={t} pacienteId={x.pacienteId} turno={x} ahora={ahora} />
+              )}
+              <AccionesTurno
+                turnoId={x.id}
+                accion={accionTurno(x, ops, ahora)}
+                idioma={idioma}
+                t={t}
+                ops={ops}
+                registrar={registrar}
+              />
             </View>
           ))}
         </View>
@@ -942,7 +965,7 @@ function EstadoEnvio({
             .reverse()
             .map((o) => (
               <Text key={o.id} style={o.estado === 'rechazada' ? e.error : e.texto}>
-                {t(`prestador.sync.${o.tipo}`)} · {hora.format(new Date(o.creadaEn))} · {t(claveEstado(o))}
+                {nombreOperacion(o, t)} · {hora.format(new Date(o.creadaEn))} · {t(claveEstado(o))}
                 {o.tipo === 'checkout' && o.estado === 'enviada' && o.error
                   ? ` · ${t('prestador.sync.efectivoNoRegistrado')}`
                   : ''}
@@ -954,16 +977,23 @@ function EstadoEnvio({
   );
 }
 
-/** «Hacer check-in» (código de 4 dígitos) y «Hacer check-out» (resumen y efectivo), con o sin red. */
+/**
+ * «Llegué» (check-in con el código de 4 dígitos), la bitácora de un toque durante el turno (D-115) y
+ * «Me voy» (check-out con resumen y efectivo), con o sin red.
+ */
 function AccionesTurno({
   turnoId,
   accion,
+  idioma,
   t,
+  ops,
   registrar,
 }: {
   turnoId: string;
   accion: AccionTurno;
+  idioma: Idioma;
   t: T;
+  ops: Operacion[];
   registrar: Registrar;
 }) {
   const [abierto, setAbierto] = useState(false);
@@ -972,53 +1002,18 @@ function AccionesTurno({
   const [efectivo, setEfectivo] = useState(false);
   const [moneda, setMoneda] = useState<MonedaEfectivo>('USD');
   const [guardado, setGuardado] = useState(false);
-  const [nota, setNota] = useState<string | null>(null);
   const aviso = guardado && (
     <Text style={e.suave} accessibilityLiveRegion="polite">
       {t('prestador.sync.registrado')}
     </Text>
   );
   if (!accion) return aviso || null;
-  // Durante el turno (check-in hecho), una nota en la bitácora, también sin red (tipo «nota» de F1-26).
-  if (nota !== null)
-    return (
-      <View>
-        <Text style={e.suave}>{t('prestador.sync.avisoBitacora')}</Text>
-        <Text style={e.etiqueta}>{t('prestador.sync.notaBitacora')}</Text>
-        <TextInput
-          style={[e.campo, e.campoLargo]}
-          value={nota}
-          onChangeText={setNota}
-          multiline
-          maxLength={4000}
-          accessibilityLabel={t('prestador.sync.notaBitacora')}
-        />
-        <View style={e.fila}>
-          <Boton
-            onPress={() =>
-              void registrar('bitacora', turnoId, { tipo: 'nota', datos: { texto: nota.trim() } }).then(() => {
-                setNota(null);
-                setGuardado(true);
-              })
-            }
-            desactivado={!nota.trim()}
-          >
-            {t('prestador.sync.registrar')}
-          </Boton>
-          <Boton variante="secundario" onPress={() => setNota(null)}>
-            {t('prestador.sync.cancelar')}
-          </Boton>
-        </View>
-      </View>
-    );
   if (!abierto)
     return (
       <View>
         {aviso}
         {accion === 'checkout' && (
-          <Boton variante="secundario" onPress={() => setNota('')}>
-            {t('prestador.sync.anadirNota')}
-          </Boton>
+          <AnotarBitacora turnoId={turnoId} idioma={idioma} t={t} ops={ops} registrar={registrar} />
         )}
         <Boton onPress={() => setAbierto(true)}>
           {t(accion === 'checkin' ? 'prestador.sync.hacerCheckin' : 'prestador.sync.hacerCheckout')}
@@ -1112,6 +1107,326 @@ function AccionesTurno({
         </Boton>
         {cancelar}
       </View>
+    </View>
+  );
+}
+
+/** «Bitácora · Comida» en vez de solo «Bitácora» (D-115). */
+function nombreOperacion(o: Operacion, t: T): string {
+  const tipo = o.cuerpo.tipo;
+  if (o.tipo === 'bitacora' && typeof tipo === 'string' && (TIPOS_RAPIDOS as readonly string[]).includes(tipo))
+    return t(`prestador.bit.corto_${tipo}` as ClaveTexto);
+  return t(`prestador.sync.${o.tipo}`);
+}
+
+/** Opciones cerradas como botones de radio (lo más habitual ya marcado). */
+function Opciones({
+  etiqueta,
+  valores,
+  textoDe,
+  valor,
+  cambiar,
+}: {
+  etiqueta: string;
+  valores: readonly string[];
+  textoDe: (v: string) => string;
+  valor: string | undefined;
+  cambiar: (v: string) => void;
+}) {
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={etiqueta}>
+      <Text style={e.etiqueta}>{etiqueta}</Text>
+      <View style={e.fila}>
+        {valores.map((v) => (
+          <Pressable
+            key={v}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: valor === v }}
+            onPress={() => cambiar(v)}
+            style={[e.opcion, valor === v && e.opcionMarcada]}
+          >
+            <Text style={valor === v ? e.opcionTextoMarcada : e.opcionTexto}>{textoDe(v)}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Bitácora de un toque durante el turno (D-115): medicina, comida, baño, sueño, aseo, signos vitales,
+ * movilidad, ánimo, cura y nota. Cada anotación va a la cola del teléfono con su hora (también sin red)
+ * y la familia la ve en su seguimiento. Lo habitual ya viene marcado.
+ */
+function AnotarBitacora({
+  turnoId,
+  idioma,
+  t,
+  ops,
+  registrar,
+}: {
+  turnoId: string;
+  idioma: Idioma;
+  t: T;
+  ops: Operacion[];
+  registrar: Registrar;
+}) {
+  const [tipo, setTipo] = useState<TipoRapido | null>(null);
+  const [f, setF] = useState<Formulario>({});
+  const [hecho, setHecho] = useState<string | null>(null);
+  const hora = new Intl.DateTimeFormat(idioma, { timeZone: 'America/Havana', hour: '2-digit', minute: '2-digit' });
+  const v = (c: string) => t(`bitacora.v_${c}` as ClaveTexto);
+  const c = (k: string) => t(`bitacora.c_${k}` as ClaveTexto);
+  const abrir = (x: TipoRapido) => {
+    setTipo(x);
+    setHecho(null);
+    setF(
+      formularioInicial(
+        x,
+        localHabanaConfig(Date.now()).hora,
+        x === 'medicacion' ? ultimaMedicacion(ops, turnoId) : undefined,
+      ),
+    );
+  };
+  const delTurno = ops
+    .filter((o) => o.tipo === 'bitacora' && o.turnoId === turnoId)
+    .slice(-10)
+    .reverse();
+  if (!tipo)
+    return (
+      <View style={e.bitacora}>
+        <Text style={e.etiqueta} accessibilityRole="header">
+          {t('prestador.bit.titulo')}
+        </Text>
+        <Text style={e.suave}>{t('prestador.bit.ayuda')}</Text>
+        {hecho && (
+          <Text style={e.anotado} accessibilityLiveRegion="polite">
+            {hecho}
+          </Text>
+        )}
+        <View style={e.rejilla}>
+          {TIPOS_RAPIDOS.map((x) => (
+            <Pressable
+              key={x}
+              accessibilityRole="button"
+              onPress={() => abrir(x)}
+              style={({ pressed }) => [e.botonRapido, pressed && e.pulsado]}
+            >
+              <Text style={e.textoRapido}>{t(`prestador.bit.corto_${x}` as ClaveTexto)}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {delTurno.length > 0 && (
+          <View>
+            <Text style={e.etiqueta}>{t('prestador.bit.enEsteTurno')}</Text>
+            {delTurno.map((o) => (
+              <Text key={o.id} style={o.estado === 'rechazada' ? e.error : e.suave}>
+                {hora.format(new Date(o.creadaEn))} · {nombreOperacion(o, t)} · {t(claveEstado(o))}
+              </Text>
+            ))}
+          </View>
+        )}
+      </View>
+    );
+
+  const poner = (k: string) => (x: string) => setF({ ...f, [k]: x });
+  const campo = (k: string, etiqueta: string, opciones: { numero?: boolean; largo?: boolean } = {}) => (
+    <View key={k}>
+      <Text style={e.etiqueta}>{etiqueta}</Text>
+      <TextInput
+        style={[e.campo, opciones.largo && e.campoLargo]}
+        value={f[k] ?? ''}
+        onChangeText={poner(k)}
+        keyboardType={opciones.numero ? 'decimal-pad' : 'default'}
+        multiline={opciones.largo}
+        maxLength={opciones.largo ? 1000 : 120}
+        accessibilityLabel={etiqueta}
+      />
+    </View>
+  );
+  const elegir = (k: CampoOpciones, etiqueta = c(k)) => (
+    <Opciones key={k} etiqueta={etiqueta} valores={OPCIONES[k]} textoDe={v} valor={f[k]} cambiar={poner(k)} />
+  );
+  const campos: Record<TipoRapido, ReactNode> = {
+    medicacion: (
+      <>
+        {campo('medicamento', c('medicamento'))}
+        {campo('dosis', c('dosis'))}
+        {campo('via', t('prestador.bit.viaAyuda'))}
+        {campo('indicadaPor', t('prestador.bit.indicadaPorAyuda'))}
+        <Opciones
+          etiqueta={c('administrada')}
+          valores={['si', 'no']}
+          textoDe={(x) => t(x === 'si' ? 'prestador.bit.administradaSi' : 'prestador.bit.administradaNo')}
+          valor={f.administrada}
+          cambiar={poner('administrada')}
+        />
+      </>
+    ),
+    alimentacion: (
+      <>
+        {elegir('comida')}
+        {elegir('cantidad')}
+        {campo('liquidosMl', t('prestador.bit.liquidos'), { numero: true })}
+      </>
+    ),
+    eliminacion: (
+      <>
+        {elegir('que')}
+        {elegir('como')}
+      </>
+    ),
+    sueno: (
+      <>
+        {elegir('calidad')}
+        {campo('horas', t('prestador.bit.horasSueno'), { numero: true })}
+      </>
+    ),
+    higiene: elegir('tipo'),
+    signos_vitales: (
+      <>
+        {(Object.keys(MEDIDAS) as Medida[]).map((m) =>
+          campo(m, `${c(m)} ${t('prestador.bit.opcional')}`, { numero: true }),
+        )}
+      </>
+    ),
+    movilidad: (
+      <>
+        {campo('actividad', t('prestador.bit.actividad'))}
+        {elegir('ayuda')}
+      </>
+    ),
+    animo: elegir('estado'),
+    curas: (
+      <>
+        {campo('zona', c('zona'))}
+        {campo('descripcion', c('descripcion'), { largo: true })}
+      </>
+    ),
+    nota: campo('texto', t('prestador.sync.notaBitacora'), { largo: true }),
+  };
+  const datos = datosEntrada(tipo, f);
+  const anotar = async () => {
+    if (!datos) return;
+    await registrar('bitacora', turnoId, { tipo, datos });
+    setHecho(
+      t('prestador.bit.anotado', {
+        tipo: t(`prestador.bit.corto_${tipo}` as ClaveTexto),
+        hora: hora.format(new Date()),
+      }),
+    );
+    setTipo(null);
+  };
+  return (
+    <View style={e.bitacora}>
+      <Text style={e.subtitulo} accessibilityRole="header">
+        {t(`bitacora.t_${tipo}` as ClaveTexto)}
+      </Text>
+      <Text style={e.suave}>{t('prestador.sync.avisoBitacora')}</Text>
+      {campos[tipo]}
+      {tipo !== 'nota' && campo('nota', t('prestador.bit.nota'), { largo: true })}
+      {!datos && <Text style={e.suave}>{t('prestador.bit.revisar')}</Text>}
+      <View style={e.fila}>
+        <Boton onPress={() => void anotar()} desactivado={!datos}>
+          {t('prestador.bit.anotar')}
+        </Boton>
+        <Boton variante="secundario" onPress={() => setTipo(null)}>
+          {t('prestador.sync.cancelar')}
+        </Boton>
+      </View>
+    </View>
+  );
+}
+
+/** La ficha de salud de quien se cuida, solo durante el turno y a petición (cada lectura queda auditada). */
+interface FichaPaciente {
+  nombre: string;
+  anioNacimiento: number | null;
+  salud: Record<string, unknown>;
+  contactoEmergencia: { nombre: string; telefono: string; parentesco?: string } | null;
+}
+
+function FichaSalud({
+  api,
+  idioma,
+  t,
+  pacienteId,
+  turno,
+  ahora,
+}: Props & { pacienteId: string; turno: TurnoAgenda; ahora: number }) {
+  const [ficha, setFicha] = useState<FichaPaciente | null>(null);
+  const [abierta, setAbierta] = useState(false);
+  const [fallo, setFallo] = useState<string | null>(null);
+  // Solo el día del turno: antes no hace falta y la API tampoco la da sin un turno vivo.
+  if (Date.parse(turno.inicio) - ahora > 24 * 3_600_000) return null;
+  const abrir = async () => {
+    setAbierta(true);
+    if (ficha) return;
+    setFallo(null);
+    try {
+      setFicha(await api.pedir<FichaPaciente>('GET', `/pacientes/${pacienteId}`));
+    } catch (x) {
+      setFallo(textoError(idioma, x instanceof ErrorApi ? x.codigo : undefined));
+    }
+  };
+  if (!abierta)
+    return (
+      <Boton variante="secundario" onPress={() => void abrir()}>
+        {t('prestador.ficha.ver')}
+      </Boton>
+    );
+  const s = ficha?.salud ?? {};
+  const texto = (k: string) => (typeof s[k] === 'string' && s[k] ? (s[k] as string) : null);
+  const condiciones = Array.isArray(s.condiciones)
+    ? (s.condiciones as string[]).filter((x) => (CONDICIONES_MEDICAS as readonly string[]).includes(x))
+    : [];
+  const fila = (etiqueta: string, valor: string | null) => (
+    <View key={etiqueta}>
+      <Text style={e.etiqueta}>{etiqueta}</Text>
+      <Text style={valor ? e.texto : e.suave}>{valor ?? t('prestador.ficha.nada')}</Text>
+    </View>
+  );
+  const anioActual = Number(localHabanaConfig(ahora).fecha.slice(0, 4));
+  return (
+    <View style={e.ficha}>
+      {fallo && <Text style={e.error}>{fallo}</Text>}
+      {!ficha && !fallo && <Text style={e.suave}>…</Text>}
+      {ficha && (
+        <>
+          <Text style={e.subtitulo} accessibilityRole="header">
+            {t('prestador.ficha.titulo', { nombre: ficha.nombre })}
+          </Text>
+          {ficha.anioNacimiento && (
+            <Text style={e.suave}>{t('prestador.ficha.anios', { anios: anioActual - ficha.anioNacimiento })}</Text>
+          )}
+          <Text style={e.suave}>{t('prestador.ficha.aviso')}</Text>
+          {fila(
+            t('prestador.ficha.movilidad'),
+            typeof s.movilidad === 'string' ? t(`cliente.${s.movilidad}` as ClaveTexto) : null,
+          )}
+          {fila(
+            t('prestador.ficha.condiciones'),
+            condiciones.length ? condiciones.map((x) => t(`condiciones.${x}` as ClaveTexto)).join(' · ') : null,
+          )}
+          {texto('otrasCondiciones') && fila(t('prestador.ficha.otrasCondiciones'), texto('otrasCondiciones'))}
+          {fila(t('prestador.ficha.alergias'), texto('alergias'))}
+          {fila(t('prestador.ficha.medicacion'), texto('medicacion'))}
+          {texto('estadoGeneral') && fila(t('prestador.ficha.estadoGeneral'), texto('estadoGeneral'))}
+          {typeof s.pesoAproximadoKg === 'number' &&
+            fila(t('prestador.ficha.peso'), t('prestador.ficha.kg', { kg: s.pesoAproximadoKg }))}
+          {texto('notas') && fila(t('prestador.ficha.notas'), texto('notas'))}
+          {ficha.contactoEmergencia &&
+            fila(
+              t('prestador.ficha.contacto'),
+              [ficha.contactoEmergencia.nombre, ficha.contactoEmergencia.parentesco, ficha.contactoEmergencia.telefono]
+                .filter(Boolean)
+                .join(' · '),
+            )}
+        </>
+      )}
+      <Boton variante="secundario" onPress={() => setAbierta(false)}>
+        {t('prestador.ficha.ocultar')}
+      </Boton>
     </View>
   );
 }
@@ -2372,6 +2687,42 @@ const e = StyleSheet.create({
   },
   campoLargo: { minHeight: tactil * 2, paddingVertical: espacio(1), textAlignVertical: 'top' },
   casilla: { minHeight: tactil, justifyContent: 'center' },
+  // Bitácora de un toque (D-115): botones grandes en rejilla y opciones como píldoras.
+  bitacora: { gap: espacio(1.25), marginTop: espacio(1) },
+  rejilla: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio(1) },
+  botonRapido: {
+    minHeight: tactil + 8,
+    minWidth: 120,
+    flexGrow: 1,
+    flexBasis: 120,
+    borderRadius: radio.medio,
+    borderWidth: 1.5,
+    borderColor: color.primario,
+    backgroundColor: color.primarioSuave,
+    paddingHorizontal: espacio(1.5),
+    paddingVertical: espacio(1),
+    justifyContent: 'center',
+  },
+  textoRapido: { fontSize: letra.base, fontWeight: '700', color: color.primarioOscuro, textAlign: 'center' },
+  opcion: {
+    minHeight: tactil,
+    borderRadius: radio.pildora,
+    borderWidth: 1.5,
+    borderColor: color.bordeSuave,
+    backgroundColor: color.tarjeta,
+    paddingHorizontal: espacio(2),
+    justifyContent: 'center',
+  },
+  opcionMarcada: { borderColor: color.primario, backgroundColor: color.primarioSuave },
+  opcionTexto: { fontSize: letra.base, color: color.texto },
+  opcionTextoMarcada: { fontSize: letra.base, fontWeight: '700', color: color.primarioOscuro },
+  anotado: { fontSize: letra.base, fontWeight: '700', color: color.exitoTexto },
+  ficha: {
+    gap: espacio(1),
+    padding: espacio(2),
+    borderRadius: radio.medio,
+    backgroundColor: color.fondoSuave,
+  },
   boton: {
     minHeight: tactil,
     minWidth: tactil,

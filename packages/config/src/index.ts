@@ -89,3 +89,29 @@ export const emergencias = {
 } as const;
 
 export * from './hora';
+
+/**
+ * Condiciones médicas que se pueden marcar en la ficha del paciente (D-116). Las anota la familia
+ * como información para quien cuida; la plataforma no diagnostica. Lo demás va en «Otras condiciones».
+ */
+export const CONDICIONES_MEDICAS = [
+  'hipertension',
+  'diabetes',
+  'cardiopatia',
+  'ictus',
+  'demencia',
+  'parkinson',
+  'epoc_asma',
+  'insuficiencia_renal',
+  'cancer',
+  'artrosis_osteoporosis',
+  'fractura_cirugia',
+  'escaras',
+  'incontinencia',
+  'sonda_ostomia',
+  'depresion_ansiedad',
+  'epilepsia',
+  'vision_reducida',
+  'audicion_reducida',
+] as const;
+export type CondicionMedica = (typeof CONDICIONES_MEDICAS)[number];

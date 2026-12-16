@@ -37,6 +37,18 @@
 	file_server
 }
 
+# App del prestador en la web (D-117): React Native Web pone sus estilos en línea, así que aquí
+# style-src admite 'unsafe-inline'; los scripts siguen siendo solo los propios.
+(prestador_web) {
+	header Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	@inmutable_prestador path /prestador/_expo/*
+	header @inmutable_prestador Cache-Control "public, max-age=31536000, immutable"
+	@documento_prestador not path /prestador/_expo/*
+	header @documento_prestador Cache-Control "no-cache"
+	try_files {path} /prestador/index.html
+	file_server
+}
+
 (vista_privada) {
 	basic_auth {
 		{$E24_VISTA_USUARIO} {$E24_VISTA_HASH}
@@ -63,6 +75,13 @@ Disallow: /api/v1/docs
 
 	handle /api/* {
 		reverse_proxy api:3000
+	}
+
+	redir /prestador /prestador/ 308
+	handle /prestador/* {
+		import vista_privada
+		root * /opt/e24/actual
+		import prestador_web
 	}
 
 	@panel host panel.{$E24_DOMINIO}

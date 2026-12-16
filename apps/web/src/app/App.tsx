@@ -1,4 +1,4 @@
-import { type Idioma, marca } from '@e24/config';
+import { CONDICIONES_MEDICAS, type Idioma, marca } from '@e24/config';
 import { type ClaveTexto, idiomaPreferido, t as traducir, textoError } from '@e24/textos';
 import { Aviso, Boton, Campo, Marca, Selector, Tarjeta } from '@e24/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
@@ -286,6 +286,7 @@ function Inicio({
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [anadiendo, setAnadiendo] = useState(false);
+  const [editando, setEditando] = useState<string | null>(null);
   const [solicitudes, setSolicitudes] = useState<SolicitudBreve[]>([]);
   const [catalogo, setCatalogo] = useState<ServicioCatalogo[]>([]);
   /** undefined: no se está pidiendo; '' o un id: pidiendo (con la persona ya elegida o no). */
@@ -399,9 +400,34 @@ function Inicio({
       <h2 className="app-seccion">{t('cliente.tusPacientes')}</h2>
       {pacientes === null && !error && <p role="status">{t('comun.cargando')}</p>}
       {pacientes?.length === 0 && !anadiendo && <p>{t('cliente.sinPacientes')}</p>}
-      {pacientes?.map((p) => (
-        <TarjetaPaciente key={p.id} p={p} api={api} t={t} fallo={fallo} pedir={() => setPidiendo(p.id)} />
-      ))}
+      {pacientes?.map((p) =>
+        editando === p.id ? (
+          <FormularioPaciente
+            key={p.id}
+            api={api}
+            t={t}
+            idioma={idioma}
+            pacienteId={p.id}
+            cerrar={(guardado) => {
+              setEditando(null);
+              if (guardado) {
+                setAviso(t('cliente.guardado'));
+                void cargar();
+              }
+            }}
+          />
+        ) : (
+          <TarjetaPaciente
+            key={p.id}
+            p={p}
+            api={api}
+            t={t}
+            fallo={fallo}
+            pedir={() => setPidiendo(p.id)}
+            editar={() => setEditando(p.id)}
+          />
+        ),
+      )}
       {anadiendo ? (
         <FormularioPaciente
           api={api}
@@ -460,12 +486,14 @@ function TarjetaPaciente({
   t,
   fallo,
   pedir,
+  editar,
 }: {
   p: Paciente;
   api: Api;
   t: T;
   fallo: (e: unknown) => void;
   pedir: () => void;
+  editar: () => void;
 }) {
   const [destino, setDestino] = useState('');
   const [invitado, setInvitado] = useState(false);
@@ -503,6 +531,9 @@ function TarjetaPaciente({
       <Boton ancho grande onClick={pedir}>
         {t('pedir.botonPara', { nombre: p.nombre })}
       </Boton>
+      <Boton variante="secundario" ancho onClick={editar}>
+        {t('cliente.editar')}
+      </Boton>
       <form onSubmit={invitar} noValidate className="app-familia">
         <h4 className="app-familia__titulo">
           <span className="app-familia__icono" aria-hidden="true">
@@ -538,41 +569,146 @@ function TarjetaPaciente({
 
 const MOVILIDAD = ['autonomo', 'con_ayuda', 'silla_de_ruedas', 'encamado'] as const;
 
+/** Lo que se escribe en el formulario de una persona (todo texto, como llega de los campos). */
+export interface FormPaciente {
+  nombre: string;
+  anio: string;
+  sexo: string;
+  movilidad: string;
+  condiciones: string[];
+  otrasCondiciones: string;
+  alergias: string;
+  medicacion: string;
+  notas: string;
+}
+
+export const formPacienteVacio = (): FormPaciente => ({
+  nombre: '',
+  anio: '',
+  sexo: '',
+  movilidad: '',
+  condiciones: [],
+  otrasCondiciones: '',
+  alergias: '',
+  medicacion: '',
+  notas: '',
+});
+
+/** La ficha como la devuelve `GET /pacientes/:id`. */
+export interface FichaPaciente {
+  nombre: string;
+  anioNacimiento: number | null;
+  sexo: string;
+  salud: Record<string, unknown> & { movilidad: string };
+  contactoEmergencia: { nombre: string; telefono: string; parentesco?: string } | null;
+}
+
+/** Del servidor al formulario. Lo que el formulario no enseña (peso, estado general) se conserva aparte. */
+export function formDeFicha(f: FichaPaciente): FormPaciente {
+  const txt = (k: string) => (typeof f.salud[k] === 'string' ? (f.salud[k] as string) : '');
+  return {
+    nombre: f.nombre,
+    anio: f.anioNacimiento ? String(f.anioNacimiento) : '',
+    sexo: f.sexo,
+    movilidad: f.salud.movilidad,
+    condiciones: Array.isArray(f.salud.condiciones)
+      ? (f.salud.condiciones as string[]).filter((c) => (CONDICIONES_MEDICAS as readonly string[]).includes(c))
+      : [],
+    otrasCondiciones: txt('otrasCondiciones'),
+    alergias: txt('alergias'),
+    medicacion: txt('medicacion'),
+    notas: txt('notas'),
+  };
+}
+
+/**
+ * Cuerpo de `POST /pacientes` o `PUT /pacientes/:id` (D-116). Al editar se manda todo lo que ya había
+ * y el formulario no enseña (peso, estado general, contacto de emergencia): el PUT reemplaza la ficha.
+ */
+export function cuerpoPaciente(f: FormPaciente, anterior?: FichaPaciente | null) {
+  const opcional = (k: string, v: string) => (v.trim() ? { [k]: v.trim() } : {});
+  const conservado = anterior
+    ? Object.fromEntries(
+        (['pesoAproximadoKg', 'estadoGeneral'] as const)
+          .filter((k) => anterior.salud[k] !== undefined && anterior.salud[k] !== null)
+          .map((k) => [k, anterior.salud[k]]),
+      )
+    : {};
+  const condiciones = CONDICIONES_MEDICAS.filter((c) => f.condiciones.includes(c));
+  return {
+    nombre: f.nombre.trim(),
+    ...(f.anio ? { anioNacimiento: Number(f.anio) } : {}),
+    sexo: f.sexo,
+    salud: {
+      ...conservado,
+      movilidad: f.movilidad,
+      ...(condiciones.length ? { condiciones } : {}),
+      ...opcional('otrasCondiciones', f.otrasCondiciones),
+      ...opcional('alergias', f.alergias),
+      ...opcional('medicacion', f.medicacion),
+      ...opcional('notas', f.notas),
+    },
+    ...(anterior?.contactoEmergencia ? { contactoEmergencia: anterior.contactoEmergencia } : {}),
+  };
+}
+
+/** Añadir una persona o, con `pacienteId`, editar sus datos (incluidas condiciones y medicación). */
 export function FormularioPaciente({
   api,
   t,
   idioma,
   cerrar,
+  pacienteId,
+  inicial,
 }: {
   api: Api;
   t: T;
   idioma: Idioma;
   cerrar: (guardado: boolean) => void;
+  pacienteId?: string;
+  /** Solo para probar la pantalla sin red: la ficha ya cargada. */
+  inicial?: FichaPaciente;
 }) {
-  const [f, setF] = useState({ nombre: '', anio: '', sexo: '', movilidad: '', alergias: '', notas: '' });
+  const [f, setF] = useState<FormPaciente>(() => (inicial ? formDeFicha(inicial) : formPacienteVacio()));
+  const [anterior, setAnterior] = useState<FichaPaciente | null>(inicial ?? null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const campo = (k: keyof typeof f) => ({
+  const cargando = !!pacienteId && !anterior && !error;
+
+  useEffect(() => {
+    if (!pacienteId || inicial) return;
+    let vivo = true;
+    api
+      .pedir<FichaPaciente>('GET', `/pacientes/${pacienteId}`)
+      .then((ficha) => {
+        if (!vivo) return;
+        setAnterior(ficha);
+        setF(formDeFicha(ficha));
+      })
+      .catch((e: unknown) => vivo && setError(mensajeError(idioma, e)));
+    return () => {
+      vivo = false;
+    };
+  }, [api, pacienteId, inicial, idioma]);
+
+  const campo = (k: Exclude<keyof FormPaciente, 'condiciones'>) => ({
     value: f[k],
     onChange: (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value }),
   });
-  const listo = f.nombre.trim().length >= 2 && f.sexo && f.movilidad;
+  const alternar = (c: string) =>
+    setF({
+      ...f,
+      condiciones: f.condiciones.includes(c) ? f.condiciones.filter((x) => x !== c) : [...f.condiciones, c],
+    });
+  const listo = f.nombre.trim().length >= 2 && f.sexo && f.movilidad && !cargando;
 
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setOcupado(true);
     try {
-      await api.pedir('POST', '/pacientes', {
-        nombre: f.nombre.trim(),
-        ...(f.anio ? { anioNacimiento: Number(f.anio) } : {}),
-        sexo: f.sexo,
-        salud: {
-          movilidad: f.movilidad,
-          ...(f.alergias.trim() ? { alergias: f.alergias.trim() } : {}),
-          ...(f.notas.trim() ? { notas: f.notas.trim() } : {}),
-        },
-      });
+      if (pacienteId) await api.pedir('PUT', `/pacientes/${pacienteId}`, cuerpoPaciente(f, anterior));
+      else await api.pedir('POST', '/pacientes', cuerpoPaciente(f));
       cerrar(true);
     } catch (err) {
       setError(mensajeError(idioma, err));
@@ -582,9 +718,11 @@ export function FormularioPaciente({
   };
 
   const obligatorio = t('cliente.obligatorio');
+  const opcional = t('cliente.opcional');
   return (
     <form onSubmit={guardar} noValidate className="app-formulario">
-      <h2>{t('cliente.anadirPaciente')}</h2>
+      <h2>{pacienteId ? t('cliente.editarPaciente', { nombre: f.nombre || '…' }) : t('cliente.anadirPaciente')}</h2>
+      {cargando && <p role="status">{t('comun.cargando')}</p>}
       <Campo
         etiqueta={t('cliente.nombre')}
         required
@@ -593,7 +731,7 @@ export function FormularioPaciente({
         {...campo('nombre')}
       />
       <Campo
-        etiqueta={`${t('cliente.anioNacimiento')} ${t('cliente.opcional')}`}
+        etiqueta={`${t('cliente.anioNacimiento')} ${opcional}`}
         inputMode="numeric"
         maxLength={4}
         {...campo('anio')}
@@ -614,8 +752,29 @@ export function FormularioPaciente({
         opciones={MOVILIDAD.map((v) => ({ valor: v, etiqueta: t(`cliente.${v}`) }))}
         {...campo('movilidad')}
       />
-      <Campo etiqueta={`${t('cliente.alergias')} ${t('cliente.opcional')}`} {...campo('alergias')} />
-      <Campo etiqueta={`${t('cliente.notas')} ${t('cliente.opcional')}`} {...campo('notas')} />
+      <fieldset className="app-condiciones">
+        <legend>
+          {t('cliente.condiciones')} {opcional}
+        </legend>
+        <p className="app-ayuda">{t('cliente.condicionesAyuda')}</p>
+        <div className="app-condiciones__lista calificar-etiquetas">
+          {CONDICIONES_MEDICAS.map((c) => (
+            <label key={c} className="app-condicion calificar-etiqueta">
+              <input type="checkbox" checked={f.condiciones.includes(c)} onChange={() => alternar(c)} />{' '}
+              {t(`condiciones.${c}` as ClaveTexto)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <Campo etiqueta={`${t('cliente.otrasCondiciones')} ${opcional}`} maxLength={500} {...campo('otrasCondiciones')} />
+      <Campo
+        etiqueta={`${t('cliente.medicacion')} ${opcional}`}
+        ayuda={t('cliente.medicacionAyuda')}
+        maxLength={1000}
+        {...campo('medicacion')}
+      />
+      <Campo etiqueta={`${t('cliente.alergias')} ${opcional}`} maxLength={500} {...campo('alergias')} />
+      <Campo etiqueta={`${t('cliente.notas')} ${opcional}`} maxLength={1000} {...campo('notas')} />
       <p className="app-ayuda">{t('cliente.saludCifrada')}</p>
       {error && <Aviso tipo="peligro">{error}</Aviso>}
       <Boton type="submit" ancho grande cargando={ocupado} disabled={!listo}>

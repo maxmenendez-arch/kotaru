@@ -151,9 +151,11 @@ export class PrestadoresServicio {
       urgente: boolean;
       municipio: string;
       lugar_cifrado: string;
+      /** Para ver su ficha de salud durante el turno (D-116; `GET /pacientes/:id`, auditado). */
+      pacienteId: string;
     }>(
       `SELECT t.id, s.id AS "solicitudId", t.inicio, t.fin, s.servicio, c.nombre AS "servicioNombre", s.modalidad, t.estado,
-              s.urgente, s.municipio, s.lugar_cifrado
+              s.urgente, s.municipio, s.lugar_cifrado, s.paciente_id AS "pacienteId"
          FROM turno t JOIN solicitud s ON s.id = t.solicitud_id LEFT JOIN servicio_catalogo c ON c.codigo = s.servicio
         WHERE t.prestador_id = $1 AND t.estado IN ('asignado', 'confirmado', 'en_curso')
           AND t.fin > $2 AND t.inicio < $3

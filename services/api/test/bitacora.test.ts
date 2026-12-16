@@ -42,6 +42,10 @@ describe('bitácora: reglas puras', () => {
     expect(validarDatos('medicacion', { medicamento: 'Enalapril', dosis: '10 mg', administrada: true })).toBeNull();
     expect(validarDatos('alimentacion', { comida: 'almuerzo', cantidad: 'mitad', liquidosMl: 300 })).not.toBeNull();
     expect(validarDatos('animo', { estado: 'feliz' })).toBeNull();
+    // D-115: «va al baño».
+    expect(validarDatos('eliminacion', { que: 'deposicion', como: 'panal', nota: 'Normal' })).not.toBeNull();
+    expect(validarDatos('eliminacion', { que: 'orina' })).toBeNull();
+    expect(validarDatos('eliminacion', { que: 'orina', como: 'cubo' })).toBeNull();
     expect(validarDatos('nota', { texto: '  ' })).toBeNull();
   });
 
@@ -339,7 +343,7 @@ describe.skipIf(!url)('bitácora de cuidados (con Postgres)', () => {
     const r = await pedir('GET', '/bitacora/plantillas', 'mayra');
     expect(r.statusCode).toBe(200);
     expect(r.json().aviso.es).toBe(AVISO_BITACORA.es);
-    expect(r.json().tipos).toHaveLength(10);
+    expect(r.json().tipos).toHaveLength(11);
     expect(r.json().tipos.find((x: { tipo: string }) => x.tipo === 'medicacion').campos).toContain('indicadaPor');
   });
 });

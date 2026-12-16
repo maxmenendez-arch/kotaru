@@ -21,6 +21,7 @@ export const TIPOS_BITACORA = [
   'curas',
   'alimentacion',
   'higiene',
+  'eliminacion',
   'sueno',
   'movilidad',
   'animo',
@@ -55,6 +56,8 @@ export const CAMPOS_BITACORA = [
   'gravedad',
   'avisadoA',
   'texto',
+  'que',
+  'como',
   'nota',
 ] as const;
 
@@ -89,6 +92,13 @@ export const VALORES_BITACORA = [
   'leve',
   'moderada',
   'grave',
+  'orina',
+  'deposicion',
+  'ambas',
+  'inodoro',
+  'orinal_cuna',
+  'panal',
+  'sonda',
 ] as const;
 
 /** Campos de texto libre: nunca se traducen aunque coincidan con un valor cerrado («Todo» en una nota). */

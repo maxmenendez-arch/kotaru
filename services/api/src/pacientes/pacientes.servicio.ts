@@ -1,4 +1,5 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { CONDICIONES_MEDICAS } from '@e24/config';
 import { telefono } from '@e24/esquemas';
 import type { Pool } from 'pg';
 import { z } from 'zod';
@@ -15,6 +16,13 @@ export const datosSalud = z.object({
   pesoAproximadoKg: z.number().min(1).max(300).optional(),
   estadoGeneral: corto(500).optional(),
   alergias: corto(500).optional(),
+  /** Condiciones médicas que marca la familia (D-116); la plataforma no diagnostica. */
+  condiciones: z
+    .array(z.enum(CONDICIONES_MEDICAS))
+    .max(CONDICIONES_MEDICAS.length)
+    .refine((l) => new Set(l).size === l.length, { message: 'Condiciones repetidas' })
+    .optional(),
+  otrasCondiciones: corto(500).optional(),
   /** Medicación en texto libre: la plataforma no prescribe ni da consejo médico. */
   medicacion: corto(1000).optional(),
   notas: corto(1000).optional(),

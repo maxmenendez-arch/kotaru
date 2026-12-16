@@ -1,4 +1,4 @@
-// Uso: (cd apps/mobile-prestador && CI=1 npx expo start --web --port 8099) y luego
+// Uso: (cd apps/mobile-prestador && CI=1 npx expo start --web --port 8099) y luego (la app vive en /prestador, D-117)
 //   node scripts/recorrido-prestador-web.mjs <carpeta para capturas>
 // Recorrido de la app del prestador (F1-35) en el simulador web de Expo, a 360 px con letra al 100 % y al 200 %
 // (React Native Web fija la letra en px, así que el 200 % se emula como el zoom del navegador: 180 px de ancho),
@@ -18,7 +18,7 @@ import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const SAL = process.argv[2] ?? '.';
-const URL_APP = process.env.URL_APP ?? 'http://localhost:8099';
+const URL_APP = process.env.URL_APP ?? 'http://localhost:8099/prestador/';
 const fallos = [];
 const comprobar = (ok, que) => {
   if (!ok) fallos.push(que);
@@ -361,7 +361,7 @@ for (const zoom of [1, 2]) {
 
   // Sin red: check-in y check-out se guardan en el teléfono.
   sinRed = true;
-  await pag.getByRole('button', { name: 'Hacer check-in' }).click();
+  await pag.getByRole('button', { name: 'Llegué: hacer check-in' }).click();
   await pag.getByLabel('Código de 4 dígitos que te da el paciente o su familia').fill('4821');
   await pag.getByRole('button', { name: 'Registrar' }).click();
   await pag.getByText('1 registros pendientes de envío').waitFor();
@@ -369,15 +369,15 @@ for (const zoom of [1, 2]) {
     (await pag.getByText(/Check-in · .* · Pendiente de envío/).count()) === 1,
     `zoom ${zoom}: sin red, el check-in queda «Pendiente de envío»`,
   );
-  await pag.getByRole('button', { name: 'Añadir nota a la bitácora' }).click();
+  await pag.getByRole('button', { name: 'Nota', exact: true }).click();
   comprobar(
     (await pag.getByText(/enfermera24 no da consejo médico ni prescribe/).count()) === 1,
     `zoom ${zoom}: la bitácora muestra el aviso también sin red`,
   );
   await pag.getByLabel('Nota de la bitácora (lo observado y lo hecho)').fill('Merendó bien y caminó por el pasillo.');
-  await pag.getByRole('button', { name: 'Registrar' }).click();
+  await pag.getByRole('button', { name: 'Anotar', exact: true }).click();
   await pag.getByText('2 registros pendientes de envío').waitFor();
-  await pag.getByRole('button', { name: 'Hacer check-out' }).click();
+  await pag.getByRole('button', { name: 'Me voy: hacer check-out' }).click();
   await pag.getByLabel('Resumen del servicio').fill('Acompañamiento sin novedades; cenó y descansó.');
   await pag.getByRole('checkbox', { name: /Cobré el servicio en efectivo/ }).click();
   await pag.getByRole('button', { name: 'Registrar' }).click();
