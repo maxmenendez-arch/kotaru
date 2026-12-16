@@ -851,3 +851,11 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Pruebas: 849 en verde. `pnpm verificar` en verde.
 - Desplegado: 20261215-0614-5fb408e (06:22 UTC: `api`, `db` y `redis` healthy; «API 20261215-0614-5fb408e (piloto) escuchando»; «worker 20261215-0614-5fb408e en marcha»; migraciones 0 nuevas). La app del prestador necesita una nueva compilación para llevar el cambio (F1-37 sigue esperando el `EXPO_TOKEN`).
 - Decisiones nuevas: D-114.
+
+## 2026-12-16 04:11 (La Habana) · Bitácora de un toque, condiciones médicas y app del prestador en la web (sesión con Max) · hecho
+
+- Qué se hizo: a pedido de Max. (1) App del prestador: tras el check-in, «Anotar en la bitácora» con diez botones (Medicina, Comida, Baño, Sueño, Aseo, Signos vitales, Movilidad, Ánimo, Cura, Nota) y lo habitual ya marcado; «Anotado en este turno»; «Ver la ficha de salud» en la tarjeta del turno (D-115, D-116). Nuevo tipo de bitácora `eliminacion` (migración 0036). (2) Ficha de la persona en la web: condiciones médicas (18 casillas), otras condiciones y medicación que toma, al crear y al editar («Editar datos»); la agenda del prestador trae `pacienteId` (D-116). (3) La app del prestador se publica en enfermera24.com/prestador (exportación web de Expo dentro del paquete, ruta y CSP propias en Caddy; D-117). Comprobado con Playwright a 360 px contra la exportación con la CSP de producción, y con Caddy 2.10 en local (401 sin contraseña, 308 de `/prestador` a `/prestador/`, índice con su CSP, JS inmutable, rutas internas al índice, la web del cliente con su CSP estricta de siempre).
+- Pruebas: 856 en verde (antes 849). `pnpm verificar` en verde. Se fijó una fecha sin festivos en la cotización de la semana de `solicitudes.test.ts` (dependía del día en que corre).
+- Desplegado: 20261216-0803-bf6f277 (08:11 UTC: `api`, `db` y `redis` healthy; «migraciones: 1 nuevas, 35 previas»; «API 20261216-0803-bf6f277 (piloto) escuchando»; «worker 20261216-0803-bf6f277 en marcha»; Caddy recargó el Caddyfile nuevo sin errores).
+- Decisiones nuevas: D-115, D-116, D-117.
+- Pendiente: en la web del prestador la sesión vive en la pestaña (al recargar hay que volver a entrar). La app de Android sigue esperando el `EXPO_TOKEN` (F1-37).
