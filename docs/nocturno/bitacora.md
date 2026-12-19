@@ -859,3 +859,11 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: 20261216-0803-bf6f277 (08:11 UTC: `api`, `db` y `redis` healthy; «migraciones: 1 nuevas, 35 previas»; «API 20261216-0803-bf6f277 (piloto) escuchando»; «worker 20261216-0803-bf6f277 en marcha»; Caddy recargó el Caddyfile nuevo sin errores).
 - Decisiones nuevas: D-115, D-116, D-117.
 - Pendiente: en la web del prestador la sesión vive en la pestaña (al recargar hay que volver a entrar). La app de Android sigue esperando el `EXPO_TOKEN` (F1-37).
+
+## 2026-12-18 23:55 (La Habana) · Alta de enfermeras, personal del panel e incidente de Redis (sesión con Max) · hecho
+
+- Qué se hizo: (1) «Quiero trabajar con enfermera24» en la app del prestador (web y Android): alta con dos referencias, «Mi solicitud» con sus pasos y el código de conducta para aceptar (borrador pendiente de validación legal); pestañas según el estado (D-119). (2) Pestaña «Personal» del panel para que la administración dé y quite roles, auditado (D-118): Max, solo administrador, no podía ver «Verificación» ni revisar documentos. (3) Incidente: al desplegar (03:40 UTC) el worker no arrancaba por OOM de Redis: 77.551 tareas terminadas guardadas desde el primer despliegue (94 MB de 96 MB). Desde que se llenó Redis no hubo asignación automática, avisos, copias ni alertas. Arreglo D-120: borrado de tareas al terminar y purga al arrancar; a las 03:52 UTC el worker borró 79.135 tareas, arrancó y la copia del día salió con «restauración ok»; Redis quedó en 31 MB. Las pruebas de efectivo y solicitudes dependían del día (festivos de diciembre): ahora sin festivos.
+- Pruebas: 869 en verde (antes 856). `pnpm verificar` en verde. Recorrido del alta en el navegador a 360 px sin errores ni desbordes; purga probada contra un Redis real lleno.
+- Desplegado: 20261219-0332-484322a (alta y personal; el worker no arrancó por el OOM) y 20261219-0346-a9a59d3 (03:53 UTC: `api`, `db` y `redis` healthy; «API 20261219-0346-a9a59d3 (piloto) escuchando»; «cola: borradas 79135 tareas terminadas»; «worker 20261219-0346-a9a59d3 en marcha»).
+- Decisiones nuevas: D-118, D-119, D-120.
+- Pendiente: alerta en «Sistema» cuando la memoria de Redis pase de un umbral; reiniciar el proyecto ahora es una operación «destructiva» para el conector de Hostinger (sigue permitida: solo reinicia).
