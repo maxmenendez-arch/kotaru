@@ -8,6 +8,7 @@ import { Catalogo } from './Catalogo';
 import { Finanzas } from './Finanzas';
 import { Incidencias } from './Incidencias';
 import { Indicadores } from './Indicadores';
+import { Personal } from './Personal';
 import { PruebaPagoReal } from './PruebaPagoReal';
 import { Sistema } from './Sistema';
 import { Api } from './api';
@@ -44,7 +45,8 @@ type Vista =
   | 'finanzas'
   | 'indicadores'
   | 'sistema'
-  | 'auditoria';
+  | 'auditoria'
+  | 'personal';
 
 const idiomaNavegador = idiomaPreferido(typeof navigator === 'undefined' ? undefined : navigator.languages);
 
@@ -61,6 +63,7 @@ export function vistasPara(roles: readonly string[]): Vista[] {
   if (puedeVerIndicadores(roles)) vistas.push('indicadores');
   if (puedeVerSistema(roles)) vistas.push('sistema');
   if (puedeVerAuditoria(roles)) vistas.push('auditoria');
+  if (roles.includes('administrador')) vistas.push('personal');
   return vistas;
 }
 
@@ -77,6 +80,7 @@ const TITULO: Record<Vista, ClaveTexto> = {
   indicadores: 'panel.indicadores',
   sistema: 'panel.sistema',
   auditoria: 'panel.auditoria',
+  personal: 'panel.personal.titulo',
 };
 
 /** Icono de trazo de cada pestaña (24×24, decorativo: el nombre va siempre escrito). */
@@ -93,6 +97,7 @@ const ICONO: Record<Vista, string> = {
   indicadores: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   sistema: 'M4 5h16v10H4zM8 19h8M12 15v4',
   auditoria: 'M7 3h8l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 9h6M9 16h6',
+  personal: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M17 11l2 2 4-4',
 };
 
 /** Panel de operaciones: solo personal con doble factor (F1-32). */
@@ -222,6 +227,9 @@ export function Panel({ api: apiInicial, idioma = idiomaNavegador }: { api?: Api
         {vista === 'sistema' && puedeVerSistema(yo.roles) && <Sistema api={api} idioma={idioma} />}
         {vista === 'sistema' && yo.roles.includes('administrador') && <PruebaPagoReal api={api} idioma={idioma} />}
         {vista === 'auditoria' && puedeVerAuditoria(yo.roles) && <Auditoria api={api} idioma={idioma} />}
+        {vista === 'personal' && yo.roles.includes('administrador') && (
+          <Personal api={api} idioma={idioma} yoId={yo.usuarioId} />
+        )}
       </main>
     </div>
   );

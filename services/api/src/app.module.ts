@@ -60,6 +60,8 @@ import { PrestadoresServicio } from './prestadores/prestadores.servicio';
 import { SaludController } from './salud/salud.controller';
 import { ContabilidadServicio } from './contabilidad/contabilidad.servicio';
 import { PagosController } from './pagos/pagos.controller';
+import { PersonalController } from './personal/personal.controller';
+import { PersonalServicio } from './personal/personal.servicio';
 import { PruebaPagoRealController } from './pagos/prueba-real.controller';
 import { PROVEEDOR_PRUEBA_REAL, PruebaPagoRealServicio } from './pagos/prueba-real.servicio';
 import { PagosServicio } from './pagos/pagos.servicio';
@@ -105,6 +107,7 @@ export const CONTROLADORES: Type[] = [
   DiagnosticoController,
   PagosController,
   PruebaPagoRealController,
+  PersonalController,
   OfertasController,
   AsignacionController,
   SustitucionController,
@@ -217,6 +220,7 @@ export class AppModule {
       DiagnosticoServicio,
       PagosServicio,
       PruebaPagoRealServicio,
+      PersonalServicio,
       ContabilidadServicio,
       EfectivoServicio,
       PanelServicio,

@@ -117,6 +117,8 @@ describe.skipIf(!url)('solicitudes con precio cerrado (con Postgres)', () => {
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
     await app.get(ConfiguracionServicio).sembrar();
+    // Sin festivos: las fechas son relativas a hoy y podrían caer en uno (recargo +50 %).
+    await pool.query(`UPDATE configuracion SET valor = jsonb_set(valor, '{festivos}', '[]') WHERE clave = 'precios'`);
     await pool.query(
       `UPDATE servicio_catalogo SET base_legal = 'Autorización de prueba', activo = true WHERE codigo = 'cuidados_basicos_enfermeria'`,
     );

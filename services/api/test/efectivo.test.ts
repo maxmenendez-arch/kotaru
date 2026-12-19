@@ -105,8 +105,10 @@ describe.skipIf(!url)('comisiones y efectivo (con Postgres)', () => {
         [id[n]],
       );
     // Precios de prueba (D-112): lo que se prueba aquí son las reglas del efectivo, no la lista.
+    // Sin festivos: las fechas de estas pruebas son relativas a hoy y podrían caer en uno (recargo +50 %).
     await cambiar('precios', (v) => ({
       ...v,
+      festivos: [],
       tarifas: {
         ...(v.tarifas as object),
         cuidados_basicos_enfermeria: { turno_12: 28, turno_24: 70, plan_3: 150, plan_7: 330, plan_30: 1200 },

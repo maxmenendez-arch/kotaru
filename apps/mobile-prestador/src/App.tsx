@@ -26,6 +26,18 @@ import {
 } from './acciones-turno';
 import { agruparAgenda, type DiaAgenda, nombreServicio, type TurnoAgenda } from './agenda';
 import {
+  alternar,
+  CAPACIDADES,
+  cuerpoAlta,
+  type FasePrestador,
+  faseDe,
+  faltaEnAlta,
+  type FormularioAlta,
+  formularioAltaVacio,
+  MUNICIPIOS,
+  serviciosPorTipo,
+} from './alta';
+import {
   type CampoOpciones,
   datosEntrada,
   type Formulario,
@@ -94,6 +106,7 @@ import {
   type Aviso,
   type DocumentoEnPantalla,
   type PerfilPropio,
+  requisitosPendientes,
   type TipoDocumento,
 } from './documentos';
 import { abrirColaDelDispositivo } from './cola-dispositivo';
@@ -163,13 +176,29 @@ function almacenDelDispositivo(): AlmacenSeguro {
 type T = (clave: ClaveTexto, variables?: Record<string, string | number>) => string;
 type Registrar = (tipo: TipoOperacion, turnoId: string, datos: Record<string, unknown>) => Promise<void>;
 
+type Pestana = 'solicitud' | 'ofertas' | 'agenda' | 'disponibilidad' | 'documentos' | 'ganancias' | 'cuenta';
+const PESTANAS_APROBADA: readonly Pestana[] = [
+  'ofertas',
+  'agenda',
+  'disponibilidad',
+  'documentos',
+  'ganancias',
+  'cuenta',
+];
+const PESTANAS_CANDIDATA: readonly Pestana[] = ['solicitud', 'documentos', 'disponibilidad', 'cuenta'];
+
+/** Pestañas según en qué punto está (D-119): sin solicitud, solo el alta; candidata, su solicitud y documentos. */
+function pestanasDe(fase: FasePrestador | null): readonly Pestana[] {
+  if (fase === 'aprobada') return PESTANAS_APROBADA;
+  if (fase === 'candidata' || fase === 'cerrada') return PESTANAS_CANDIDATA;
+  return [];
+}
+
 export default function App() {
   const api = useMemo(() => new Api(almacenDelDispositivo(), BASE), []);
   const [idioma, setIdioma] = useState<Idioma>(() => idiomaPreferido(getLocales().map((l) => l.languageTag)));
   const [estado, setEstado] = useState<'cargando' | 'fuera' | 'dentro'>('cargando');
-  const [pestana, setPestana] = useState<
-    'ofertas' | 'agenda' | 'disponibilidad' | 'documentos' | 'ganancias' | 'cuenta'
-  >('ofertas');
+  const [pestana, setPestana] = useState<Pestana>('ofertas');
   const t: T = useCallback((c, v) => traducir(idioma, c, v), [idioma]);
   // Pantalla estrecha o letra muy grande: las pestañas van una debajo de otra.
   const estrecho = useWindowDimensions().width < 260;
@@ -179,6 +208,35 @@ export default function App() {
   }, [api]);
 
   const alPerderSesion = useCallback(() => setEstado('fuera'), []);
+
+  // Quien aún no es prestador ve primero el alta y su solicitud (D-119). undefined = cargando.
+  const [perfil, setPerfil] = useState<PerfilPropio | null | undefined>(undefined);
+  const [fase, setFase] = useState<FasePrestador | null>(null);
+  const cargarPerfil = useCallback(async () => {
+    try {
+      const p = await api.pedir<PerfilPropio>('GET', '/prestadores/yo');
+      setPerfil(p);
+      setFase(faseDe(p));
+    } catch (x) {
+      if (x instanceof ErrorApi && x.estado === 404) {
+        setPerfil(null);
+        setFase('sin_solicitud');
+      } else if (x instanceof ErrorApi && x.estado === 401) alPerderSesion();
+      // Sin red o con otro fallo, las pestañas de siempre (cada una explica su error).
+      else setFase((f) => f ?? 'aprobada');
+    }
+  }, [api, alPerderSesion]);
+  useEffect(() => {
+    if (estado === 'dentro') void cargarPerfil();
+    else {
+      setPerfil(undefined);
+      setFase(null);
+    }
+  }, [estado, cargarPerfil]);
+  const pestanas = pestanasDe(fase);
+  useEffect(() => {
+    if (pestanas.length && !pestanas.includes(pestana)) setPestana(pestanas[0]!);
+  }, [pestanas, pestana]);
 
   // Cola sin conexión (D-64, D-65): check-in, check-out y bitácora se guardan primero en el teléfono.
   const [cola, setCola] = useState<{ cola: ColaSincronizacion; abierta: ColaAbierta } | null>(null);
@@ -302,7 +360,7 @@ export default function App() {
             contentContainerStyle={[e.pestanas, estrecho && e.pestanasEnColumna]}
             accessibilityRole="tablist"
           >
-            {(['ofertas', 'agenda', 'disponibilidad', 'documentos', 'ganancias', 'cuenta'] as const).map((p) => (
+            {pestanas.map((p) => (
               <Pressable
                 key={p}
                 accessibilityRole="tab"
@@ -310,20 +368,42 @@ export default function App() {
                 onPress={() => setPestana(p)}
                 style={({ pressed }) => [e.pestana, pestana === p && e.pestanaActiva, pressed && e.pulsado]}
               >
-                <Text style={[e.pestanaTexto, pestana === p && e.pestanaTextoActiva]}>{t(`prestador.${p}`)}</Text>
+                <Text style={[e.pestanaTexto, pestana === p && e.pestanaTextoActiva]}>
+                  {p === 'solicitud' ? t('prestador.solicitud.pestana') : t(`prestador.${p}`)}
+                </Text>
               </Pressable>
             ))}
           </ScrollView>
-          {pestana === 'ofertas' && <Ofertas api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />}
-          {pestana === 'agenda' && (
+          {fase === null && <Text style={[e.suave, e.pie]}>…</Text>}
+          {fase === 'sin_solicitud' && (
+            <QuieroTrabajar api={api} idioma={idioma} t={t} alEnviar={() => void cargarPerfil()} />
+          )}
+          {pestanas.includes('solicitud') && pestana === 'solicitud' && perfil && (
+            <MiSolicitud
+              api={api}
+              idioma={idioma}
+              t={t}
+              perfil={perfil}
+              recargar={() => void cargarPerfil()}
+              irADocumentos={() => setPestana('documentos')}
+            />
+          )}
+          {pestanas.includes('ofertas') && pestana === 'ofertas' && (
+            <Ofertas api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />
+          )}
+          {pestanas.includes('agenda') && pestana === 'agenda' && (
             <Agenda api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} ops={ops} registrar={registrar} />
           )}
-          {pestana === 'disponibilidad' && (
+          {pestanas.includes('disponibilidad') && pestana === 'disponibilidad' && (
             <Disponibilidad api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />
           )}
-          {pestana === 'documentos' && <Documentos api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />}
-          {pestana === 'ganancias' && <Ganancias api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />}
-          {pestana === 'cuenta' && (
+          {pestanas.includes('documentos') && pestana === 'documentos' && (
+            <Documentos api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />
+          )}
+          {pestanas.includes('ganancias') && pestana === 'ganancias' && (
+            <Ganancias api={api} idioma={idioma} t={t} alPerderSesion={alPerderSesion} />
+          )}
+          {pestanas.includes('cuenta') && pestana === 'cuenta' && (
             <Cuenta
               api={api}
               idioma={idioma}
@@ -1107,6 +1187,276 @@ function AccionesTurno({
         </Boton>
         {cancelar}
       </View>
+    </View>
+  );
+}
+
+/** Casillas de opción múltiple como píldoras (municipios, servicios, capacidades). */
+function Casillas({
+  etiqueta,
+  valores,
+  textoDe,
+  marcados,
+  alternarValor,
+}: {
+  etiqueta: string;
+  valores: readonly string[];
+  textoDe: (v: string) => string;
+  marcados: readonly string[];
+  alternarValor: (v: string) => void;
+}) {
+  return (
+    <View accessibilityLabel={etiqueta}>
+      <Text style={e.etiqueta}>{etiqueta}</Text>
+      <View style={e.fila}>
+        {valores.map((v) => {
+          const si = marcados.includes(v);
+          return (
+            <Pressable
+              key={v}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: si }}
+              onPress={() => alternarValor(v)}
+              style={[e.opcion, si && e.opcionMarcada]}
+            >
+              <Text style={si ? e.opcionTextoMarcada : e.opcionTexto}>
+                {si ? '✓ ' : ''}
+                {textoDe(v)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * «Quiero trabajar con enfermera24» (D-119): datos, qué hace, dónde, qué servicios, qué más sabe hacer y
+ * dos referencias. Se envía a `POST /prestadores/solicitud`; después, «Mi solicitud» guía el resto.
+ */
+function QuieroTrabajar({ api, idioma, t, alEnviar }: Props & { alEnviar: () => void }) {
+  const [f, setF] = useState<FormularioAlta>(formularioAltaVacio);
+  const [catalogo, setCatalogo] = useState<{ codigo: string; nombre: string; categoria?: string }[] | null>(null);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [intentado, setIntentado] = useState(false);
+  useEffect(() => {
+    void api
+      .publica<{ codigo: string; nombre: string; categoria?: string }[]>(
+        'GET',
+        `/catalogo?idioma=${encodeURIComponent(idioma)}`,
+      )
+      .then(setCatalogo)
+      .catch(() => setCatalogo([]));
+  }, [api, idioma]);
+  const faltan = faltaEnAlta(f);
+  const cuerpo = cuerpoAlta(f);
+  const enviar = async () => {
+    setIntentado(true);
+    if (!cuerpo) return;
+    setOcupado(true);
+    setFallo(null);
+    try {
+      await api.pedir('POST', '/prestadores/solicitud', cuerpo);
+      alEnviar();
+    } catch (x) {
+      if (x instanceof ErrorApi && x.codigo === 'solicitud_existente') alEnviar();
+      else setFallo(textoError(idioma, x instanceof ErrorApi ? x.codigo : undefined));
+    } finally {
+      setOcupado(false);
+    }
+  };
+  const campo = (etiqueta: string, valor: string, cambiar: (v: string) => void, tel = false) => (
+    <View>
+      <Text style={e.etiqueta}>{etiqueta}</Text>
+      <TextInput
+        style={e.campo}
+        value={valor}
+        onChangeText={cambiar}
+        keyboardType={tel ? 'phone-pad' : 'default'}
+        maxLength={120}
+        accessibilityLabel={etiqueta}
+      />
+    </View>
+  );
+  const ref = (i: 0 | 1, k: 'nombre' | 'telefono' | 'relacion') => (v: string) => {
+    const referencias = [...f.referencias] as FormularioAlta['referencias'];
+    referencias[i] = { ...referencias[i], [k]: v };
+    setF({ ...f, referencias });
+  };
+  return (
+    <View style={e.contenido}>
+      <Text style={e.subtitulo} accessibilityRole="header">
+        {t('prestador.alta.titulo')}
+      </Text>
+      <Text style={e.suave}>{t('prestador.alta.intro')}</Text>
+      {campo(t('prestador.alta.nombre'), f.nombre, (nombre) => setF({ ...f, nombre }))}
+      <Opciones
+        etiqueta={t('prestador.alta.sexo')}
+        valores={['mujer', 'hombre']}
+        textoDe={(v) => t(`cliente.${v}` as ClaveTexto)}
+        valor={f.sexo}
+        cambiar={(v) => setF({ ...f, sexo: v as FormularioAlta['sexo'] })}
+      />
+      <Opciones
+        etiqueta={t('prestador.alta.tipo')}
+        valores={['enfermeria', 'cuidado']}
+        textoDe={(v) => t(v === 'enfermeria' ? 'prestador.alta.tipoEnfermeria' : 'prestador.alta.tipoCuidado')}
+        valor={f.tipo}
+        cambiar={(v) => {
+          const tipo = v as 'enfermeria' | 'cuidado';
+          setF({ ...f, tipo, servicios: serviciosPorTipo(tipo, catalogo ?? []) });
+        }}
+      />
+      <Casillas
+        etiqueta={t('prestador.alta.municipios')}
+        valores={MUNICIPIOS}
+        textoDe={(v) => v}
+        marcados={f.municipios}
+        alternarValor={(v) => setF({ ...f, municipios: alternar(f.municipios, v) })}
+      />
+      {catalogo && catalogo.length === 0 ? (
+        <Text style={e.aviso}>{t('prestador.alta.sinServicios')}</Text>
+      ) : (
+        <Casillas
+          etiqueta={t('prestador.alta.servicios')}
+          valores={(catalogo ?? []).map((c) => c.codigo)}
+          textoDe={(v) => catalogo?.find((c) => c.codigo === v)?.nombre ?? v}
+          marcados={f.servicios}
+          alternarValor={(v) => setF({ ...f, servicios: alternar(f.servicios, v) })}
+        />
+      )}
+      <Casillas
+        etiqueta={t('prestador.alta.capacidades')}
+        valores={CAPACIDADES}
+        textoDe={(v) => t(`prestador.alta.capacidadesOpciones.${v}` as ClaveTexto)}
+        marcados={f.capacidades}
+        alternarValor={(v) =>
+          setF({ ...f, capacidades: alternar(f.capacidades, v as FormularioAlta['capacidades'][number]) })
+        }
+      />
+      {campo(t('prestador.alta.figuraLegal'), f.figuraLegal, (figuraLegal) => setF({ ...f, figuraLegal }))}
+      <Text style={e.etiqueta}>{t('prestador.alta.referencias')}</Text>
+      <Text style={e.suave}>{t('prestador.alta.referenciasAyuda')}</Text>
+      {([0, 1] as const).map((i) => (
+        <View key={i} style={e.ficha}>
+          <Text style={e.etiqueta}>{t('prestador.alta.referencia', { n: i + 1 })}</Text>
+          {campo(t('prestador.alta.refNombre'), f.referencias[i].nombre, ref(i, 'nombre'))}
+          {campo(t('prestador.alta.refTelefono'), f.referencias[i].telefono, ref(i, 'telefono'), true)}
+          {campo(t('prestador.alta.refRelacion'), f.referencias[i].relacion, ref(i, 'relacion'))}
+        </View>
+      ))}
+      {intentado && faltan.length > 0 && (
+        <Text style={e.error} accessibilityLiveRegion="polite">
+          {t('prestador.alta.falta', {
+            lista: faltan.map((x) => t(`prestador.alta.faltas.${x}` as ClaveTexto)).join(', '),
+          })}
+        </Text>
+      )}
+      {fallo && <Text style={e.error}>{fallo}</Text>}
+      <Boton onPress={() => void enviar()} desactivado={ocupado}>
+        {t('prestador.alta.enviar')}
+      </Boton>
+    </View>
+  );
+}
+
+/** El código de conducta y el botón para aceptarlo (borrador pendiente de validación legal). */
+function CodigoConducta({ api, idioma, t, alAceptar }: Props & { alAceptar: () => void }) {
+  const [fallo, setFallo] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const aceptar = async () => {
+    setOcupado(true);
+    setFallo(null);
+    try {
+      await api.pedir('POST', '/prestadores/yo/codigo-conducta');
+      alAceptar();
+    } catch (x) {
+      setFallo(textoError(idioma, x instanceof ErrorApi ? x.codigo : undefined));
+    } finally {
+      setOcupado(false);
+    }
+  };
+  return (
+    <View style={e.ficha}>
+      <Text style={e.etiqueta} accessibilityRole="header">
+        {t('prestador.conducta.titulo')}
+      </Text>
+      <Text style={e.suave}>{t('prestador.conducta.borrador')}</Text>
+      {(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9'] as const).map((k) => (
+        <Text key={k} style={e.texto}>
+          • {t(`prestador.conducta.puntos.${k}`)}
+        </Text>
+      ))}
+      {fallo && <Text style={e.error}>{fallo}</Text>}
+      <Boton onPress={() => void aceptar()} desactivado={ocupado}>
+        {t('prestador.conducta.aceptar')}
+      </Boton>
+    </View>
+  );
+}
+
+/** «Mi solicitud» (D-119): en qué punto está y qué falta, con los documentos y el código de conducta a mano. */
+function MiSolicitud({
+  api,
+  idioma,
+  t,
+  perfil,
+  recargar,
+  irADocumentos,
+}: Props & { perfil: PerfilPropio; recargar: () => void; irADocumentos: () => void }) {
+  const faltan = requisitosPendientes(perfil);
+  const documentos = faltan.filter((x): x is TipoDocumento => x !== 'codigo_conducta');
+  const estado = (['solicitud', 'entrevista', 'rechazado', 'suspendido', 'baja'] as const).find(
+    (x) => x === perfil.estado,
+  );
+  const paso = (hecho: boolean, texto: string, extra?: ReactNode) => (
+    <View style={e.tarjeta}>
+      <View style={e.fila}>
+        <Etiqueta grupo={hecho ? 'exito' : 'atencion'}>
+          {t(hecho ? 'prestador.solicitud.hecho' : 'prestador.solicitud.pendiente')}
+        </Etiqueta>
+      </View>
+      <Text style={e.texto}>{texto}</Text>
+      {extra}
+    </View>
+  );
+  return (
+    <View style={e.contenido}>
+      <Text style={e.subtitulo} accessibilityRole="header">
+        {t('prestador.solicitud.titulo')}
+      </Text>
+      {estado && (
+        <Text style={estado === 'solicitud' || estado === 'entrevista' ? e.texto : e.error}>
+          {t(`prestador.solicitud.estado.${estado}`)}
+        </Text>
+      )}
+      <Text style={e.etiqueta}>{t('prestador.solicitud.pasos')}</Text>
+      {paso(true, t('prestador.solicitud.paso1'))}
+      {paso(
+        documentos.length === 0,
+        t('prestador.solicitud.paso2'),
+        documentos.length > 0 && (
+          <>
+            <Text style={e.suave}>
+              {t('prestador.solicitud.paso2Falta', {
+                lista: documentos.map((d) => t(`prestador.docs.tipos.${d}`)).join(', '),
+              })}
+            </Text>
+            <Boton variante="secundario" onPress={irADocumentos}>
+              {t('prestador.solicitud.irDocumentos')}
+            </Boton>
+          </>
+        ),
+      )}
+      {paso(
+        perfil.codigoConductaAceptado,
+        t(perfil.codigoConductaAceptado ? 'prestador.conducta.aceptado' : 'prestador.solicitud.paso3'),
+        !perfil.codigoConductaAceptado && <CodigoConducta api={api} idioma={idioma} t={t} alAceptar={recargar} />,
+      )}
+      {paso(false, t('prestador.solicitud.paso4'))}
+      {paso(false, t('prestador.solicitud.paso5'))}
     </View>
   );
 }
@@ -2706,15 +3056,17 @@ const e = StyleSheet.create({
   textoRapido: { fontSize: letra.base, fontWeight: '700', color: color.primarioOscuro, textAlign: 'center' },
   opcion: {
     minHeight: tactil,
+    maxWidth: '100%',
     borderRadius: radio.pildora,
     borderWidth: 1.5,
     borderColor: color.bordeSuave,
     backgroundColor: color.tarjeta,
     paddingHorizontal: espacio(2),
+    paddingVertical: espacio(0.75),
     justifyContent: 'center',
   },
   opcionMarcada: { borderColor: color.primario, backgroundColor: color.primarioSuave },
-  opcionTexto: { fontSize: letra.base, color: color.texto },
+  opcionTexto: { fontSize: letra.base, color: color.texto, flexShrink: 1 },
   opcionTextoMarcada: { fontSize: letra.base, fontWeight: '700', color: color.primarioOscuro },
   anotado: { fontSize: letra.base, fontWeight: '700', color: color.exitoTexto },
   ficha: {
