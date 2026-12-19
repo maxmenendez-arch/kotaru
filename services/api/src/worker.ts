@@ -6,6 +6,7 @@ import { Redis } from 'ioredis';
 import { Pool } from 'pg';
 import { AppModule } from './app.module';
 import { vigilarConexiones } from './comun/conexiones';
+import { LIMPIEZA_TAREAS, purgarTerminadas } from './comun/limpieza-cola';
 import { RegistroNest, registro } from './comun/registro';
 import { AsignacionServicio } from './asignacion/asignacion.servicio';
 import { EjecucionServicio } from './ejecucion/ejecucion.servicio';
@@ -46,27 +47,29 @@ async function arrancar(): Promise<void> {
   const copias = app.get(CopiasServicio);
   const sistema = app.get(SistemaServicio);
 
+  // Primero se borran las tareas terminadas que sobran (D-120): con Redis lleno, nada más arranca.
+  const purga = await purgarTerminadas(conexion, COLA);
+  if (purga.completed || purga.failed)
+    log.info(`cola: borradas ${purga.completed} tareas terminadas y ${purga.failed} fallidas que sobraban`, purga);
   const cola = new Queue(COLA, { connection: conexion });
-  await cola.upsertJobScheduler('latido-minuto', { every: 60_000 }, { name: 'latido', data: {} });
-  await cola.upsertJobScheduler('asignacion-minuto', { every: 60_000 }, { name: 'asignacion', data: {} });
-  await cola.upsertJobScheduler('notificaciones-10s', { every: 10_000 }, { name: 'notificaciones', data: {} });
+  const plantilla = (name: string) => ({ name, data: {}, opts: LIMPIEZA_TAREAS });
+  await cola.upsertJobScheduler('latido-minuto', { every: 60_000 }, plantilla('latido'));
+  await cola.upsertJobScheduler('asignacion-minuto', { every: 60_000 }, plantilla('asignacion'));
+  await cola.upsertJobScheduler('notificaciones-10s', { every: 10_000 }, plantilla('notificaciones'));
   await cola.upsertJobScheduler(
     'conciliacion-diaria',
     { pattern: '0 4 * * *', tz: 'America/Havana' },
-    { name: 'conciliacion', data: {} },
+    plantilla('conciliacion'),
   );
   // Copia de seguridad diaria con prueba de restauración (F1-40, D-81), antes de la conciliación.
-  await cola.upsertJobScheduler(
-    'copia-diaria',
-    { pattern: '30 3 * * *', tz: 'America/Havana' },
-    { name: 'copia', data: {} },
-  );
+  await cola.upsertJobScheduler('copia-diaria', { pattern: '30 3 * * *', tz: 'America/Havana' }, plantilla('copia'));
   // Tras desplegar (o si una noche falló): sin copia buena en las últimas 26 h, una a los 2 minutos.
   // El jobId por día evita repetirla en cada reinicio.
   const reciente = await pool.query(
     `SELECT 1 FROM copia_seguridad WHERE restauracion = 'ok' AND creada_en > now() - interval '26 hours'`,
   );
-  if (!reciente.rowCount) await cola.add('copia', {}, { delay: 120_000, jobId: `copia-arranque-${hoyEnLaHabana()}` });
+  if (!reciente.rowCount)
+    await cola.add('copia', {}, { delay: 120_000, jobId: `copia-arranque-${hoyEnLaHabana()}`, ...LIMPIEZA_TAREAS });
   const trabajador = new Worker(
     COLA,
     async (trabajo) => {
@@ -119,7 +122,7 @@ async function arrancar(): Promise<void> {
         }
       }
     },
-    { connection: conexion, concurrency: 1 },
+    { connection: conexion, concurrency: 1, ...LIMPIEZA_TAREAS },
   );
   // Última vuelta de cada tarea y su resultado, para el estado del sistema en el panel (D-83).
   const anotar = (nombre: string, resultado: ResultadoTarea) =>
