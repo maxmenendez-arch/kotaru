@@ -185,7 +185,6 @@ describe.skipIf(!url)('alta y verificación de prestadores (con Postgres)', () =
     expect(r.json().faltan).toEqual([
       'carne_identidad',
       'selfie',
-      'antecedentes_penales',
       'titulo_enfermeria',
       'codigo_conducta',
       'entrevista',
@@ -245,5 +244,75 @@ describe.skipIf(!url)('alta y verificación de prestadores (con Postgres)', () =
     });
     const { rows } = await pool.query(`SELECT accion FROM auditoria WHERE entidad = 'prestador' ORDER BY id`);
     expect(rows.map((x) => x.accion)).toEqual(['cambiar_estado_prestador', 'cambiar_estado_prestador']);
+  });
+
+  it('sin antecedentes se aprueba igual y abre un plazo de 90 días que no se reinicia (D-121)', async () => {
+    await usuario('lidia', ['cliente']);
+    expect(
+      (
+        await pedir('POST', '/prestadores/solicitud', 'lidia', {
+          nombre: 'Lidia Sintética',
+          sexo: 'mujer',
+          tipo: 'enfermeria',
+          municipios: ['Cerro'],
+          servicios: ['cuidados_basicos_enfermeria'],
+          capacidades: [],
+        })
+      ).statusCode,
+    ).toBe(201);
+    for (const [tipo, datos, mime] of [
+      ['carne_identidad', JPEG, 'image/jpeg'],
+      ['selfie', PNG, 'image/png'],
+      ['titulo_enfermeria', PDF, 'application/pdf'],
+    ] as const) {
+      const r = await app.inject({
+        method: 'POST',
+        url: `/api/v1/prestadores/yo/documentos?tipo=${tipo}`,
+        payload: datos,
+        headers: { authorization: `Bearer ${t.lidia}`, 'content-type': mime },
+      });
+      await pedir('POST', `/documentos/${r.json().id}/revision`, 'verificadora', { decision: 'aprobado' });
+    }
+    await pedir('POST', '/prestadores/yo/codigo-conducta', 'lidia');
+    const aprobar = () =>
+      pedir('POST', `/prestadores/${id.lidia}/estado`, 'coordinador', {
+        estado: 'aprobado',
+        motivo: 'Entrevista y prueba superadas',
+        entrevistaOk: true,
+        pruebaOk: true,
+      });
+    expect((await aprobar()).json()).toEqual({ estado: 'aprobado' });
+    const { rows } = await pool.query<{ hoy: string }>(
+      `SELECT to_char((now() AT TIME ZONE 'America/Havana')::date + 90, 'YYYY-MM-DD') AS hoy`,
+    );
+    const limite = rows[0]!.hoy;
+    expect((await pedir('GET', '/prestadores/yo', 'lidia')).json()).toMatchObject({
+      estado: 'aprobado',
+      antecedentesVerificados: null,
+      antecedentesLimite: limite,
+    });
+    expect((await pedir('GET', `/prestadores/${id.lidia}`, 'verificadora')).json().antecedentesLimite).toBe(limite);
+    // Yanet aprobó con antecedentes: sin plazo.
+    expect((await pedir('GET', '/prestadores/yo', 'yanet')).json().antecedentesLimite).toBeNull();
+    // A 90 días no sale en «por vencer» a 30 días; a 10 días sí.
+    const porVencer = async () => (await pedir('GET', '/verificacion/por-vencer?dias=30', 'verificadora')).json();
+    expect((await porVencer()).antecedentes).toEqual([]);
+    await pool.query(`UPDATE prestador SET antecedentes_limite = antecedentes_limite - 80 WHERE usuario_id = $1`, [
+      id.lidia,
+    ]);
+    expect((await porVencer()).antecedentes).toEqual([
+      { id: id.lidia, nombre: 'Lidia Sintética', limite: expect.any(String), enRevision: false },
+    ]);
+    // Suspender y volver a aprobar no reinicia el plazo.
+    await pedir('POST', `/prestadores/${id.lidia}/estado`, 'coordinador', {
+      estado: 'suspendido',
+      motivo: 'Prueba de plazo',
+    });
+    expect((await aprobar()).json()).toEqual({ estado: 'aprobado' });
+    const tras = await pool.query(
+      `SELECT antecedentes_limite = (now() AT TIME ZONE 'America/Havana')::date + 10 AS igual FROM prestador WHERE usuario_id = $1`,
+      [id.lidia],
+    );
+    expect(tras.rows[0].igual).toBe(true);
   });
 });

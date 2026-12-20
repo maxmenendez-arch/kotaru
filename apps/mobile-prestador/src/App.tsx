@@ -96,6 +96,8 @@ import {
 } from './disponibilidad';
 import type { ColaAbierta } from './cola-cifrada';
 import {
+  AVISOS_GRAVES,
+  avisoAntecedentesUrgente,
   avisosDocumentos,
   documentosEnPantalla,
   hoyHabana,
@@ -107,6 +109,7 @@ import {
   type DocumentoEnPantalla,
   type PerfilPropio,
   requisitosPendientes,
+  situacionAntecedentes,
   type TipoDocumento,
 } from './documentos';
 import { abrirColaDelDispositivo } from './cola-dispositivo';
@@ -233,6 +236,11 @@ export default function App() {
       setFase(null);
     }
   }, [estado, cargarPerfil]);
+  // Al volver a «Ofertas» o «Agenda» se relee el perfil: el aviso de antecedentes (D-121) cambia al subirlos.
+  useEffect(() => {
+    if (estado === 'dentro' && fase === 'aprobada' && (pestana === 'ofertas' || pestana === 'agenda'))
+      void cargarPerfil();
+  }, [estado, fase, pestana, cargarPerfil]);
   const pestanas = pestanasDe(fase);
   useEffect(() => {
     if (pestanas.length && !pestanas.includes(pestana)) setPestana(pestanas[0]!);
@@ -375,6 +383,9 @@ export default function App() {
             ))}
           </ScrollView>
           {fase === null && <Text style={[e.suave, e.pie]}>…</Text>}
+          {fase === 'aprobada' && perfil && (pestana === 'ofertas' || pestana === 'agenda') && (
+            <AvisoAntecedentes perfil={perfil} t={t} irADocumentos={() => setPestana('documentos')} />
+          )}
           {fase === 'sin_solicitud' && (
             <QuieroTrabajar api={api} idioma={idioma} t={t} alEnviar={() => void cargarPerfil()} />
           )}
@@ -1408,6 +1419,7 @@ function MiSolicitud({
 }: Props & { perfil: PerfilPropio; recargar: () => void; irADocumentos: () => void }) {
   const faltan = requisitosPendientes(perfil);
   const documentos = faltan.filter((x): x is TipoDocumento => x !== 'codigo_conducta');
+  const antecedentes = situacionAntecedentes(perfil, hoyHabana()).clave;
   const estado = (['solicitud', 'entrevista', 'rechazado', 'suspendido', 'baja'] as const).find(
     (x) => x === perfil.estado,
   );
@@ -1450,6 +1462,35 @@ function MiSolicitud({
           </>
         ),
       )}
+      <View style={e.tarjeta}>
+        <View style={e.fila}>
+          <Etiqueta
+            grupo={antecedentes === 'verificados' ? 'exito' : antecedentes === 'enRevision' ? 'activo' : 'neutro'}
+          >
+            {t(
+              antecedentes === 'verificados'
+                ? 'prestador.solicitud.hecho'
+                : antecedentes === 'enRevision'
+                  ? 'prestador.solicitud.enRevision'
+                  : 'prestador.solicitud.puedeEsperar',
+            )}
+          </Etiqueta>
+        </View>
+        <Text style={e.texto}>
+          {t(
+            antecedentes === 'verificados'
+              ? 'prestador.solicitud.antecedentesHecho'
+              : antecedentes === 'enRevision'
+                ? 'prestador.solicitud.antecedentesEnRevision'
+                : 'prestador.solicitud.antecedentes',
+          )}
+        </Text>
+        {antecedentes !== 'verificados' && antecedentes !== 'enRevision' && documentos.length === 0 && (
+          <Boton variante="secundario" onPress={irADocumentos}>
+            {t('prestador.solicitud.irDocumentos')}
+          </Boton>
+        )}
+      </View>
       {paso(
         perfil.codigoConductaAceptado,
         t(perfil.codigoConductaAceptado ? 'prestador.conducta.aceptado' : 'prestador.solicitud.paso3'),
@@ -1979,11 +2020,34 @@ function textoSexo(sexo: string | null, t: T): string {
 }
 
 function textoAviso(a: Aviso, t: T): string {
-  if ('n' in a) return t(`prestador.docs.avisos.${a.clave}`, { n: a.n });
-  if ('fecha' in a) return t(`prestador.docs.avisos.${a.clave}`, { fecha: a.fecha });
-  return t('prestador.docs.avisos.requisitos', {
-    lista: a.faltan.map((f) => t(`prestador.docs.tipos.${f}`)).join(', '),
-  });
+  if (a.clave === 'requisitos')
+    return t('prestador.docs.avisos.requisitos', {
+      lista: a.faltan.map((f) => t(`prestador.docs.tipos.${f}`)).join(', '),
+    });
+  const variables: Record<string, string | number> = {};
+  if ('n' in a) variables.n = a.n;
+  if ('fecha' in a) variables.fecha = a.fecha;
+  return t(`prestador.docs.avisos.${a.clave}`, variables);
+}
+
+/**
+ * Aviso de arriba de «Ofertas» y «Agenda» (D-121): el plazo del certificado de antecedentes penales vence en
+ * 30 días o menos, ya venció o el certificado no es válido. Lleva a «Documentos» para subirlo.
+ */
+function AvisoAntecedentes({ perfil, t, irADocumentos }: { perfil: PerfilPropio; t: T; irADocumentos: () => void }) {
+  const a = avisoAntecedentesUrgente(perfil, hoyHabana());
+  if (!a) return null;
+  const grave = AVISOS_GRAVES.has(a.clave);
+  return (
+    <View style={[e.avisoBloque, grave ? e.barraPeligro : e.barraAtencion, e.pie]}>
+      <Text style={grave ? e.error : e.avisoFuerte} accessibilityLiveRegion="polite">
+        {textoAviso(a, t)}
+      </Text>
+      <Boton variante="secundario" onPress={irADocumentos}>
+        {t('prestador.docs.avisos.subirAntecedentes')}
+      </Boton>
+    </View>
+  );
 }
 
 function textoVencimiento(d: DocumentoEnPantalla, t: T): string | null {
@@ -2011,7 +2075,7 @@ function Documentos({ api, idioma, t, alPerderSesion }: Props & { alPerderSesion
       </Text>
       {textoDeError && <Text style={e.error}>{textoDeError}</Text>}
       {avisos.map((a) => {
-        const grave = a.clave === 'vencidos' || a.clave === 'reverificarVencida';
+        const grave = AVISOS_GRAVES.has(a.clave);
         return (
           <View key={a.clave} style={[e.avisoBloque, grave ? e.barraPeligro : e.barraAtencion]}>
             <Text style={grave ? e.error : e.avisoFuerte} accessibilityLiveRegion="polite">

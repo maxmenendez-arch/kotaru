@@ -25,7 +25,8 @@ export const es = {
     comoFunciona: 'Cómo funciona',
     pilares: {
       verificados: 'Prestadores verificados',
-      verificadosTexto: 'Revisamos títulos, certificaciones y antecedentes antes de aprobar a cada persona.',
+      verificadosTexto:
+        'Revisamos identidad, títulos y certificaciones antes de aprobar a cada persona, y exigimos el certificado de antecedentes penales en sus primeros 90 días.',
       justa: 'Asignación justa',
       justaTexto: 'Cada solicitud se ofrece por orden y con tiempo límite; quien ya cuidó a tu familiar va primero.',
       bitacora: 'Bitácora para la familia',
@@ -686,6 +687,12 @@ export const es = {
     estadoActual: 'Estado: {estado}',
     codigoConducta: 'Código de conducta aceptado',
     antecedentes: 'Antecedentes verificados',
+    antecedentesPlazo: 'Antecedentes penales: pendientes · plazo hasta el {fecha}',
+    antecedentesVencido: 'Antecedentes penales: el plazo venció el {fecha} · no recibe ofertas nuevas',
+    antecedentesSinVerificar: 'Antecedentes penales: no verificados · no recibe ofertas nuevas',
+    antecedentesEnRevision: 'Antecedentes penales: presentado, falta revisarlo · sigue recibiendo ofertas',
+    antecedentesAlAprobar:
+      'El certificado de antecedentes penales no hace falta para aprobar: al aprobar sin él, tendrá 90 días para presentarlo o dejará de recibir ofertas nuevas.',
     entrevistaOk: 'Entrevista superada',
     pruebaOk: 'Prueba práctica superada',
     si: 'sí',
@@ -723,7 +730,7 @@ export const es = {
     faltaMotivoEstado: 'Escribe el motivo (al menos 3 caracteres).',
     estadoCambiado: 'Estado cambiado. Queda en la auditoría.',
     faltanRequisitos:
-      'No se puede aprobar todavía: faltan requisitos (documentos aprobados, antecedentes, código de conducta, entrevista o prueba).',
+      'No se puede aprobar todavía: faltan requisitos (documentos aprobados, código de conducta, entrevista o prueba).',
     catalogo: 'Catálogo',
     catalogoAyuda:
       'Un servicio solo se ofrece activo, con base legal registrada y autorización vigente. Lo legal sin confirmar queda «pendiente de validación legal».',
@@ -753,6 +760,7 @@ export const es = {
       cuenta_inactiva: 'cuenta inactiva',
       sin_verificar: 'sin verificar',
       documentos_vencidos: 'documentos vencidos',
+      antecedentes_sin_presentar: 'venció su plazo de antecedentes penales sin presentarlos',
       servicio_no_habilitado: 'servicio no habilitado',
       sin_certificacion: 'sin la certificación que exige el servicio',
       sexo_no_coincide: 'no coincide con la preferencia de sexo',
@@ -819,7 +827,7 @@ export const es = {
     alta: {
       titulo: 'Quiero trabajar con enfermera24',
       intro:
-        'Cuéntanos quién eres y dónde puedes trabajar. Después subes tus documentos, aceptas el código de conducta y la coordinación te llama para una entrevista y una prueba corta. Cuando todo esté, te aprobamos y empiezas a recibir ofertas.',
+        'Cuéntanos quién eres y dónde puedes trabajar. Después subes tus documentos, aceptas el código de conducta y la coordinación te llama para una entrevista y una prueba corta. Cuando todo esté, te aprobamos y empiezas a recibir ofertas. El certificado de antecedentes penales puedes presentarlo después: tienes 90 días desde tu aprobación.',
       nombre: 'Nombre y apellidos',
       sexo: 'Sexo',
       tipo: '¿Qué haces?',
@@ -869,8 +877,7 @@ export const es = {
       },
       pasos: 'Lo que falta para aprobarte',
       paso1: 'Datos y referencias enviados',
-      paso2:
-        'Documentos: carné de identidad, una foto tuya, tu título o certificado y el certificado de antecedentes penales',
+      paso2: 'Documentos: carné de identidad, una foto tuya y tu título o certificado',
       paso2Falta: 'Aún falta: {lista}.',
       irDocumentos: 'Subir mis documentos',
       paso3: 'Código de conducta aceptado',
@@ -878,6 +885,12 @@ export const es = {
       paso5: 'Aprobación: entonces verás «Ofertas» y «Agenda»',
       hecho: 'Hecho',
       pendiente: 'Pendiente',
+      enRevision: 'En revisión',
+      puedeEsperar: 'Puede esperar',
+      antecedentes:
+        'Certificado de antecedentes penales: puedes empezar sin él. Tienes 90 días desde tu aprobación para subirlo; si no lo presentas a tiempo, dejas de recibir ofertas nuevas hasta presentarlo.',
+      antecedentesEnRevision: 'Certificado de antecedentes penales: lo recibimos y lo estamos revisando.',
+      antecedentesHecho: 'Certificado de antecedentes penales verificado.',
       aprobada: 'Ya estás aprobada o aprobado. Si aún no ves «Ofertas» y «Agenda», sal y vuelve a entrar.',
     },
     conducta: {
@@ -1024,6 +1037,20 @@ export const es = {
         reverificarVencida: 'Tu reverificación anual venció el {fecha}: llama a la coordinación.',
         reverificarPronto: 'Tu reverificación anual es antes del {fecha}.',
         requisitos: 'Para aprobarte aún falta: {lista}.',
+        antecedentesAlAprobar:
+          'El certificado de antecedentes penales no hace falta para empezar: tendrás 90 días desde tu aprobación para subirlo.',
+        antecedentesPlazo:
+          'Sube tu certificado de antecedentes penales a más tardar el {fecha} (quedan {n} días). Si no, dejarás de recibir ofertas nuevas hasta presentarlo.',
+        antecedentesManana:
+          'Mañana ({fecha}) es el último día para subir tu certificado de antecedentes penales. Si no, dejarás de recibir ofertas nuevas.',
+        antecedentesHoy:
+          'Hoy ({fecha}) es el último día para subir tu certificado de antecedentes penales. Si no, dejarás de recibir ofertas nuevas.',
+        antecedentesVencido:
+          'Venció el plazo de tu certificado de antecedentes penales ({fecha}). No recibes ofertas nuevas hasta que lo subas; los turnos que ya tienes se mantienen.',
+        antecedentesSinVerificar:
+          'Tu certificado de antecedentes penales no está verificado. No recibes ofertas nuevas hasta que subas uno válido.',
+        antecedentesEnRevision: 'Recibimos tu certificado de antecedentes penales y lo estamos revisando.',
+        subirAntecedentes: 'Subir mi certificado',
       },
       subir: {
         titulo: 'Subir un documento',

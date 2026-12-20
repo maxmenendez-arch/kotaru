@@ -8,6 +8,7 @@ import {
 } from '@e24/asignacion';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import { hoyEnLaHabana } from '../catalogo/catalogo.servicio';
 import type { ValorConfiguracion } from '../configuracion/claves';
 import { ConfiguracionServicio } from '../configuracion/configuracion.servicio';
 import { PG_POOL } from '../db/tokens';
@@ -569,9 +570,16 @@ export class AsignacionServicio {
                 false AS incidencia,
                 -- Deuda de efectivo: solo la del libro contable (F1-20), nunca una columna aparte.
                 (SELECT coalesce(sum(m.importe_centavos), 0) FROM movimiento_contable m
-                  WHERE m.cuenta_id = 'prestador:' || p.usuario_id || ':deuda_efectivo') AS deuda_centavos
+                  WHERE m.cuenta_id = 'prestador:' || p.usuario_id || ':deuda_efectivo') AS deuda_centavos,
+                -- D-121: plazo de antecedentes terminado (el último día aún vale) sin verificarlos ni uno en revisión.
+                (p.antecedentes_verificados IS NOT TRUE
+                  AND (p.antecedentes_limite IS NULL OR p.antecedentes_limite < $1::date)
+                  AND NOT EXISTS (SELECT 1 FROM documento_verificacion d WHERE d.prestador_id = p.usuario_id
+                                     AND d.tipo = 'antecedentes_penales' AND d.estado = 'pendiente' AND d.borrado_en IS NULL)
+                ) AS antecedentes_sin_presentar
            FROM prestador p JOIN usuario u ON u.id = p.usuario_id
           WHERE p.estado = 'aprobado' AND u.estado = 'activo'`,
+        [hoyEnLaHabana(new Date(ahora))],
       )
     ).rows;
     const prestadores: Prestador[] = [];
@@ -584,7 +592,9 @@ export class AsignacionServicio {
       prestadores.push({
         id: p.usuario_id,
         activo: true,
-        verificado: p.estado === 'aprobado' && p.antecedentes_verificados === true,
+        // Aprobado = verificado (identidad, formación, entrevista y prueba); los antecedentes van aparte (D-121).
+        verificado: p.estado === 'aprobado',
+        antecedentesSinPresentar: p.antecedentes_sin_presentar === true,
         documentosVigentesHasta: p.docs_vencen ? new Date(p.docs_vencen).getTime() + DIA : ahora + 3650 * DIA,
         sexo: p.sexo,
         servicios: p.servicios,

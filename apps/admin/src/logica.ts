@@ -408,6 +408,8 @@ export interface Expediente {
   servicios: string[];
   certificaciones: string[];
   antecedentesVerificados: boolean | null;
+  /** Último día para presentar los antecedentes penales (D-121); null si no hay plazo abierto. */
+  antecedentesLimite?: string | null;
   codigoConductaAceptado: boolean;
   entrevistaOk: boolean | null;
   pruebaOk: boolean | null;
@@ -417,6 +419,29 @@ export interface Expediente {
 export interface PorVencer {
   documentos: Array<{ id: string; prestadorId: string; tipo: string; vencimiento: string; nombre?: string }>;
   reverificacion: Array<{ id: string; nombre: string; reverificarAntes: string }>;
+  /** Aprobados sin antecedentes verificados cuyo plazo vence pronto o ya venció (D-121). */
+  antecedentes?: Array<{ id: string; nombre: string; limite: string | null; enRevision: boolean }>;
+}
+
+/**
+ * Cómo va el certificado de antecedentes penales de un prestador (D-121) para el panel, con la clave de
+ * texto `panel.antecedentes*`: no frena la aprobación y, sin él, la aprobación abre 90 días para presentarlo.
+ * `hoy` en fecha de La Habana (AAAA-MM-DD); el último día del plazo aún vale.
+ */
+export function situacionAntecedentesPanel(
+  p: { estado: string; antecedentesVerificados: boolean | null; limite: string | null; enRevision: boolean },
+  hoy: string,
+):
+  | 'verificados'
+  | 'antecedentesEnRevision'
+  | 'antecedentesPlazo'
+  | 'antecedentesVencido'
+  | 'antecedentesSinVerificar'
+  | 'antecedentesAlAprobar' {
+  if (p.antecedentesVerificados === true) return 'verificados';
+  if (p.enRevision) return 'antecedentesEnRevision';
+  if (p.limite) return p.limite < hoy ? 'antecedentesVencido' : 'antecedentesPlazo';
+  return p.estado === 'aprobado' || p.estado === 'suspendido' ? 'antecedentesSinVerificar' : 'antecedentesAlAprobar';
 }
 
 /* ── Panel 2 (F1-33): catálogo ───────────────────────────────────────────────────────────── */

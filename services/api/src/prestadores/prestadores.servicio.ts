@@ -72,6 +72,12 @@ export const cambioEstado = z.object({
 });
 
 const ESTADOS_VERIFICADOR = ['entrevista', 'aprobado', 'rechazado'];
+/**
+ * Días que tiene para presentar el certificado de antecedentes penales quien se aprueba sin él (D-121):
+ * sacarlo en Cuba puede tardar, así que no frena el alta. Si el plazo termina sin uno presentado, deja de
+ * recibir ofertas nuevas hasta presentarlo (filtro `antecedentes_sin_presentar` del motor).
+ */
+export const PLAZO_ANTECEDENTES_DIAS = 90;
 const SEGUNDOS_ENLACE = 300;
 
 /**
@@ -80,8 +86,9 @@ const SEGUNDOS_ENLACE = 300;
  * - El verificador ve cada documento por enlace firmado de 5 minutos (auditado) y lo aprueba
  *   o rechaza. Aprobar un título da la certificación; los antecedentes penales solo dejan
  *   «verificado sí/no» y la fecha, y el archivo se borra.
- * - Se aprueba al prestador solo con identidad, selfie, antecedentes, formación según su tipo,
- *   código de conducta, entrevista y prueba superadas. Al aprobarlo recibe el rol `prestador`.
+ * - Se aprueba al prestador solo con identidad, selfie, formación según su tipo, código de conducta,
+ *   entrevista y prueba superadas. Al aprobarlo recibe el rol `prestador`. Los antecedentes penales no
+ *   frenan el alta (D-121): sin ellos verificados, la aprobación abre un plazo de 90 días para presentarlos.
  */
 @Injectable()
 export class PrestadoresServicio {
@@ -175,6 +182,7 @@ export class PrestadoresServicio {
     const p = await this.pool.query(
       `SELECT nombre, sexo, tipo, municipios, servicios, certificaciones, capacidades, estado, en_periodo_prueba AS "enPeriodoPrueba",
               antecedentes_verificados AS "antecedentesVerificados", codigo_conducta_aceptado_en IS NOT NULL AS "codigoConductaAceptado",
+              to_char(antecedentes_limite, 'YYYY-MM-DD') AS "antecedentesLimite",
               to_char(reverificar_antes, 'YYYY-MM-DD') AS "reverificarAntes"
          FROM prestador WHERE usuario_id = $1`,
       [yo.usuarioId],
@@ -220,6 +228,7 @@ export class PrestadoresServicio {
       `SELECT usuario_id AS id, nombre, sexo, tipo, figura_legal AS "figuraLegal", municipios, servicios, certificaciones, capacidades,
               estado, motivo_estado AS "motivoEstado", antecedentes_verificados AS "antecedentesVerificados",
               to_char(antecedentes_fecha, 'YYYY-MM-DD') AS "antecedentesFecha",
+              to_char(antecedentes_limite, 'YYYY-MM-DD') AS "antecedentesLimite",
               codigo_conducta_aceptado_en IS NOT NULL AS "codigoConductaAceptado", entrevista_ok AS "entrevistaOk", prueba_ok AS "pruebaOk",
               referencias_cifradas
          FROM prestador WHERE usuario_id = $1`,
@@ -335,7 +344,6 @@ export class PrestadoresServicio {
         const aprobados: string[] = p.aprobados;
         if (!aprobados.includes('carne_identidad')) faltan.push('carne_identidad');
         if (!aprobados.includes('selfie')) faltan.push('selfie');
-        if (p.antecedentes_verificados !== true) faltan.push('antecedentes_penales');
         if (p.tipo === 'enfermeria' && !p.certificaciones.includes('titulo_enfermeria'))
           faltan.push('titulo_enfermeria');
         if (
@@ -349,12 +357,15 @@ export class PrestadoresServicio {
         if (!pruebaOk) faltan.push('prueba_conocimientos');
         if (faltan.length) throw new UnprocessableEntityException({ error: 'faltan_requisitos', faltan });
       }
+      // Sin antecedentes verificados, la primera aprobación abre el plazo; volver a aprobar no lo reinicia.
       await cl.query(
         `UPDATE prestador SET estado = $2, motivo_estado = $3, entrevista_ok = $4, prueba_ok = $5,
             aprobado_en = CASE WHEN $2 = 'aprobado' THEN coalesce(aprobado_en, now()) ELSE aprobado_en END,
-            reverificar_antes = CASE WHEN $2 = 'aprobado' THEN (now() + interval '1 year')::date ELSE reverificar_antes END
+            reverificar_antes = CASE WHEN $2 = 'aprobado' THEN (now() + interval '1 year')::date ELSE reverificar_antes END,
+            antecedentes_limite = CASE WHEN $2 = 'aprobado' AND antecedentes_verificados IS NOT TRUE AND aprobado_en IS NULL
+                                       THEN $6::date + $7::int ELSE antecedentes_limite END
           WHERE usuario_id = $1`,
-        [prestadorId, c.estado, c.motivo, entrevistaOk, pruebaOk],
+        [prestadorId, c.estado, c.motivo, entrevistaOk, pruebaOk, hoyEnLaHabana(), PLAZO_ANTECEDENTES_DIAS],
       );
       if (c.estado === 'aprobado') {
         await cl.query(
@@ -376,7 +387,7 @@ export class PrestadoresServicio {
     });
   }
 
-  /** Documentos que vencen pronto y prestadores a reverificar (aviso anual). */
+  /** Documentos que vencen pronto, prestadores a reverificar (aviso anual) y plazos de antecedentes (D-121). */
   async porVencer(dias: number) {
     const hoy = hoyEnLaHabana();
     const documentos = await this.pool.query(
@@ -391,7 +402,19 @@ export class PrestadoresServicio {
         WHERE estado = 'aprobado' AND reverificar_antes <= $1::date + $2::int ORDER BY reverificar_antes`,
       [hoy, dias],
     );
-    return { documentos: documentos.rows, reverificacion: prestadores.rows };
+    // Aprobados sin antecedentes verificados (D-121): el plazo vence pronto o ya venció. «enRevision» si
+    // ya presentó uno y falta revisarlo (entonces sigue recibiendo ofertas aunque el plazo haya pasado).
+    const antecedentes = await this.pool.query(
+      `SELECT p.usuario_id AS id, p.nombre, to_char(p.antecedentes_limite, 'YYYY-MM-DD') AS limite,
+              EXISTS (SELECT 1 FROM documento_verificacion d WHERE d.prestador_id = p.usuario_id
+                         AND d.tipo = 'antecedentes_penales' AND d.estado = 'pendiente' AND d.borrado_en IS NULL) AS "enRevision"
+         FROM prestador p
+        WHERE p.estado = 'aprobado' AND p.antecedentes_verificados IS NOT TRUE
+          AND (p.antecedentes_limite IS NULL OR p.antecedentes_limite <= $1::date + $2::int)
+        ORDER BY p.antecedentes_limite NULLS FIRST, p.nombre`,
+      [hoy, dias],
+    );
+    return { documentos: documentos.rows, reverificacion: prestadores.rows, antecedentes: antecedentes.rows };
   }
 
   private async documentos(prestadorId: string) {

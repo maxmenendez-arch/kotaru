@@ -16,6 +16,7 @@ import {
   motivoEstadoValido,
   puedeRevisarDocumentos,
   puedeVerVerificacion,
+  situacionAntecedentesPanel,
   valorEnPalabras,
 } from './logica';
 import { vistasPara } from './Panel';
@@ -108,6 +109,36 @@ describe('verificación de prestadores en el panel (F1-33)', () => {
     expect(coord).toContain('File of Ana Prueba');
     expect(coord).not.toContain('Approve</button>');
     expect(coord).toContain('suspended');
+  });
+
+  it('antecedentes penales (D-121): no frenan la aprobación; el expediente dice el plazo o que venció', () => {
+    const base = { estado: 'aprobado', antecedentesVerificados: null, limite: null, enRevision: false };
+    const hoy = '2027-01-10';
+    expect(situacionAntecedentesPanel({ ...base, antecedentesVerificados: true }, hoy)).toBe('verificados');
+    expect(situacionAntecedentesPanel({ ...base, limite: '2027-01-09', enRevision: true }, hoy)).toBe(
+      'antecedentesEnRevision',
+    );
+    expect(situacionAntecedentesPanel({ ...base, limite: hoy }, hoy)).toBe('antecedentesPlazo');
+    expect(situacionAntecedentesPanel({ ...base, limite: '2027-01-09' }, hoy)).toBe('antecedentesVencido');
+    expect(situacionAntecedentesPanel(base, hoy)).toBe('antecedentesSinVerificar');
+    expect(situacionAntecedentesPanel({ ...base, estado: 'entrevista' }, hoy)).toBe('antecedentesAlAprobar');
+    const api = new Api('/api/v1', async () => new Response('{}'));
+    const vista = (e: Partial<Expediente>) =>
+      renderToStaticMarkup(
+        <VistaExpediente
+          api={api}
+          idioma="es-CU"
+          expediente={expediente(e)}
+          roles={['coordinador']}
+          alCambiar={() => {}}
+        />,
+      );
+    expect(vista({})).toContain('tendrá 90 días para presentarlo');
+    expect(vista({ estado: 'aprobado', antecedentesLimite: '2099-03-20' })).toContain('plazo hasta el 2099-03-20');
+    const vencido = vista({ estado: 'aprobado', antecedentesLimite: '2020-03-20' });
+    expect(vencido).toContain('el plazo venció el 2020-03-20');
+    expect(vencido).toContain('detalle--peligro');
+    expect(vista({ antecedentesVerificados: true })).not.toContain('Antecedentes penales:');
   });
 
   it('estados y valores de la API en etiquetas y en palabras del idioma del panel (D-110)', () => {

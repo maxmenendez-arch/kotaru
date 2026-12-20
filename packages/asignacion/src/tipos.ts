@@ -23,6 +23,11 @@ export interface Prestador {
   verificado: boolean;
   /** Fecha de caducidad del primer documento que vence; null si falta alguno obligatorio. */
   documentosVigentesHasta: number | null;
+  /**
+   * Terminó su plazo para presentar el certificado de antecedentes penales sin haber presentado uno
+   * (D-121): deja de recibir ofertas nuevas hasta presentarlo. Se calcula al evaluar; ausente = no.
+   */
+  antecedentesSinPresentar?: boolean;
   sexo: Sexo;
   /** Códigos de servicio del catálogo que está habilitado a prestar. */
   servicios: string[];
@@ -91,6 +96,7 @@ export type MotivoDescarte =
   | 'cuenta_inactiva'
   | 'sin_verificar'
   | 'documentos_vencidos'
+  | 'antecedentes_sin_presentar'
   | 'servicio_no_habilitado'
   | 'sin_certificacion'
   | 'sexo_no_coincide'

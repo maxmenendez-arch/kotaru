@@ -33,6 +33,8 @@ export interface PerfilPropio {
   estado: string;
   certificaciones: string[];
   antecedentesVerificados: boolean | null;
+  /** Último día para presentar el certificado de antecedentes penales (D-121); null si no hay plazo abierto. */
+  antecedentesLimite?: string | null;
   codigoConductaAceptado: boolean;
   reverificarAntes: string | null;
   documentos: DocumentoPropio[];
@@ -86,15 +88,15 @@ export function documentosEnPantalla(docs: DocumentoPropio[] | undefined, hoy: s
 
 /**
  * Requisitos que aún faltan para la aprobación, con las mismas reglas que la API (`faltan_requisitos`):
- * carné y selfie aprobados, antecedentes verificados, título (enfermería) o certificado de cuidadores o
- * título (cuidado) y el código de conducta. La entrevista y la prueba las marca el verificador y no se ven aquí.
+ * carné y selfie aprobados, título (enfermería) o certificado de cuidadores o título (cuidado) y el código
+ * de conducta. La entrevista y la prueba las marca el verificador y no se ven aquí. Los antecedentes
+ * penales no frenan la aprobación (D-121): van aparte, en `situacionAntecedentes`.
  */
 export function requisitosPendientes(p: PerfilPropio): Array<TipoDocumento | 'codigo_conducta'> {
   const aprobados = new Set(p.documentos.filter((d) => !d.borrado && d.estado === 'aprobado').map((d) => d.tipo));
   const faltan: Array<TipoDocumento | 'codigo_conducta'> = [];
   if (!aprobados.has('carne_identidad')) faltan.push('carne_identidad');
   if (!aprobados.has('selfie')) faltan.push('selfie');
-  if (p.antecedentesVerificados !== true) faltan.push('antecedentes_penales');
   if (p.tipo === 'enfermeria' && !p.certificaciones.includes('titulo_enfermeria')) faltan.push('titulo_enfermeria');
   if (p.tipo === 'cuidado' && !p.certificaciones.some((c) => c === 'escuela_cuidadores' || c === 'titulo_enfermeria'))
     faltan.push('certificado_cuidadores');
@@ -102,14 +104,85 @@ export function requisitosPendientes(p: PerfilPropio): Array<TipoDocumento | 'co
   return faltan;
 }
 
+/** Días que tiene para presentar el certificado de antecedentes penales desde su aprobación (D-121, igual que la API). */
+export const PLAZO_ANTECEDENTES_DIAS = 90;
+
+/**
+ * Certificado de antecedentes penales (D-121): no hace falta para empezar. Al aprobarla sin él, la API abre
+ * un plazo de 90 días (`antecedentesLimite`, ese día aún vale); si termina sin uno presentado, deja de recibir
+ * ofertas nuevas hasta presentarlo. Uno subido y aún sin revisar cuenta como presentado.
+ */
+export type Antecedentes =
+  | { clave: 'verificados' | 'enRevision' | 'alAprobar' | 'sinVerificar' }
+  | { clave: 'plazo'; fecha: string; dias: number }
+  | { clave: 'vencido'; fecha: string };
+
+export function situacionAntecedentes(p: PerfilPropio, hoy: string): Antecedentes {
+  if (p.antecedentesVerificados === true) return { clave: 'verificados' };
+  if (p.documentos.some((d) => d.tipo === 'antecedentes_penales' && d.estado === 'pendiente' && !d.borrado))
+    return { clave: 'enRevision' };
+  if (p.antecedentesLimite) {
+    const dias = diasEntre(hoy, p.antecedentesLimite);
+    return dias < 0
+      ? { clave: 'vencido', fecha: p.antecedentesLimite }
+      : { clave: 'plazo', fecha: p.antecedentesLimite, dias };
+  }
+  // Aprobada sin plazo abierto: se lo rechazaron después de verificarlo; sin uno válido no hay ofertas nuevas.
+  return p.estado === 'aprobado' || p.estado === 'suspendido' ? { clave: 'sinVerificar' } : { clave: 'alAprobar' };
+}
+
 export type Aviso =
   | { clave: 'vencidos' | 'porVencer'; n: number }
   | { clave: 'reverificarVencida' | 'reverificarPronto'; fecha: string }
-  | { clave: 'requisitos'; faltan: Array<TipoDocumento | 'codigo_conducta'> };
+  | { clave: 'requisitos'; faltan: Array<TipoDocumento | 'codigo_conducta'> }
+  | { clave: 'antecedentesPlazo'; fecha: string; n: number }
+  | { clave: 'antecedentesVencido' | 'antecedentesHoy' | 'antecedentesManana'; fecha: string }
+  | { clave: 'antecedentesEnRevision' | 'antecedentesAlAprobar' | 'antecedentesSinVerificar' };
+
+/** Avisos que se pintan en rojo: sin ellos no llegan ofertas nuevas. */
+export const AVISOS_GRAVES: ReadonlySet<Aviso['clave']> = new Set([
+  'vencidos',
+  'reverificarVencida',
+  'antecedentesVencido',
+  'antecedentesSinVerificar',
+]);
+
+/** Aviso del certificado de antecedentes penales para la pestaña «Documentos»; null si ya está verificado. */
+export function avisoAntecedentes(p: PerfilPropio, hoy: string): Aviso | null {
+  const a = situacionAntecedentes(p, hoy);
+  switch (a.clave) {
+    case 'verificados':
+      return null;
+    case 'enRevision':
+      return { clave: 'antecedentesEnRevision' };
+    case 'alAprobar':
+      return p.estado === 'solicitud' || p.estado === 'entrevista' ? { clave: 'antecedentesAlAprobar' } : null;
+    case 'sinVerificar':
+      return { clave: 'antecedentesSinVerificar' };
+    case 'vencido':
+      return { clave: 'antecedentesVencido', fecha: a.fecha };
+    case 'plazo':
+      if (a.dias === 0) return { clave: 'antecedentesHoy', fecha: a.fecha };
+      if (a.dias === 1) return { clave: 'antecedentesManana', fecha: a.fecha };
+      return { clave: 'antecedentesPlazo', fecha: a.fecha, n: a.dias };
+  }
+}
+
+/**
+ * El mismo aviso, para el aviso de arriba de «Ofertas» y «Agenda» de quien ya trabaja: solo si el plazo vence
+ * en 30 días o menos, ya venció o el certificado no es válido.
+ */
+export function avisoAntecedentesUrgente(p: PerfilPropio, hoy: string): Aviso | null {
+  const a = avisoAntecedentes(p, hoy);
+  if (!a || a.clave === 'antecedentesEnRevision' || a.clave === 'antecedentesAlAprobar') return null;
+  if (a.clave === 'antecedentesPlazo' && a.n > DIAS_AVISO) return null;
+  return a;
+}
 
 /**
  * Avisos de arriba de la pestaña: documentos vencidos y por vencer, la reverificación anual si pasó o
- * llega en 30 días y, mientras el prestador aún no está aprobado, los requisitos que faltan.
+ * llega en 30 días, mientras el prestador aún no está aprobado los requisitos que faltan y, al final, el
+ * certificado de antecedentes penales (D-121).
  */
 export function avisosDocumentos(p: PerfilPropio, hoy: string): Aviso[] {
   const docs = documentosEnPantalla(p.documentos, hoy);
@@ -127,6 +200,8 @@ export function avisosDocumentos(p: PerfilPropio, hoy: string): Aviso[] {
     const faltan = requisitosPendientes(p);
     if (faltan.length) avisos.push({ clave: 'requisitos', faltan });
   }
+  const antecedentes = avisoAntecedentes(p, hoy);
+  if (antecedentes) avisos.push(antecedentes);
   return avisos;
 }
 

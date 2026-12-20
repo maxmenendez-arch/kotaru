@@ -2,6 +2,9 @@ import { instanteHabana } from '@e24/config';
 import { catalogos, t } from '@e24/textos';
 import { describe, expect, it } from 'vitest';
 import {
+  avisoAntecedentes,
+  avisoAntecedentesUrgente,
+  AVISOS_GRAVES,
   avisosDocumentos,
   diasEntre,
   documentosEnPantalla,
@@ -9,6 +12,7 @@ import {
   problemaSubida,
   requisitosPendientes,
   rutaSubida,
+  situacionAntecedentes,
   situacionDocumento,
   TAMANO_MAXIMO,
   textoTamano,
@@ -104,12 +108,8 @@ describe('requisitos y avisos', () => {
         doc({ tipo: 'selfie', estado: 'aprobado', borrado: true }),
       ],
     });
-    expect(requisitosPendientes(candidata)).toEqual([
-      'selfie',
-      'antecedentes_penales',
-      'titulo_enfermeria',
-      'codigo_conducta',
-    ]);
+    // Los antecedentes penales no frenan la aprobación (D-121).
+    expect(requisitosPendientes(candidata)).toEqual(['selfie', 'titulo_enfermeria', 'codigo_conducta']);
     // Cuidado: vale el certificado de la escuela o el título de enfermería.
     const base = { documentos: [doc({ tipo: 'carne_identidad' }), doc({ tipo: 'selfie' })] };
     expect(requisitosPendientes(perfil({ ...base, tipo: 'cuidado', certificaciones: [] }))).toEqual([
@@ -146,6 +146,99 @@ describe('requisitos y avisos', () => {
     expect(avisosDocumentos(perfil({ estado: 'entrevista', codigoConductaAceptado: false }), HOY)).toEqual([
       { clave: 'requisitos', faltan: ['carne_identidad', 'selfie', 'codigo_conducta'] },
     ]);
+  });
+});
+
+describe('certificado de antecedentes penales (D-121): puede empezar sin él y tiene 90 días', () => {
+  const sinAntecedentes = (parcial: Partial<PerfilPropio>) => perfil({ antecedentesVerificados: null, ...parcial });
+
+  it('situación: verificados, en revisión, plazo, vencido (el último día aún vale) o pendiente de aprobar', () => {
+    expect(situacionAntecedentes(perfil({}), HOY)).toEqual({ clave: 'verificados' });
+    expect(
+      situacionAntecedentes(
+        sinAntecedentes({
+          antecedentesLimite: '2026-12-01',
+          documentos: [doc({ tipo: 'antecedentes_penales', estado: 'pendiente' })],
+        }),
+        HOY,
+      ),
+    ).toEqual({ clave: 'enRevision' });
+    // Uno revisado ya está borrado: no cuenta como presentado.
+    expect(
+      situacionAntecedentes(
+        sinAntecedentes({
+          antecedentesLimite: '2026-12-01',
+          documentos: [doc({ tipo: 'antecedentes_penales', estado: 'rechazado', borrado: true })],
+        }),
+        HOY,
+      ),
+    ).toEqual({ clave: 'vencido', fecha: '2026-12-01' });
+    expect(situacionAntecedentes(sinAntecedentes({ antecedentesLimite: HOY }), HOY)).toEqual({
+      clave: 'plazo',
+      fecha: HOY,
+      dias: 0,
+    });
+    expect(situacionAntecedentes(sinAntecedentes({ antecedentesLimite: '2027-03-12' }), HOY)).toEqual({
+      clave: 'plazo',
+      fecha: '2027-03-12',
+      dias: 90,
+    });
+    expect(situacionAntecedentes(sinAntecedentes({ estado: 'solicitud' }), HOY)).toEqual({ clave: 'alAprobar' });
+    expect(situacionAntecedentes(sinAntecedentes({ antecedentesVerificados: false }), HOY)).toEqual({
+      clave: 'sinVerificar',
+    });
+  });
+
+  it('avisos: en «Documentos» siempre; arriba de «Ofertas» solo a 30 días o menos, vencido o sin verificar', () => {
+    const plazo = (limite: string) => sinAntecedentes({ antecedentesLimite: limite });
+    expect(avisoAntecedentes(plazo('2027-03-12'), HOY)).toEqual({
+      clave: 'antecedentesPlazo',
+      fecha: '2027-03-12',
+      n: 90,
+    });
+    expect(avisoAntecedentesUrgente(plazo('2027-03-12'), HOY)).toBeNull();
+    expect(avisoAntecedentesUrgente(plazo('2027-01-11'), HOY)).toEqual({
+      clave: 'antecedentesPlazo',
+      fecha: '2027-01-11',
+      n: 30,
+    });
+    expect(avisoAntecedentes(plazo('2026-12-13'), HOY)).toEqual({ clave: 'antecedentesManana', fecha: '2026-12-13' });
+    expect(avisoAntecedentes(plazo(HOY), HOY)).toEqual({ clave: 'antecedentesHoy', fecha: HOY });
+    expect(avisoAntecedentesUrgente(plazo('2026-12-11'), HOY)).toEqual({
+      clave: 'antecedentesVencido',
+      fecha: '2026-12-11',
+    });
+    expect(AVISOS_GRAVES.has('antecedentesVencido')).toBe(true);
+    expect(avisoAntecedentes(perfil({}), HOY)).toBeNull();
+    // Candidata: se le explica que puede esperar; no es urgente.
+    const candidata = sinAntecedentes({ estado: 'entrevista' });
+    expect(avisoAntecedentes(candidata, HOY)).toEqual({ clave: 'antecedentesAlAprobar' });
+    expect(avisoAntecedentesUrgente(candidata, HOY)).toBeNull();
+    expect(avisosDocumentos(candidata, HOY)).toEqual([
+      { clave: 'requisitos', faltan: ['carne_identidad', 'selfie'] },
+      { clave: 'antecedentesAlAprobar' },
+    ]);
+    expect(avisosDocumentos(plazo('2026-12-11'), HOY)).toEqual([{ clave: 'antecedentesVencido', fecha: '2026-12-11' }]);
+  });
+
+  it('cada aviso de antecedentes tiene texto en los dos idiomas, con su fecha y sus días', () => {
+    for (const idioma of ['es-CU', 'en'] as const) {
+      expect(t(idioma, 'prestador.docs.avisos.antecedentesPlazo', { fecha: '2027-03-12', n: 90 })).toMatch(
+        /2027-03-12.*90/,
+      );
+      for (const clave of ['antecedentesVencido', 'antecedentesHoy', 'antecedentesManana'] as const) {
+        expect(t(idioma, `prestador.docs.avisos.${clave}`, { fecha: '2027-03-12' })).toContain('2027-03-12');
+      }
+      for (const clave of [
+        'antecedentesEnRevision',
+        'antecedentesAlAprobar',
+        'antecedentesSinVerificar',
+        'subirAntecedentes',
+      ] as const) {
+        expect(t(idioma, `prestador.docs.avisos.${clave}`)).not.toContain('prestador.');
+      }
+      expect(t(idioma, 'prestador.solicitud.antecedentes')).toContain('90');
+    }
   });
 });
 

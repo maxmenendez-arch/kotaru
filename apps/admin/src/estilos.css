@@ -1050,6 +1050,11 @@ section[aria-labelledby] > h3:not([class]) {
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+/* Plazo de antecedentes penales vencido (D-121): sin ofertas nuevas hasta presentarlos. */
+.detalle.detalle--peligro {
+  color: var(--e24-peligro);
+  font-weight: 600;
+}
 .fila-verificacion__cabecera {
   display: flex;
   flex-wrap: wrap;

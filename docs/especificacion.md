@@ -348,7 +348,7 @@ Cada servicio es verificable de principio a fin: confirmación previa, check-in 
 
 - Identidad: carné de identidad y selfie, cotejados por un verificador.
 - Formación: título de enfermería verificado para los cuidados de enfermería; certificado de la escuela de cuidadores u otra formación aceptada para el cuidado y acompañamiento.
-- Certificado de antecedentes penales. Se guarda solo "verificado sí o no" y la fecha; el documento se borra tras la revisión.
+- Certificado de antecedentes penales. Se guarda solo "verificado sí o no" y la fecha; el documento se borra tras la revisión. No frena la aprobación: quien se aprueba sin él tiene 90 días para presentarlo y, si no, deja de recibir ofertas nuevas hasta presentarlo (D-121, pendiente de validación legal).
 - Dos referencias laborales, entrevista, prueba de conocimientos básicos y aceptación del código de conducta.
 - Reverificación anual y aviso antes de que caduque cualquier documento.
 

@@ -61,6 +61,7 @@ describe('paso 1: filtros obligatorios, cada descarte con su motivo', () => {
     ['sin_verificar', { verificado: false }],
     ['documentos_vencidos', { documentosVigentesHasta: INICIO + HORA }],
     ['documentos_vencidos', { documentosVigentesHasta: null }],
+    ['antecedentes_sin_presentar', { antecedentesSinPresentar: true }],
     ['servicio_no_habilitado', { servicios: ['acompanamiento_cuidado'] }],
     ['sin_certificacion', { certificaciones: ['escuela_cuidadores'] }],
     ['no_disponible', { disponibilidad: [{ inicio: INICIO, fin: INICIO + 6 * HORA }] }],

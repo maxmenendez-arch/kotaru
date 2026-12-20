@@ -15,6 +15,8 @@ export function evaluarFiltros(p: Prestador, s: Solicitud, reglas: ReglasAsignac
   if (!p.verificado) motivos.push('sin_verificar');
   if (p.documentosVigentesHasta === null || p.documentosVigentesHasta < intervalo.fin)
     motivos.push('documentos_vencidos');
+  // Plazo de 90 días del certificado de antecedentes penales vencido sin presentarlo (D-121).
+  if (p.antecedentesSinPresentar) motivos.push('antecedentes_sin_presentar');
 
   // 2. Habilitado para el servicio y con la certificación que exige.
   if (!p.servicios.includes(s.servicio)) motivos.push('servicio_no_habilitado');

@@ -22,7 +22,8 @@ export const en: Textos = {
     comoFunciona: 'How it works',
     pilares: {
       verificados: 'Verified caregivers',
-      verificadosTexto: 'We check degrees, certifications and background before approving anyone.',
+      verificadosTexto:
+        'We check identity, degrees and certifications before approving anyone, and require a criminal record certificate within their first 90 days.',
       justa: 'Fair assignment',
       justaTexto:
         'Each request is offered in turn with a time limit; whoever already cared for your relative goes first.',
@@ -680,6 +681,12 @@ export const en: Textos = {
     estadoActual: 'Status: {estado}',
     codigoConducta: 'Code of conduct accepted',
     antecedentes: 'Background checked',
+    antecedentesPlazo: 'Criminal record: pending · deadline {fecha}',
+    antecedentesVencido: 'Criminal record: deadline passed on {fecha} · gets no new offers',
+    antecedentesSinVerificar: 'Criminal record: not verified · gets no new offers',
+    antecedentesEnRevision: 'Criminal record: submitted, awaiting review · still gets offers',
+    antecedentesAlAprobar:
+      'The criminal record certificate is not needed to approve: if approved without it, they have 90 days to submit it or stop getting new offers.',
     entrevistaOk: 'Interview passed',
     pruebaOk: 'Practical test passed',
     si: 'yes',
@@ -717,7 +724,7 @@ export const en: Textos = {
     faltaMotivoEstado: 'Write the reason (at least 3 characters).',
     estadoCambiado: 'Status changed. It is recorded in the audit log.',
     faltanRequisitos:
-      'Cannot approve yet: requirements missing (approved documents, background check, code of conduct, interview or test).',
+      'Cannot approve yet: requirements missing (approved documents, code of conduct, interview or test).',
     catalogo: 'Catalogue',
     catalogoAyuda:
       'A service is offered only when active, with a recorded legal basis and a valid authorisation. Unconfirmed legal items stay «pending legal validation».',
@@ -747,6 +754,7 @@ export const en: Textos = {
       cuenta_inactiva: 'inactive account',
       sin_verificar: 'not verified',
       documentos_vencidos: 'expired documents',
+      antecedentes_sin_presentar: 'criminal record deadline passed without submitting it',
       servicio_no_habilitado: 'service not enabled',
       sin_certificacion: 'lacks the certification the service requires',
       sexo_no_coincide: 'does not match the sex preference',
@@ -813,7 +821,7 @@ export const en: Textos = {
     alta: {
       titulo: 'I want to work with enfermera24',
       intro:
-        'Tell us who you are and where you can work. Then upload your documents, accept the code of conduct and the coordination team will call you for an interview and a short test. When everything is done, we approve you and you start receiving offers.',
+        'Tell us who you are and where you can work. Then upload your documents, accept the code of conduct and the coordination team will call you for an interview and a short test. When everything is done, we approve you and you start receiving offers. You can submit your criminal record certificate later: you have 90 days from your approval.',
       nombre: 'Full name',
       sexo: 'Sex',
       tipo: 'What do you do?',
@@ -863,8 +871,7 @@ export const en: Textos = {
       },
       pasos: 'What is still needed to approve you',
       paso1: 'Details and references sent',
-      paso2:
-        'Documents: identity card, a photo of you, your diploma or certificate and your criminal record certificate',
+      paso2: 'Documents: identity card, a photo of you and your diploma or certificate',
       paso2Falta: 'Still missing: {lista}.',
       irDocumentos: 'Upload my documents',
       paso3: 'Code of conduct accepted',
@@ -872,6 +879,12 @@ export const en: Textos = {
       paso5: 'Approval: then you will see «Offers» and «Schedule»',
       hecho: 'Done',
       pendiente: 'Pending',
+      enRevision: 'Under review',
+      puedeEsperar: 'Can wait',
+      antecedentes:
+        'Criminal record certificate: you can start without it. You have 90 days from your approval to upload it; if you do not submit it in time, you stop getting new offers until you do.',
+      antecedentesEnRevision: 'Criminal record certificate: received, we are reviewing it.',
+      antecedentesHecho: 'Criminal record certificate verified.',
       aprobada: 'You are approved. If you do not see «Offers» and «Schedule» yet, sign out and back in.',
     },
     conducta: {
@@ -1018,6 +1031,20 @@ export const en: Textos = {
         reverificarVencida: 'Your yearly re-verification was due on {fecha}: call the coordination team.',
         reverificarPronto: 'Your yearly re-verification is due before {fecha}.',
         requisitos: 'Still missing for your approval: {lista}.',
+        antecedentesAlAprobar:
+          'The criminal record certificate is not needed to start: you will have 90 days from your approval to upload it.',
+        antecedentesPlazo:
+          'Upload your criminal record certificate by {fecha} ({n} days left). Otherwise you will stop getting new offers until you submit it.',
+        antecedentesManana:
+          'Tomorrow ({fecha}) is the last day to upload your criminal record certificate. Otherwise you will stop getting new offers.',
+        antecedentesHoy:
+          'Today ({fecha}) is the last day to upload your criminal record certificate. Otherwise you will stop getting new offers.',
+        antecedentesVencido:
+          'The deadline for your criminal record certificate passed ({fecha}). You get no new offers until you upload it; the shifts you already have stay.',
+        antecedentesSinVerificar:
+          'Your criminal record certificate is not verified. You get no new offers until you upload a valid one.',
+        antecedentesEnRevision: 'We received your criminal record certificate and are reviewing it.',
+        subirAntecedentes: 'Upload my certificate',
       },
       subir: {
         titulo: 'Upload a document',

@@ -1,4 +1,4 @@
-import type { Idioma } from '@e24/config';
+import { type Idioma, localHabana } from '@e24/config';
 import { type ClaveTexto, t } from '@e24/textos';
 import { Aviso, Boton, Campo, Selector, Tarjeta } from '@e24/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
@@ -13,6 +13,7 @@ import {
   estadosPermitidos,
   grupoVerificacion,
   horaCuba,
+  situacionAntecedentesPanel,
   valorEnPalabras,
 } from './logica';
 
@@ -27,6 +28,19 @@ const estadoEnPalabras = (idioma: Idioma, estado: string) => {
 };
 
 const siNo = (idioma: Idioma, v: boolean | null | undefined) => t(idioma, v ? 'panel.si' : 'panel.no');
+
+/** Línea del certificado de antecedentes penales (D-121); null si ya están verificados. */
+function textoAntecedentes(
+  idioma: Idioma,
+  p: { estado: string; antecedentesVerificados: boolean | null; limite: string | null; enRevision: boolean },
+): { texto: string; grave: boolean } | null {
+  const clave = situacionAntecedentesPanel(p, localHabana(Date.now()).fecha);
+  if (clave === 'verificados') return null;
+  return {
+    texto: t(idioma, `panel.${clave}`, { fecha: p.limite ?? '' }),
+    grave: clave === 'antecedentesVencido' || clave === 'antecedentesSinVerificar',
+  };
+}
 
 /** Estado de un prestador o de un documento en una etiqueta con su texto (D-110). */
 function EtiquetaEstado({ idioma, estado }: { idioma: Idioma; estado: string }) {
@@ -227,6 +241,14 @@ export function VistaExpediente({
   alCambiar: () => void;
 }) {
   const puedeRevisar = roles.includes('verificador');
+  const antecedentes = textoAntecedentes(idioma, {
+    estado: expediente.estado,
+    antecedentesVerificados: expediente.antecedentesVerificados,
+    limite: expediente.antecedentesLimite ?? null,
+    enRevision: expediente.documentos.some(
+      (d) => d.tipo === 'antecedentes_penales' && d.estado === 'pendiente' && !d.borrado,
+    ),
+  });
   return (
     <Tarjeta titulo={t(idioma, 'panel.expediente', { nombre: expediente.nombre })}>
       <div className="expediente__estado">
@@ -261,6 +283,9 @@ export function VistaExpediente({
           </li>
         ))}
       </ul>
+      {antecedentes && (
+        <p className={antecedentes.grave ? 'detalle detalle--peligro' : 'detalle'}>{antecedentes.texto}</p>
+      )}
       <h3>{t(idioma, 'panel.documentos')}</h3>
       <p className="detalle">{t(idioma, 'panel.enlaceAyuda')}</p>
       {expediente.documentos.length === 0 ? (
@@ -324,7 +349,12 @@ export function Verificacion({ api, idioma, roles }: { api: Api; idioma: Idioma;
     if (elegido) abrir(elegido);
   };
 
-  const vacio = porVencer && porVencer.documentos.length === 0 && porVencer.reverificacion.length === 0;
+  const antecedentes = porVencer?.antecedentes ?? [];
+  const vacio =
+    porVencer &&
+    porVencer.documentos.length === 0 &&
+    porVencer.reverificacion.length === 0 &&
+    antecedentes.length === 0;
   return (
     <section aria-labelledby="titulo-verificacion">
       <h2 id="titulo-verificacion">{t(idioma, 'panel.verificacion')}</h2>
@@ -370,6 +400,20 @@ export function Verificacion({ api, idioma, roles }: { api: Api; idioma: Idioma;
                 </Boton>
               </li>
             ))}
+            {antecedentes.map((p) => {
+              const linea = textoAntecedentes(idioma, { ...p, estado: 'aprobado', antecedentesVerificados: false });
+              return (
+                <li key={`a-${p.id}`} className="incidencia fila-verificacion">
+                  <div className="fila-verificacion__texto">
+                    <strong className="fila-verificacion__nombre">{p.nombre}</strong>
+                    {linea && <p className={linea.grave ? 'detalle detalle--peligro' : 'detalle'}>{linea.texto}</p>}
+                  </div>
+                  <Boton variante="texto" onClick={() => abrir(p.id)}>
+                    {t(idioma, 'panel.abrirExpediente')}
+                  </Boton>
+                </li>
+              );
+            })}
             {porVencer.documentos.map((d) => (
               <li key={`d-${d.id}`} className="incidencia fila-verificacion">
                 <div className="fila-verificacion__texto">

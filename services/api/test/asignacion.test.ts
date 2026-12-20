@@ -365,4 +365,31 @@ describe.skipIf(!url)('oferta secuencial, explicación y concurrencia (con Postg
     expect((await pedir('GET', '/prestadores/yo/agenda')).statusCode).toBe(401);
     await pool.query('DELETE FROM turno WHERE id = ANY($1)', [[lejos, pasado, cancelado, enCurso]]);
   });
+
+  it('antecedentes (D-121): sin presentarlos al terminar los 90 días no recibe ofertas nuevas; el último día aún vale', async () => {
+    const hoy = localHabana(Date.now()).fecha;
+    await pool.query(
+      `UPDATE prestador SET antecedentes_verificados = NULL, antecedentes_limite = CASE WHEN usuario_id = $1 THEN $2::date
+         ELSE $2::date - 1 END WHERE usuario_id = ANY ($3)`,
+      [id.odalys, hoy, [id.mayra, id.yanet, id.odalys]],
+    );
+    const { turnoId } = await solicitudBuscando(25, 9);
+    expect((await ofertaPendiente(turnoId))?.prestador_id).toBe(id.odalys);
+    const descartes = async (turno: string) =>
+      (
+        (await pool.query('SELECT descartes FROM registro_asignacion WHERE turno_id = $1 ORDER BY id', [turno])).rows[0]
+          .descartes as Array<{ prestadorId: string; motivos: string[] }>
+      )
+        .filter((d) => d.motivos.includes('antecedentes_sin_presentar'))
+        .map((d) => nombreDe(d.prestadorId))
+        .sort();
+    expect(await descartes(turnoId)).toEqual(['mayra', 'yanet']);
+    // Uno subido y aún sin revisar cuenta como presentado: vuelve a recibir ofertas.
+    await pool.query(
+      `INSERT INTO documento_verificacion (prestador_id, tipo, archivo_ruta, tipo_mime) VALUES ($1, 'antecedentes_penales', 'x', 'application/pdf')`,
+      [id.yanet],
+    );
+    const segundo = await solicitudBuscando(27, 9);
+    expect(await descartes(segundo.turnoId)).toEqual(['mayra']);
+  }, 60_000);
 });
