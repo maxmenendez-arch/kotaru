@@ -867,3 +867,10 @@ Cada pasada añade su entrada al final. Plantilla en `PROCEDIMIENTO.md`.
 - Desplegado: 20261219-0332-484322a (alta y personal; el worker no arrancó por el OOM) y 20261219-0346-a9a59d3 (03:53 UTC: `api`, `db` y `redis` healthy; «API 20261219-0346-a9a59d3 (piloto) escuchando»; «cola: borradas 79135 tareas terminadas»; «worker 20261219-0346-a9a59d3 en marcha»).
 - Decisiones nuevas: D-118, D-119, D-120.
 - Pendiente: alerta en «Sistema» cuando la memoria de Redis pase de un umbral; reiniciar el proyecto ahora es una operación «destructiva» para el conector de Hostinger (sigue permitida: solo reinicia).
+
+## 2026-12-20 12:25 (La Habana) · Antecedentes penales con 90 días de plazo (sesión con Max) · hecho
+
+- Qué se hizo: a pedido de Max («es complicado de sacar y puede demorar»), el certificado de antecedentes penales deja de ser requisito para aprobar. Al aprobar sin él se abre un plazo de 90 días (migración 0037; volver a aprobar no lo reinicia). Si termina sin el certificado verificado ni uno subido en revisión, el motor descarta con `antecedentes_sin_presentar`: no llegan ofertas nuevas hasta presentarlo; los turnos ya asignados se mantienen. La app lo explica en el alta, en «Mi solicitud», en «Documentos» y con un aviso arriba de «Ofertas» y «Agenda» a 30 días o menos (rojo si venció). El panel muestra el plazo en el expediente y en «Vencen en los próximos 30 días». La portada ya no dice que los antecedentes se revisan antes de aprobar. El mensaje de Max llegó cortado: se tomó «sin ofertas nuevas» como consecuencia (no suspensión).
+- Pruebas: 876 en verde (antes 869). `pnpm verificar` en verde. Recorrido en el navegador a 360 px (candidata, plazo a 10 y 60 días, plazo vencido) sin errores ni desbordes.
+- Desplegado: 20261220-1617-e632df6 (16:23 UTC: `api`, `db` y `redis` healthy; «migraciones: 1 nuevas, 36 previas»; «API 20261220-1617-e632df6 (piloto) escuchando»; «worker 20261220-1617-e632df6 en marcha»).
+- Decisiones nuevas: D-121 (pendiente de validación legal: atender a familias sin el certificado y qué decirles).
